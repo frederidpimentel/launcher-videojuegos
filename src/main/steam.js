@@ -1,5 +1,5 @@
 'use strict';
-/* Lectura de Steam en el disco local. Solo lee: nunca escribe en las carpetas de Steam. */
+/* Lectura de Steam en el disco local. Solo lee. */
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -72,7 +72,8 @@ function readManifest(file){
     last: +m.lastplayed || 0,
     /* bit 4 = instalado por completo; puede coincidir con «actualización pendiente» */
     installed: (flags & 4) !== 0,
-    progress: todo > 0 ? Math.min(99, Math.floor(done / todo * 100)) : 0
+    progress: todo > 0 ? Math.min(99, Math.floor(done / todo * 100)) : 0,
+    bajar: todo, bajado: done, montar: +m.bytestostage || 0, montado: +m.bytesstaged || 0
   };
 }
 
@@ -85,7 +86,7 @@ function scan(home){
     for (const f of files){
       const g = readManifest(path.join(d, f)); if (!g || (games.has(g.id) && games.get(g.id).installed)) continue;
       const p = play[g.id] || { min: 0, last: 0 };
-      games.set(g.id, { ...g, minutes: p.min, last: Math.max(p.last, g.last), family: !!(acc && g.owner && g.owner !== acc.id64) });
+      games.set(g.id, { ...g, dir: d, minutes: p.min, last: Math.max(p.last, g.last), family: !!(acc && g.owner && g.owner !== acc.id64) });
     }
   }
   return { found: true, root, account: acc, dirs, games: [...games.values()] };

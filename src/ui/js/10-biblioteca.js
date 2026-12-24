@@ -90,11 +90,11 @@ function render(){
     let badge = '';
     if (x.status!=='installing' && S.filter==='library') badge = '';   /* el estado solo se indica en el botón Instalar de la ficha */
     
-    const isNew = S.filter==='library' && NUEVOS.has(g.id) && g.last==='nunca' && !(S.played||{})[g.id] && x.status!=='installing';
+    const isNew = S.filter==='library' && g.last==='nunca' && g.hours==='—' && !(S.played||{})[g.id] && x.status!=='installing';
     if (isNew && badge) badge = badge.replace('class="badge"','class="badge stk"');
     if (isNew) badge = '<span class="newb">Recién agregado</span>' + badge;
-    if (x.status==='installing') badge = `<span class="prog">Instalando ${x.progress}%<b><i style="width:${x.progress}%"></i></b></span>`;
-    return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':''}" data-id="${g.id}" ${S.filter!=='library' && (S.pins||[]).includes(g.id) ? 'draggable="true"' : ''} role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt="" draggable="false" loading="lazy"><span class="scrim"></span><span class="tname">${g.title}</span>${badge}</button>`;
+    if (x.status==='installing') badge = dlPortada(g, x);
+    return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':x.status==='installing'?'dl':''}" data-id="${g.id}" ${S.filter!=='library' && (S.pins||[]).includes(g.id) ? 'draggable="true"' : ''} role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt="" draggable="false" loading="lazy"><span class="scrim"></span><span class="tname">${g.title}</span>${badge}</button>`;
   });
   if (same){
     list.forEach((g,i) => {
@@ -105,8 +105,9 @@ function render(){
       if (nb.getAttribute('draggable')) el.setAttribute('draggable','true'); else el.removeAttribute('draggable');
       el.setAttribute('aria-selected', nb.getAttribute('aria-selected'));
       el.setAttribute('aria-label', nb.getAttribute('aria-label'));
-      el.querySelectorAll('.badge,.prog,.newb').forEach(b => b.remove());
-      nb.querySelectorAll('.badge,.prog,.newb').forEach(b => el.appendChild(b));
+      const baja = el.querySelector('.dlc') && nb.querySelector('.dlc'), q = baja ? '.badge,.newb' : '.badge,.dlc,.newb';   /* la barra de descarga se queda en su sitio */
+      el.querySelectorAll(q).forEach(b => b.remove());
+      nb.querySelectorAll(q).forEach(b => el.appendChild(b));
     });
   } else {
     const old = {};
@@ -149,7 +150,7 @@ function render(){
     ? `<button class="btn primary" data-a="play">Jugar</button><button class="btn" data-a="trophies">Logros</button>${MORE}`
     : s.status==='available'
     ? `<button class="btn primary" data-a="install">Instalar</button><button class="btn" data-a="trophies">Logros</button>${MORE}`
-    : `<div class="state">Instalando… ${s.progress}%</div><button class="btn" data-a="cancel">Cancelar</button><button class="btn" data-a="trophies">Logros</button>${MORE}`;
+    : `${dlFicha(sel.id, s)}<button class="btn" data-a="cancel">Gestionar en Steam</button><button class="btn" data-a="trophies">Logros</button>${MORE}`;
   if (af!==null){ const inm = $('optm') && $('optm').querySelector(`[data-a="${af}"]`), b = (inm && S.omenu ? inm : null) || [...$('actions').querySelectorAll('button')].find(x => x.dataset.a===af && !x.closest('.optm')) || (af==='play' || af==='install' || af==='cancel' ? $('actions').querySelector('button') : $('actions').querySelector('[data-a="optmenu"]')); if (b) b.focus({preventScroll:true}); }
   $('toast').textContent = S.toast;
 
@@ -160,6 +161,7 @@ function render(){
     scId = sel.id;
     /* el centrado de la fila lo hace chase(), junto con el marco */
   }
+  pintarDescargas();
   if (S.keepY) window.scrollTo({top:y0, behavior:'instant'});
   if (S.det) renderDet();
   if (S.view==='settings' && S.sec==='disk') renderPanel();

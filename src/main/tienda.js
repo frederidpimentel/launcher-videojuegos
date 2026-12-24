@@ -132,7 +132,7 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
 
   async function deseos(ids){
     if (!ids.length) return [];
-    const m = await enriquecer(ids, { todo: true }); if (m.size) return ids.filter(i => m.has(i)).map(i => deItem(i, m.get(i))).filter(g => g.t);
+    const m = new Map(); for (let i = 0; i < Math.min(ids.length, 500); i += 100) for (const [k, v] of await enriquecer(ids.slice(i, i + 100), { todo: true })) m.set(k, v); if (m.size) return ids.filter(i => m.has(i)).map(i => deItem(i, m.get(i))).filter(g => g.t);
     const out = []; for (const i of ids.slice(0, 12)){ const g = await juego(i).catch(() => null); if (g) out.push(g); } return out;
   }
 

@@ -138,8 +138,8 @@ function troNav(key){
     else if (key==='ArrowUp'){ $('tscr').focus(); troSet(rows-1); }
     return;
   }
-  if (key==='ArrowDown'){ if (troI>=rows-1 && foot.length) foot[0].focus(); else troSet(troI+1); }
-  else if (key==='ArrowUp'){ if (troI<=0){ const t = navEls.find(b => b.dataset.a==='tall') || navEls[0]; if (t) t.focus(); } else troSet(troI-1); }
+  if (key==='ArrowDown'){ if (troI>=rows-1 && foot.length){ if (!rafaga) foot[0].focus(); } else troSet(troI+1); }
+  else if (key==='ArrowUp'){ if (troI<=0){ if (rafaga) return; const t = navEls.find(b => b.dataset.a==='tall') || navEls[0]; if (t) t.focus(); } else troSet(troI-1); }
 }
 function renderTro(){
   $('sbtn').setAttribute('aria-expanded', S.view==='settings' && !S.tro);
@@ -171,22 +171,22 @@ function renderTro0(){
   const ordered = orderedTro(g.id);
   const rows = ordered.map(([t],i) => {
     const [nm, ds, tp, pc, un, idx, oc, fe] = t, plat = tp==='plat', tier = TIERS[tp] || ['','#fff'], est = un ? 'Desbloqueado' : 'Bloqueado';
-    const img = plat ? TC(tier[1],44) : `<img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy">`;
+    const img = plat ? `<span class="tph tpl">${TC(tier[1],42)}</span>` : `<img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy">`;
     const raro = pc===null ? '' : `<i><b style="width:${Math.max(pc,3)}%"></b></i>${String(pc).replace('.', ',')} % de jugadores`;
-    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b><span>${ds || (oc && !un ? 'Logro oculto: la descripción se revela al conseguirlo.' : '')}</span></span><span class="trr">${raro}</span><span class="tk">${plat ? `<b style="color:${tier[1]}">${tier[0]}</b><em>${est}</em>` : `<b>${est}</b>${fe ? `<em>${new Date(fe*1000).toLocaleDateString('es', {day:'numeric', month:'short', year:'numeric'})}</em>` : ''}`}</span></div>`;
+    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b>${!plat && oc && !un && !REVELADOS.has(g.id+'/'+LOG[g.id][idx].k) ? `<span data-oc="${idx}">Logro oculto. Pulsa A o Intro para ver la descripción.</span>` : `<span>${ds || SIN_D}</span>`}</span><span class="trr">${raro}</span><span class="tk">${plat ? `<b style="color:${tier[1]}">${tier[0]}</b><em>${est}</em>` : `<b>${est}</b>${fe ? `<em>${new Date(fe*1000).toLocaleDateString('es', {day:'numeric', month:'short', year:'numeric'})}</em>` : ''}`}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
     <div class="tin">
       
       <div class="thero">
-        <img class="tcov" src="${capSrc(g.id)}" alt="">
+        <img class="tcov" src="arte/${g.id}/cabecera" alt="">
         <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i></div><small>${n} de ${tot} logros desbloqueados</small></div>
         <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(), 'Trofeo')).join('')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>
-      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Esc</kbd>Volver</span><span class="tnote">El trofeo lo otorga el launcher al completar todos los demás.</span>${tsortW(TSG, S.tsortG||'un', 'G')}<button class="btn" data-a="closetro" id="trox">Volver</button></div>
+      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Esc</kbd>Volver</span><span class="tnote">«Cien por ciento» lo otorga el launcher al completar todos los demás.</span>${tsortW(TSG, S.tsortG||'un', 'G')}<button class="btn" data-a="closetro" id="trox">Volver</button></div>
     </div></div>`;
   $('tscr').focus();
-  troSet(troI);
+  troSet(troI); bordesLista();
 }

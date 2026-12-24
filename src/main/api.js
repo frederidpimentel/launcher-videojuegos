@@ -9,7 +9,10 @@ const limpio = t => String(t || '').replace(/[<>]/g, '').trim();
 
 class ErrorSteam extends Error { constructor(tipo){ super(tipo); this.tipo = tipo; } }   /* clave · privado · limite · red */
 
-function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now }){
+const FORMATO = 2;                                             /* al subirlo se vuelven a pedir los logros guardados */
+
+/* locales(id): textos de los logros que Steam guarda en el disco */
+function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: enDisco = () => new Map() }){
   const file = path.join(dir, 'steam-api.json');
   let d = null; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* primera vez */ }
   const vacio = () => ({ cuenta: '', t: 0, juegos: [], logros: {}, amigos: [], amigosT: 0, perfil: null, deseos: [] });
@@ -51,6 +54,10 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now }){
     return l.filter(g => g.appid && g.name).map(g => ({ id: String(g.appid), name: limpio(g.name), minutes: +g.playtime_forever || 0, last: +g.rtime_last_played > 86400 ? +g.rtime_last_played : 0 }));
   }
 
+  async function listaCompleta(id, language){
+    const { j } = await llamar('IPlayerService/GetGameAchievements/v1/', { appid: id, language }).catch(() => ({ j: {} }));
+    return new Map((((j.response || {}).achievements) || []).filter(a => a.internal_name).map(a => [String(a.internal_name).toLowerCase(), { n: a.localized_name, d: a.localized_desc }]));
+  }
   async function traerLogros(id){
     const [p, s, g] = await Promise.all([
       llamar('ISteamUserStats/GetPlayerAchievements/v1/', { steamid: cuenta, appid: id, l: 'spanish' }).catch(e => { if (e.tipo === 'clave') throw new ErrorSteam('privado'); throw e; }),
@@ -61,8 +68,15 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now }){
     const sch = ((s.j.game || {}).availableGameStats || {}).achievements || [], mio = new Map(lista.map(a => [a.apiname, a]));
     const pct = new Map((((g.j.achievementpercentages || {}).achievements) || []).map(a => [a.name, +a.percent]));
     const base = sch.length ? sch : lista.map(a => ({ name: a.apiname, displayName: a.name, description: a.description }));
-    return base.map(a => { const m = mio.get(a.name) || {};
-      return { k: String(a.name), n: limpio(a.displayName || m.name || a.name), d: limpio(a.description || m.description), o: !!a.hidden, i: a.icon || '', g: a.icongray || '',
+    /* Steam deja en blanco la descripción de los logros ocultos en estas respuestas, aunque ya se hayan conseguido. Se busca en la lista
+       completa de Steam, luego en el disco y, si no está traducida, en inglés. */
+    const extra = new Map(), falta = a => !limpio(a.description || (mio.get(a.name) || {}).description) && !(extra.get(String(a.name).toLowerCase()) || {}).d;
+    const sumar = m => { for (const [k, v] of m) if (!(extra.get(k) || {}).d && v.d) extra.set(k, v); };
+    if (base.some(falta)) sumar(await listaCompleta(id, 'spanish'));
+    if (base.some(falta)) sumar(enDisco(id));
+    if (base.some(falta)) sumar(await listaCompleta(id, 'english'));
+    return base.map(a => { const m = mio.get(a.name) || {}, x = extra.get(String(a.name).toLowerCase()) || {};
+      return { k: String(a.name), n: limpio(a.displayName || m.name || x.n || a.name), d: limpio(a.description || m.description || x.d), o: !!a.hidden, i: a.icon || '', g: a.icongray || '',
         p: Number.isFinite(pct.get(a.name)) ? Math.round(pct.get(a.name) * 10) / 10 : null, ok: +m.achieved === 1, u: +m.unlocktime || 0 }; });
   }
 
@@ -81,9 +95,9 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now }){
 
   async function traerDeseos(){
     const { ok, j } = await llamar('IWishlistService/GetWishlist/v1/', { steamid: cuenta }); if (!ok) return null;
-    return ((j.response || {}).items || []).slice().sort((a, b) => (a.priority || 1e9) - (b.priority || 1e9)).map(x => String(x.appid)).filter(x => /^\d{1,10}$/.test(x)).slice(0, 100);
+    return ((j.response || {}).items || []).slice().sort((a, b) => (a.priority || 1e9) - (b.priority || 1e9)).map(x => String(x.appid)).filter(x => /^\d{1,10}$/.test(x)).slice(0, 2000);
   }
-  const caduco = (g, forzar) => { const c = d.logros[g.id]; return forzar || !c || ahora() - c.t > DIA || g.last * 1000 > c.t - 5 * 6e4; };
+  const caduco = (g, forzar) => { const c = d.logros[g.id]; return forzar || !c || c.v !== FORMATO || ahora() - c.t > DIA || g.last * 1000 > c.t - 5 * 6e4; };
 
   /* locales: juegos instalados según el disco; incluye los prestados por la familia, que la API no devuelve entre los propios */
   async function sincronizar(locales = [], forzar = false){
@@ -101,13 +115,13 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now }){
       let i = 0, ultimoError = '', bien = 0;
       const obrero = async () => { while (i < cola.length && vivo()){
         const g = cola[i++];
-        try { const l = await traerLogros(g.id); if (!vivo()) return; d.logros[g.id] = { t: ahora(), l }; bien++; guardarLuego(); cambio(); }
+        try { const l = await traerLogros(g.id); if (!vivo()) return; d.logros[g.id] = { t: ahora(), v: FORMATO, l }; bien++; guardarLuego(); cambio(); }
         catch (e){ ultimoError = e.tipo || 'red'; if (ultimoError === 'limite') i = cola.length; }
       } };
       await Promise.all([obrero(), obrero(), obrero(), obrero()]); if (!vivo()) return;
       if (ultimoError && !bien && cola.length) error = ultimoError === 'privado' ? 'logros' : ultimoError;
       await amigos(true).catch(() => {});
-      await traerDeseos().then(l => { if (l && vivo()) d.deseos = l; }).catch(() => {});
+      await traerDeseos().then(l => { if (l && vivo()) d.deseos = conRecientes(l); }).catch(() => {});
     } catch (e){ error = e.tipo || 'red'; }
     if (!vivo()) return;
     estado = { ...estado, trabajando: false, error }; guardar(); cambio(true);
@@ -120,7 +134,12 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now }){
     guardarLuego(); avisar();
   }
 
-  return { probar, usar, olvidar, sincronizar, amigos, guardar,
+  /* Refleja al momento un cambio hecho en la lista de deseos */
+  const recientes = new Map();                                 /* id → [en la lista, cuándo] */
+  const conRecientes = l => { for (const [id, [on, t]] of recientes){ if (ahora() - t > 5 * 6e4) recientes.delete(id); else if (l.includes(id) !== on) l = on ? [id, ...l] : l.filter(x => x !== id); } return l; };   /* Steam tarda un poco en reflejarlo en su lista */
+  function ponerDeseo(id, on){ recientes.set(id, [on, ahora()]); d.deseos = conRecientes(d.deseos || []); guardarLuego(); avisar(); }
+
+  return { ponerDeseo, probar, usar, olvidar, sincronizar, amigos, guardar,
     get conectada(){ return !!clave; },
     juegos: () => clave ? d.juegos : [], perfil: () => clave ? d.perfil : null, deseos: () => clave ? d.deseos || [] : [],
     /* Imagen de un logro: solo la dirección que Steam dio para ese logro */

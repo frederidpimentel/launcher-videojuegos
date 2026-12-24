@@ -40,7 +40,7 @@ function renderCover(msg){
 async function misImagenes(){ covImgs = await window.launcher.imagenes().catch(() => []); if (!S.cmodal) return; renderCover(); const f = document.querySelector('.cgr button'); if (f) f.focus({preventScroll:true}); }
 function covNav(key){ const l = [...$('cmodal').querySelectorAll('button:not(:disabled)')], t = cercano(l, document.activeElement, key); if (t){ t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'}); } }
 function openCover(id){ if (!id) return; covId = id; S.cmodal = true; S.nmenu = false; renderNotif(); renderCover(); }
-function closeCover(){ S.cmodal = false; renderCover(); const b = S.det ? $('det').querySelector('[data-dn="gear"]') : S.filter==='library' ? $('row').querySelector('.tile.sel') : document.querySelector('#actions [data-a="optmenu"]'); if (b) b.focus({preventScroll:true}); if (S.det) renderDet(); }
+function closeCover(){ if (vent){ cerrarVentana(); return; } S.cmodal = false; renderCover(); const b = S.det ? $('det').querySelector('[data-dn="gear"]') : S.filter==='library' ? $('row').querySelector('.tile.sel') : document.querySelector('#actions [data-a="optmenu"]'); if (b) b.focus({preventScroll:true}); if (S.det) renderDet(); }
 function resetCover(){
   if (S.covers) delete S.covers[covId];
   COVERS[covId] = STEAMCOV[covId];

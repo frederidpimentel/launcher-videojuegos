@@ -16,4 +16,21 @@ function crear(ahora = Math.floor(Date.now() / 1000)){
   w(path.join(root, `userdata/${ID32}/config/localconfig.vdf`), `"UserLocalConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"apps"\n\t\t\t\t{\n\t\t\t\t\t"1145360"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LastPlayed"\t\t"${ahora - 86400}"\n\t\t\t\t\t\t"Playtime"\t\t"2890"\n\t\t\t\t\t}\n\t\t\t\t\t"367520"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LastPlayed"\t\t"${ahora - 86400 * 20}"\n\t\t\t\t\t\t"Playtime"\t\t"36"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n`);
   return { home, root, disco2, acf, w };
 }
-module.exports = { crear, ID32, YO };
+/* Escribe datos en el formato binario de Valve */
+function kv(o, tabla){
+  const nom = k => { if (!tabla) return Buffer.from(k + '\0'); let i = tabla.indexOf(k); if (i < 0) i = tabla.push(k) - 1; const b = Buffer.alloc(4); b.writeUInt32LE(i); return b; };
+  const p = []; for (const [k, v] of Object.entries(o)){
+    if (v && typeof v === 'object') p.push(Buffer.from([0]), nom(k), kv(v, tabla));
+    else if (typeof v === 'number'){ const b = Buffer.alloc(4); b.writeInt32LE(v); p.push(Buffer.from([2]), nom(k), b); }
+    else p.push(Buffer.from([1]), nom(k), Buffer.from(String(v) + '\0'));
+  }
+  p.push(Buffer.from([8])); return Buffer.concat(p);
+}
+function appinfo(juegos, version = 0x29){
+  const tabla = version === 0x29 ? [] : null, u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; }, cuerpo = [];
+  for (const [id, o] of Object.entries(juegos)){ const d = kv({ appinfo: o }, tabla), cab = Buffer.alloc(version === 0x27 ? 40 : 60); cuerpo.push(u32(+id), u32(cab.length + d.length), cab, d); }
+  cuerpo.push(u32(0)); const c = Buffer.concat(cuerpo), cab = [u32(0x07564400 + version), u32(1)];
+  if (!tabla) return Buffer.concat([...cab, c]);
+  const pos = Buffer.alloc(8); pos.writeBigInt64LE(BigInt(16 + c.length)); return Buffer.concat([...cab, pos, c, u32(tabla.length), ...tabla.map(t => Buffer.from(t + '\0'))]);
+}
+module.exports = { crear, kv, appinfo, ID32, YO };

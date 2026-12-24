@@ -26,7 +26,7 @@ function ponerApi(p, datos){
     if (!antes || !antes.length || !GAMES.some(g => g.id===id)) continue;
     const tenia = new Set(antes.filter(x => x.ok).map(x => x.k)), nuevos = l.filter(x => x.ok && !tenia.has(x.k));
     if (nuevos.length>3) avisar(id, `${nuevos.length} logros desbloqueados`, datos); else nuevos.forEach(x => avisar(id, 'Logro desbloqueado: ' + x.n, datos));
-    if (nuevos.length && l.every(x => x.ok)) avisar(id, 'Trofeo conseguido: tienes todos los logros', datos);
+    if (nuevos.length && l.every(x => x.ok)) avisar(id, 'Trofeo conseguido: Cien por ciento', datos);
   }
   FRIENDS.length = 0;
   const COL = ['#f6c177','#eb6f92','#9ccfd8','#c4a7e7','#a3d9a5','#f0a58f'];
@@ -60,7 +60,8 @@ function panelSteam(){
   if (!a.conectada) return vrow('Conexión con Steam', claveMsg || 'Pega tu clave de la API para traer la biblioteca completa, los logros y los amigos. Se guarda solo en este PC.',
     `<label class="srch skey"><input id="skey" data-k="skey" type="password" maxlength="64" placeholder="Clave de la API de Steam" aria-label="Clave de la API de Steam" autocomplete="off" spellcheck="false"></label>` + vbtn('conectar', probando ? 'Comprobando…' : 'Conectar') + vbtn('clave', 'Obtener clave'));
   const n = Object.values(LOG).filter(l => l.length).length;
-  return vrow('Conexión con Steam', a.error ? ERR[a.error] : a.trabajando ? 'Leyendo tu biblioteca y tus logros…' : `${GAMES.length} juegos, ${n} con logros. Última sincronización: ${a.t ? hacePoco(a.t) : 'nunca'}.`, vbtn('sincro', 'Sincronizar') + vbtn('desconectar', 'Desconectar'));
+  return vrow('Conexión con Steam', a.error ? ERR[a.error] : a.trabajando ? 'Leyendo tu biblioteca y tus logros…' : `${GAMES.length} juegos, ${n} con logros. Última sincronización: ${a.t ? hacePoco(a.t) : 'nunca'}.`, vbtn('sincro', 'Sincronizar') + vbtn('desconectar', 'Desconectar'))
+    + vrow('Sesión de la tienda', sesionT ? 'Iniciada. Puedes cambiar tu lista de deseos desde la Tienda del launcher.' : 'Hace falta para añadir o quitar juegos de tu lista de deseos desde aquí. Steam pide iniciar sesión en su página oficial.', sesionT ? vbtn('salirT', 'Cerrar sesión') : vbtn('entrarT', 'Iniciar sesión'));
 }
 /* Redibuja el panel sin perder lo que se esté escribiendo */
 function panelUsuario(){ const i = $('skey'), v = i ? i.value : ''; renderPanel(); const n = $('skey'); if (n) n.value = v; }
@@ -72,4 +73,4 @@ async function conectarSteam(){
   if (r.ok){ APIS = {...APIS, conectada:true, trabajando:true, error:''}; ponerPerfil(r.cuenta); vtoast(`¡Conectado, ${PROFILES[0].n}! Leyendo tu biblioteca…`); SND.play('done'); }
   if (S.view==='settings' && S.sec==='user'){ if (r.ok) renderPanel(); else panelUsuario(); const f = document.querySelector(r.ok ? '[data-k="sincro"]' : '#skey'); if (f) f.focus({preventScroll:true}); }
 }
-async function desconectarSteam(){ await window.launcher.desconectar(); S.vistoApi = false; vtoast('Cuenta desconectada. La clave se borró de este PC.'); }
+async function desconectarSteam(){ sesionT = false; await window.launcher.desconectar(); vtoast('Cuenta desconectada. La clave se borró de este PC.'); }

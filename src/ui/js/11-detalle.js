@@ -53,7 +53,7 @@ function renderDet0(){
   const rec = (S.rec||{})[g.id], fav = !!(S.favs||{})[g.id], inst = x.status==='installed';
   const play = inst ? `<button class="btn primary" data-dn="play" data-a="play">Jugar</button>`
     : x.status==='available' ? `<button class="btn primary" data-dn="play" data-a="install">Instalar</button>`
-    : `<div class="state">Instalando… ${x.progress}%</div><button class="btn" data-dn="play" data-a="cancel">Cancelar</button>`;
+    : `${dlFicha(g.id, x)}<button class="btn" data-dn="play" data-a="cancel">Gestionar en Steam</button>`;
   const rb = (k, l) => `<button class="dchip ${rec===k ? 'on' : ''}" data-dn="${k}" data-a="${k}">${l}</button>`;
   const menuUn = inst ? `<button role="menuitem" data-dn="m2" data-a="uninstall" class="danger">${ICON.trash}Desinstalar</button>` : '';
   const cols = S.cols || {}, cn = Object.keys(cols);
@@ -70,7 +70,7 @@ function renderDet0(){
     .filter(q => fam==='fam' ? FAM.has(q.id) : fam==='mine' ? !FAM.has(q.id) : true)
     .filter(q => !cf || (cols[cf] || []).includes(q.id));
   const tag = [fam==='fam' ? 'Grupo familiar' : fam==='mine' ? 'Mis juegos' : '', cf].concat(S.onlyfav ? ['Favoritos'] : []).filter(Boolean).join(' · ');
-  const side = list.length ? list.map(q => { const y = st(q.id), on = q.id===g.id, fm = FAM.has(q.id) ? 'Grupo familiar' : '', state = y.status==='installed' ? (fm ? `<span>${fm}</span>` : '') : y.status==='installing' ? `<span>Instalando ${y.progress} %</span>` : (fm ? `<span>${fm}</span>` : '');
+  const side = list.length ? list.map(q => { const y = st(q.id), on = q.id===g.id, fm = FAM.has(q.id) ? 'Grupo familiar' : '', state = y.status==='installed' ? (fm ? `<span>${fm}</span>` : '') : y.status==='installing' ? dlLinea(q.id, y) : (fm ? `<span>${fm}</span>` : '');
     return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${tsrc(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : '<p class="dnone">Ningún juego coincide.</p>';
   const fchip = (k, l) => `<button class="dchip ${fk===k ? 'on' : ''}" data-dn="f-${k}" data-a="dfil${k}">${l}</button>`;
   const qv = String(S.q || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -180,7 +180,7 @@ document.addEventListener('click', e => {
   const ts = e.target.closest('[data-ts]'); if (ts){ const [k,v] = ts.dataset.ts.split(':'); if (k==='A') S.tsortA = v; else S.tsortG = v; S.tmenu = false; troI = 0; renderTro(); return; }
   if (e.target.closest('[data-a="tsortmenu"]')){ S.tmenu = !S.tmenu; renderTro(); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); return; }
   if (S.tmenu && !e.target.closest('.tsw')){ S.tmenu = false; renderTro(); }
-  const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall){ troI=+tr.dataset.t; act('opengame'); } else troSet(+tr.dataset.t); return; }
+  const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall){ troI=+tr.dataset.t; act('opengame'); } else { const ya = +tr.dataset.t===troI; troSet(+tr.dataset.t); if (ya) revelar(); } return; }
   const dcc = e.target.closest('#det [data-c]'); if (dcc){ toggleCol(dcc.dataset.c); return; }
   const dcf = e.target.closest('#det [data-cf]'); if (dcf){ S.dcolf = dcf.dataset.cf; S.dorg = false; renderDet(); save(); const b = $('det').querySelector('[data-dn="dorg"]'); if (b) b.focus({preventScroll:true}); return; }
   const sv = e.target.closest('#sortm [data-sv]'); if (sv){ S.onlyfav = !S.onlyfav; S.menu = false; cr = null; S.keepY = true; render(); S.keepY = false; save(); const sb = $('sortb'); if (sb) sb.focus({preventScroll:true}); return; }

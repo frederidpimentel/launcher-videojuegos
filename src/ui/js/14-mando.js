@@ -1,5 +1,16 @@
 /* Mando: cruceta o stick para moverse, A para la acción principal, X para desinstalar, Y para el filtro, Options/Menú para las opciones del juego */
-let pad = {};
+let pad = {}, rafaga = false;   /* rafaga: el movimiento viene de mantener una dirección, no de una pulsación nueva */
+/* Mantener la cruceta o el stick repite el movimiento, cada vez más deprisa en las listas largas */
+let repD = '', repT = 0, repN = 0;
+function repetir(now){
+  const t = performance.now(), d = now.u ? 'u' : now.d ? 'd' : now.l ? 'l' : now.r ? 'r' : ''; rafaga = false;
+  const go = { l:now.l && !pad.l, r:now.r && !pad.r, u:now.u && !pad.u, d:now.d && !pad.d };
+  if (d!==repD){ repD = d; repN = 0; repT = t+360; }
+  else if (d && t>=repT && !go[d]){ go[d] = rafaga = true; repN++; repT = t + (S.tro ? Math.max(34, 110-repN*9) : 105); }
+  return go;
+}
+/* En una barra de búsqueda, A no abre nada: el cursor se queda ahí para escribir con el teclado */
+const enTexto = e => !!e && e.tagName==='INPUT';
 function poll(){
   try{
     if (!document.hasFocus()){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1}; bootPadHeld = true; requestAnimationFrame(poll); return; }
@@ -13,8 +24,9 @@ function poll(){
         bootPadHeld = any; pad = {...now};
         requestAnimationFrame(poll); return;
       }
+      const go = repetir(now);
       if (S.cmodal){
-        const k = now.l && !pad.l ? 'ArrowLeft' : now.r && !pad.r ? 'ArrowRight' : now.u && !pad.u ? 'ArrowUp' : now.d && !pad.d ? 'ArrowDown' : '';
+        const k = go.l ? 'ArrowLeft' : go.r ? 'ArrowRight' : go.u ? 'ArrowUp' : go.d ? 'ArrowDown' : '';
         if (now.b && !pad.b) closeCover(); else if (now.a && !pad.a){ const fa = document.activeElement; if (fa && $('cmodal').contains(fa)) fa.click(); } else if (k) covNav(k);
         pad = {...now}; requestAnimationFrame(poll); return;
       }
@@ -28,32 +40,32 @@ function poll(){
       if (S.tro){
         const u = p.buttons[12]?.pressed || p.axes[1]<-.6, d = p.buttons[13]?.pressed || p.axes[1]>.6;
         if (p.buttons[1]?.pressed && !pad.b) act('closetro');
-        else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); }
-        else if (now.l && !pad.l) troNav('ArrowLeft');
-        else if (now.r && !pad.r) troNav('ArrowRight');
-        else if (u && !pad.u) troNav('ArrowUp');
-        else if (d && !pad.d) troNav('ArrowDown');
+        else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); else revelar(); }
+        else if (go.l) troNav('ArrowLeft');
+        else if (go.r) troNav('ArrowRight');
+        else if (go.u) troNav('ArrowUp');
+        else if (go.d) troNav('ArrowDown');
         pad = {b:p.buttons[1]?.pressed, u, d, l:now.l, r:now.r, a:now.a, x:now.x, y:now.y, o:now.o};
         requestAnimationFrame(poll); return;
       }
       if (S.det){
         if (p.buttons[1]?.pressed && !pad.b){ if (S.dmenu || S.dorg){ S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); } else closeDet(); }
-        else if (now.a && !pad.a){ const fa = document.activeElement; if (fa && fa.tagName==='BUTTON' && $('det').contains(fa)) fa.click(); else { const pl = $('det').querySelector('[data-dn="play"]'); if (pl) pl.focus({preventScroll:true}); } }
+        else if (now.a && !pad.a){ const fa = document.activeElement; if (enTexto(fa)) fa.focus(); else if (fa && fa.tagName==='BUTTON' && $('det').contains(fa)) fa.click(); else { const pl = $('det').querySelector('[data-dn="play"]'); if (pl) pl.focus({preventScroll:true}); } }
         else {
-          if (now.l && !pad.l) dpadDet('ArrowLeft');
-          if (now.r && !pad.r) dpadDet('ArrowRight');
-          if (now.u && !pad.u) dpadDet('ArrowUp');
-          if (now.d && !pad.d) dpadDet('ArrowDown');
+          if (go.l) dpadDet('ArrowLeft');
+          if (go.r) dpadDet('ArrowRight');
+          if (go.u) dpadDet('ArrowUp');
+          if (go.d) dpadDet('ArrowDown');
         }
         pad = {...now, b:p.buttons[1]?.pressed};
         requestAnimationFrame(poll); return;
       }
       if (now.b && !pad.b){ const o = menuOwner(); if (S.lmenu){ S.lmenu = false; renderLm(); } else if (S.omenu){ S.omenu = false; renderOpt(); } else if (o){ S.menu = S.omenu = S.nmenu = S.fmenu = false; renderSort(); renderOpt(); renderNotif(); renderFriends(); o.focus({preventScroll:true}); } else if (S.view) viewBack(); }
-      if (now.l && !pad.l) dpad('ArrowLeft');
-      if (now.r && !pad.r) dpad('ArrowRight');
-      if (now.u && !pad.u) dpad('ArrowUp');
-      if (now.d && !pad.d) dpad('ArrowDown');
-      if (now.a && !pad.a){ const fa = document.activeElement; if (fa && (fa.tagName==='BUTTON' || fa.id==='avatar') && !fa.classList.contains('tile')) fa.click(); else primary(); }
+      if (go.l) dpad('ArrowLeft');
+      if (go.r) dpad('ArrowRight');
+      if (go.u) dpad('ArrowUp');
+      if (go.d) dpad('ArrowDown');
+      if (now.a && !pad.a){ const fa = document.activeElement; if (enTexto(fa)) fa.focus(); else if (fa && (fa.tagName==='BUTTON' || fa.id==='avatar') && !fa.classList.contains('tile')) fa.click(); else primary(); }
       if (now.x && !pad.x && !S.view && !S.lmenu && !S.omenu) act('uninstall');
       if (now.y && !pad.y && !S.view && !S.lmenu && !S.omenu) nextFilter();
       pad = now;

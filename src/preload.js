@@ -4,6 +4,12 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('launcher', {
   inicio: () => ipcRenderer.invoke('inicio'),
   steam: (accion, id) => ipcRenderer.invoke('steam', accion, id),
+  instalacion: id => ipcRenderer.invoke('instalacion', id),
+  instalar: (id, opciones) => ipcRenderer.invoke('instalar', id, opciones),
+  deseo: (id, poner) => ipcRenderer.invoke('deseo', id, poner),
+  sesion: () => ipcRenderer.invoke('sesion'),
+  entrar: () => ipcRenderer.invoke('entrar'),
+  salir: () => ipcRenderer.invoke('salir'),
   ficha: id => ipcRenderer.invoke('ficha', id),
   conectar: clave => ipcRenderer.invoke('conectar', clave),
   desconectar: () => ipcRenderer.invoke('desconectar'),

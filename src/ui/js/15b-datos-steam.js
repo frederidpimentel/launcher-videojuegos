@@ -9,7 +9,7 @@ function haceTxt(seg){
   return d===0 ? 'hoy' : d===1 ? 'ayer' : d<7 ? p(d,'día','días') : d<30 ? p(Math.floor(d/7),'semana','semanas') : d<365 ? p(Math.floor(d/30),'mes','meses') : p(Math.floor(d/365),'año','años');
 }
 const vaciar = o => { for (const k of Object.keys(o)) delete o[k]; };
-const NUEVOS = new Set(), FICHA_DEV = {}, GLOWS = {}, PEDIDAS = new Set();
+const FICHA_DEV = {}, GLOWS = {}, PEDIDAS = new Set();
 /* Color de la luz: media de la imagen, dando más peso a lo más vivo */
 function colorImg(src){
   return new Promise(fin => {
@@ -53,11 +53,7 @@ async function pedirFichas(){
 }
 /* juegos: los instalados según Steam. Los que se desinstalan siguen en la Biblioteca (S.conocidos). */
 function ponerBiblioteca(p, datos){
-  const con = datos.conocidos = datos.conocidos || {}, primera = !datos.visto, visto = datos.visto = datos.visto || {}, hay = new Set(p.juegos.map(g => g.id));
-  /* «Recién agregado»: los que aparecen después de la primera lectura, durante dos semanas */
-  const conApi = !!p.api.conectada && !datos.vistoApi && p.juegos.some(g => g.fuera);
-  NUEVOS.clear(); p.juegos.forEach(g => { if (visto[g.id]===undefined) visto[g.id] = primera || conApi ? 0 : Date.now(); if (Date.now()-visto[g.id] < 14*864e5) NUEVOS.add(g.id); });
-  if (conApi) datos.vistoApi = true;
+  const con = datos.conocidos = datos.conocidos || {}, hay = new Set(p.juegos.map(g => g.id)); delete datos.visto; delete datos.vistoApi;
   p.juegos.filter(g => !g.fuera).forEach(g => { con[g.id] = {id:g.id, name:g.name, size:g.size || (con[g.id]||{}).size || 0, minutes:g.minutes, last:g.last, family:g.family, added:g.added}; });
   const todos = p.juegos.concat(Object.values(con).filter(g => !hay.has(g.id)).map(g => ({...g, installed:false, fuera:true})));
   GAMES.length = 0; vaciar(AGO); FAM.clear();
@@ -70,13 +66,13 @@ function ponerBiblioteca(p, datos){
     
   });
   BOUGHT.length = 0; BOUGHT.push(...[...todos].sort((a,b) => (b.added||0)-(a.added||0)).map(g => g.id));
-  datos.games = todos.map(g => ({id:g.id, status: g.installed ? 'installed' : g.fuera ? 'available' : 'installing', progress:g.progress||0}));
+  datos.games = todos.map(g => ({id:g.id, status: g.installed ? 'installed' : g.fuera ? 'available' : 'installing', progress:g.progress||0, fase:g.fase, bajado:g.bajado, total:g.total, vel:g.vel}));
   DISCO = p.disco; STEAM = p.steam; p.juegos.filter(g => !g.fuera).forEach(g => colorDe(g.id));
   ponerApi(p, datos);
 }
 function accionReal(a, g, x){
   if (a==='play' && x.status==='installed'){ (S.played = S.played || {})[g.id] = 1; save(); pedirSteam('jugar', g.id, `Iniciando ${g.title} con Steam…`); }
-  else if (a==='install' && x.status==='available') pedirSteam('instalar', g.id, 'Steam te preguntará dónde instalarlo.');
+  else if (a==='install' && x.status==='available') abrirInstalar(g);
   else if (a==='cancel') pedirSteam('descargas', undefined, 'La descarga se gestiona desde Steam.');
   else if (a==='uninstall' && x.status==='installed') pedirSteam('desinstalar', g.id, 'Steam te pedirá confirmación.');
 }
@@ -84,10 +80,13 @@ function accionReal(a, g, x){
 let pendiente = null, previa = '';
 const ocupado = () => !!(boot || pinMv || S.cmodal || S.omenu || S.dmenu || S.dorg || S.menu || S.lmenu);   /* no se redibuja en mitad de una acción */
 function alCambiar(p){
+  /* El avance de una descarga se pinta siempre, aunque haya un menú abierto, y no obliga a redibujar */
+  p.juegos.forEach(g => { const x = S.games.find(y => y.id===g.id); if (x && x.status==='installing' && !g.installed) Object.assign(x, {progress:g.progress||0, fase:g.fase, bajado:g.bajado, total:g.total, vel:g.vel}); }); pintarDescargas();
   if (ocupado()){ pendiente = p; return; }
   pendiente = null;
   if (!cfg('autodl')) p = {...p, juegos:p.juegos.filter(g => g.fuera || STEAMCOV[g.id])};
-  const firma = JSON.stringify([p.juegos, p.api.logros]), igual = firma===previa; previa = firma;
+  const firma = JSON.stringify([p.juegos.map(({progress, fase, bajado, total, vel, ...g}) => g), p.api.logros]), igual = firma===previa; previa = firma;
+  const lista = () => (APIS.deseos || []).join(), listaAntes = lista();
   if (igual) ponerApi(p, S);
   else {
     const antes = new Map(S.games.map(g => [g.id, g.status])); ponerBiblioteca(p, S);
@@ -95,6 +94,7 @@ function alCambiar(p){
     cardId = ''; S.keepY = true; render(); S.keepY = false; pedirFichas();
     if (S.tro){ if (document.activeElement.closest('.nav') && S.tall) troNavF = true; renderTro(); }
   }
+  if (S.view==='store' && !S.tro && lista()!==listaAntes) pintarTienda();
   renderNotif(); if (S.fmenu) renderFriends();
   if (S.view==='settings' && S.sec==='user') panelUsuario();
 }
@@ -104,5 +104,5 @@ async function abrir(){
   d.avisos = d.avisos || []; d.pins = d.pins || []; ponerBiblioteca(p, d);
   d.set = {...d.set, autostart:p.autoinicio};
   start(d); abierto = true;
-  window.launcher.alCambiar(alCambiar); pedirFichas();
+  window.launcher.alCambiar(alCambiar); pedirFichas(); window.launcher.sesion().then(on => { sesionT = on; }).catch(() => {});
 }

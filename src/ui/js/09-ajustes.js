@@ -29,7 +29,7 @@ function panelBody(k){
     + `<div class="vpad"><div class="vpb">${PBN[cfg('pads')].map((b,i) => `<span data-pb="${i}">${b}</span>`).join('')}</div><div class="vst"><i data-st="0"></i></div><div class="vst"><i data-st="1"></i></div></div>`
     + vrow('Vibración','', vbtn('rumble','Probar vibración')); }
   if (k==='disk'){ const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status)).sort((a,b) => sizeOf(b)-sizeOf(a)), av = GAMES.filter(g => st(g.id).status==='available'), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
-    const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? 'Instalando… '+x.progress+' %' : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id,'Cancelar') : x.status==='available' ? vbtn('inst:'+g.id,'Instalar') : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
+    const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id,'Cancelar') : x.status==='available' ? vbtn('inst:'+g.id,'Instalar') : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
     return `<h2>Almacenamiento</h2><p class="lead">${`${f(tot)} GB en juegos` + (DISCO ? ` · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : '')}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : 0}%"></i></div>`
     + l.map(it).join('') + av.map(it).join(''); }
   return `<h2>Sistema</h2><p class="lead">Opciones del launcher en este PC.</p>`
@@ -82,7 +82,7 @@ function viewAct(x, el){
   if (k==='fil'){ if (S.sfil===v && !S.sq) olvidarFallo(); S.sfil = v; S.sq = ''; $('sq').value = ''; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b===el)); $('vbody').innerHTML = storeBody(); vfades(); stackView(document.querySelectorAll('#vbody>.vhero,#vbody>.vsec,#vbody .vgrid>*,#vbody .vcart>*')); return; }
   if (k==='cart'){ pedirSteam('carrito', undefined, 'Abriendo tu carrito en Steam…'); return; }
   if (k==='buy'){ pedirSteam('tienda', S.sg, 'Abriendo la página del juego en Steam…'); return; }
-  if (k==='wish'){ pedirSteam('tienda', S.sg, 'Steam solo permite cambiar la lista de deseos desde su propia página.'); return; }
+  if (k==='wish'){ cambiarDeseo(S.sg); return; }
   if (k==='verbib'){ const id = S.sg; setFilter('library'); S.sel = id; render(); openDet(); return; }
   if (k==='cap'){ verCaptura(+v); return; }
   if (k==='reint'){ olvidarFallo(); pintarTienda(); return; }
@@ -91,6 +91,8 @@ function viewAct(x, el){
   if (k==='soon'){ vtoast(v); return; }
   if (k==='conectar'){ conectarSteam(); return; }
   if (k==='clave'){ pedirSteam('clave', undefined, 'Abriendo la página en el navegador…'); return; }
+  if (k==='entrarT'){ abrirVentana({tipo:'sesion', volver:'#view [data-k="entrarT"],#view [data-k="salirT"]'}); return; }
+  if (k==='salirT'){ window.launcher.salir().then(() => { sesionT = false; panelUsuario(); vtoast('Sesión de la tienda cerrada.'); }); return; }
   if (k==='sincro'){ window.launcher.sincronizar(); return; }
   if (k==='desconectar'){ desconectarSteam(); return; }
   if (k==='who'){ setFilter('installed'); bootStart('who'); return; }

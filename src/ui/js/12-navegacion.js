@@ -95,6 +95,7 @@ function dpad(key){
     const row = Math.floor(cur/c), last = Math.floor((tiles.length-1)/c);
     if (v>0 && row<last){ move(Math.min(c, tiles.length-1-cur)); return; }
     if (v<0 && row>0){ move(-c); return; }
+    if (rafaga) return;
   }
   let k = zi + v;
   while (k>=0 && k<zones.length && !zones[k].length) k += v;
@@ -164,9 +165,10 @@ document.addEventListener('keydown', e => {
   if (S.tro){
     if (S.tmenu && e.key==='Escape'){ e.preventDefault(); S.tmenu = false; renderTro(); return; }
     if (e.key==='Escape' || e.key==='Backspace'){ e.preventDefault(); act('closetro'); }
-    else if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 85) return; lastMv = e.timeStamp; troNav(e.key); }
+    else if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 85) return; lastMv = e.timeStamp; rafaga = e.repeat; troNav(e.key); rafaga = false; }
     else if (e.key==='Home'){ e.preventDefault(); troSet(0); }
     else if (e.key==='End'){ e.preventDefault(); troSet(document.querySelectorAll('.trow').length-1); }
+    else if (e.key==='Enter' && !S.tall && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); revelar(); }
     else if (e.key==='Enter' && S.tall && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); act('opengame'); }
     else if (e.key==='Delete' || e.key.startsWith('Arrow') || e.key.toLowerCase()==='f'){ e.preventDefault(); }
     return;
@@ -181,7 +183,7 @@ document.addEventListener('keydown', e => {
   if (e.key==='ArrowRight' || e.key==='ArrowLeft' || e.key==='ArrowDown' || e.key==='ArrowUp'){
     e.preventDefault();
     if (e.repeat && e.timeStamp-lastMv < 85) return;   /* al mantener la tecla, un paso cada ~85 ms */
-    lastMv = e.timeStamp; dpad(e.key);
+    lastMv = e.timeStamp; rafaga = e.repeat; dpad(e.key); rafaga = false;
   }
   else if (e.key==='Delete' || e.key==='Backspace'){ act('uninstall'); }
   else if (e.key==='f' || e.key==='F'){ nextFilter(); }

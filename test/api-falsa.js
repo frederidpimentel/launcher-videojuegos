@@ -10,7 +10,7 @@ const RESULTADOS = u => { const g = k => u.searchParams.get(k), l = [];
   l.push('<a data-ds-bundleid="9" data-ds-appid="1,2" class="search_result_row"><span class="title">Lote</span></a>'); if (b === 500) l.push(fila(1145360, 'Hades')); return l.join(''); };
 const LOGROS = { 1145360: 3, 774361: 2, 367520: 4 };
 function crearServidor(){
-  const s = { privado: false, sinLogros: false, caido: false, extra: 0, pedidas: [] };
+  const s = { privado: false, sinLogros: false, caido: false, extra: 0, deseos: [], entra: true, pedidas: [] };
   const srv = http.createServer((q, r) => {
     const u = new URL(q.url, 'http://x'), p = u.pathname, g = k => u.searchParams.get(k); s.pedidas.push(p);
     const j = (o, c = 200) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
@@ -21,6 +21,11 @@ function crearServidor(){
     if (/search\/results/.test(p)) return j({ success: 1, results_html: RESULTADOS(u), total_count: 14, start: 0 });
     if (/appreviews/.test(p)) return j({ success: 1, query_summary: { total_positive: 940, total_reviews: 1000, review_score_desc: 'Muy positivas' } });
     if (/GetWishlist/.test(p)) return j({ response: { items: [{ appid: 101, priority: 2 }, { appid: 205, priority: 1 }] } });
+    /* Lista completa de logros: aquí Steam sí incluye las descripciones de los ocultos */
+    if (/GetGameAchievements/.test(p)){ const n = s.sinLista ? 0 : LOGROS[g('appid')] || 0, es = g('language') === 'spanish'; return j({ response: { achievements: Array.from({ length: n }, (_, i) => ({ internal_name: 'a' + i, localized_name: 'Logro ' + i, localized_desc: i === 3 && es ? '' : (es ? 'Secreto ' : 'Secret ') + i, hidden: i === 2 })) } }); }
+    /* Inicio de sesión y lista de deseos de la tienda */
+    if (/store\.steampowered\.com\/login/.test(p)){ const d = o => Buffer.from(JSON.stringify(o)).toString('base64url'), ficha = `${s.otra || '76561198000000001'}%7C%7C${d({})}.${d({ exp: Math.floor(Date.now() / 1000) + 86400 })}.x`; r.writeHead(200, { 'content-type': 'text/html', ...(s.entra ? { 'set-cookie': [`steamLoginSecure=${ficha}; Path=/; HttpOnly`, 'sessionid=abc123; Path=/'] } : {}) }); return r.end('<title>Sign In</title><h1>Steam (de prueba)</h1>'); }
+    if (/api\/(add|remove)/.test(p)){ let b = ''; q.on('data', c => { b += c; }).on('end', () => { const f = new URLSearchParams(b), c = q.headers.cookie || ''; s.deseos.push([/add/.test(p) ? 'add' : 'remove', f.get('appid'), f.get('sessionid')]); const ok = q.method === 'POST' && /steamLoginSecure=/.test(c) && c.includes('sessionid=' + f.get('sessionid')); j({ success: ok }, ok ? 200 : 401); }); return; }
     if (g('key') !== CLAVE && !/GetItems/.test(p) && !/GlobalAch/.test(p)){ r.writeHead(403); return r.end('<html>Forbidden</html>'); }
     if (/GetPlayerSummaries/.test(p)) return j({ response: { players: g('steamids').split(',').map((id, i) => ({ steamid: id, personaname: id === '76561198000000001' ? 'Freddy' : i ? 'Vale <b>' : 'Andrés', avatarfull: `https://avatars.steamstatic.com/${H}_full.jpg`, avatarmedium: `https://avatars.steamstatic.com/${H}_medium.jpg`, personastate: 1, ...(i ? { gameid: '1145360', gameextrainfo: 'Hades' } : {}) })) } });
     if (/GetOwnedGames/.test(p)) return j({ response: s.privado ? {} : { game_count: 4, games: [

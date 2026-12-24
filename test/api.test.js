@@ -14,7 +14,7 @@ test('biblioteca, logros y amigos; solo consulta juegos jugados', async () => {
   await api.sincronizar([{ id: '367520', minutes: 36, last: 5 }]); const d = api.datos();
   assert.equal(api.juegos().length, 4); assert.deepEqual(Object.keys(d.logros).sort(), ['1145360', '367520', '774361']);
   const h = d.logros['1145360']; assert.equal(h.length, 3); assert.deepEqual(h.map(a => a.ok), [true, false, false]);
-  assert.equal(h[0].p, 90.3); assert.equal(h[2].o, true); assert.equal(h[0].i, undefined);
+  assert.equal(h[0].p, 90.3); assert.equal(h[2].o, true); assert.deepEqual(h.map(a => a.d), ['Haz la cosa 0', 'Haz la cosa 1', 'Secreto 2'], 'Steam omite la descripción de los ocultos en el esquema'); assert.equal(h[0].i, undefined);
   assert.ok(api.icono('1145360', 0, false)); assert.ok(!/evil/.test(api.icono('1145360', 0, true)));      /* una dirección ajena a Steam se descarta */
   assert.equal(d.amigosLista.length, 2); assert.equal(d.amigosLista[1].n, 'Vale b'); assert.equal(d.error, '');
   assert.ok(!fs.readFileSync(path.join(dir, 'steam-api.json'), 'utf8').includes(CLAVE)); assert.ok(!JSON.stringify(d).includes(CLAVE));
@@ -32,4 +32,15 @@ test('perfil privado', async () => {
 test('desconectar borra los datos aunque haya una sincronización en marcha', async () => {
   const { s, dir, api } = await montar(); api.usar(CLAVE, YO); const p = api.sincronizar(); api.olvidar(); await p;
   assert.equal(api.conectada, false); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'steam-api.json'))).juegos, []); s.cerrar();
+});
+test('descripciones: ningún logro se queda sin ella si está en alguna parte', async () => {
+  const { s, dir, api } = await montar({ locales: id => new Map(id === '367520' ? [['a2', { n: '', d: 'Del disco' }]] : []) }); api.usar(CLAVE, YO); s.sinLista = true;
+  await api.sincronizar([{ id: '367520', minutes: 36, last: 5 }]); assert.equal(api.datos().logros['367520'][2].d, 'Del disco'); assert.equal(api.datos().logros['1145360'][2].d, '');
+  /* lo guardado por versiones anteriores se vuelve a pedir */
+  api.guardar(); const f = path.join(dir, 'steam-api.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); for (const v of Object.values(d.logros)) delete v.v; fs.writeFileSync(f, JSON.stringify(d)); s.sinLista = false;
+  const b = crearApi({ dir, pedir: u => fetch(u.replace('https://', s.base + '/')) }); b.usar(CLAVE, YO); await b.sincronizar([{ id: '367520', minutes: 36, last: 5 }]); assert.ok(Object.values(b.datos().logros).flat().every(a => a.d)); s.cerrar();
+});
+test('lista de deseos: un cambio propio no se pierde si Steam todavía devuelve la lista anterior', async () => {
+  const { s, api } = await montar(); api.usar(CLAVE, YO); await api.sincronizar(); assert.deepEqual(api.deseos(), ['205', '101']);
+  api.ponerDeseo('7', true); api.ponerDeseo('101', false); await api.sincronizar(); assert.deepEqual(api.deseos(), ['7', '205']); api.ponerDeseo('7', false); assert.deepEqual(api.deseos(), ['205']); s.cerrar();
 });

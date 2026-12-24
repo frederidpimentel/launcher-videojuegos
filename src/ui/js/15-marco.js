@@ -3,6 +3,7 @@
    que se reiniciaba con cada repetición de tecla). El marco se calcula en coordenadas del contenido de la fila, así que
    viaja pegado al desplazamiento y solo suaviza el salto entre juegos; su retraso máximo está limitado. */
 let snapT = 0, hvs = [];
+let navT = -1e9; document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.top .nav button:not(.stb),.top [data-v]')) navT = performance.now(); }, true);
 let sndFk = null, sndLv = null, sndChg = 0;
 let cr = null, lastT = 0, sc = null, userT = -1e9, cm = 'row', curFixed = false;
 let indOn = false;
@@ -25,11 +26,19 @@ function luz(){
   if (fuera && !(S.tro && !ae.closest('.nav,.right'))){ ponerLuz(AZUL); return; }
   const g = S.tro && S.tall ? orderedGames()[troI] : current(); if (g && g.id) colorDe(g.id); ponerLuz(g ? g.glow : AZUL);
 }
+/* Biblioteca con muchos juegos: difuminado arriba y abajo de la ventana, solo por el lado en el que quedan juegos fuera */
+let bordeK = '';
+function bordesRejilla(row, rr){
+  const on = S.filter==='library' && !S.view, f = 110, y = window.scrollY, h = innerHeight, max = document.documentElement.scrollHeight - h;
+  const a = Math.min(f, Math.max(0, y)), b = Math.min(f, Math.max(0, max-y)), k = on ? [Math.round(-rr.top), Math.round(a), Math.round(b), h].join() : ''; if (k===bordeK) return; bordeK = k;
+  if (!on){ row.style.removeProperty('--va'); return; }
+  row.style.setProperty('--va', Math.max(0, -rr.top)+'px'); row.style.setProperty('--vb', (h-rr.top)+'px'); row.style.setProperty('--fa', (rr.top < f ? a : 0)+'px'); row.style.setProperty('--fb', b+'px');
+}
 function chase(t){
   navInd(); luz();
   const c = $('cur'), row = $('row'), tile = row.querySelector('.tile.sel');
   const dt = Math.min(t-lastT, 50)/1000, fast = reduce();
-  const rr = row.getBoundingClientRect();
+  const rr = row.getBoundingClientRect(); bordesRejilla(row, rr);
   if (tile){
     const max = Math.max(0, row.scrollWidth - row.clientWidth);
     let tgt = Math.max(0, Math.min(max, tile.offsetLeft - row.offsetLeft + tile.offsetWidth/2 - row.clientWidth/2));
@@ -62,6 +71,7 @@ function chase(t){
     if (sndFk!==null && fk && fk!==sndFk) SND.play('nav');
     sndFk = fk || sndFk;
     const lv = (S.det?1:0)+(S.tro?1:0)+(S.tall?1:0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
+    if (performance.now()-navT < 500) sndLv = lv;   /* cambiar de pestaña no es abrir ni retroceder */
     if (sndLv!==null && lv!==sndLv){ SND.play(lv>sndLv ? 'open' : 'close'); sndChg = performance.now(); }
     sndLv = lv; }
   /* La portada se queda agrandada si el marco está en Jugar/Instalar, Logros o los tres puntos; con cualquier otro control se encoge */

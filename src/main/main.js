@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu, safeStorage, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu, safeStorage, nativeImage, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -10,15 +10,21 @@ const { leer, guardar } = require('./estado');
 const { crearTienda, GENEROS, LISTAS } = require('./tienda');
 const imagenes = require('./imagenes');
 const { crearApi } = require('./api');
+const { logrosLocales } = require('./kvbin');
+const { crearMedidor } = require('./descargas');
+const { crearInstalador, crearAtajos, orden } = require('./instalar');
+const { crearSesion } = require('./sesion');
+const ventanas = require('./ventanas');
 
 const UI = path.join(__dirname, '../ui');
-const ARTE = { portada: 'library_600x900.jpg', banner: 'library_hero.jpg' };
+const ARTE = { portada: ['library_600x900.jpg', 'library_capsule.jpg'], banner: ['library_hero.jpg'], cabecera: ['header.jpg', 'library_header.jpg'] };
 const APPID = /^\d{1,10}$/;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let win = null, lib = { found: false, games: [], dirs: [] }, vigias = [], ultimo = '', reloj = null, tienda = null, api = null;
+let win = null, lib = { found: false, games: [], dirs: [] }, vigias = [], ultimo = '', reloj = null, tienda = null, api = null, sesion = null;
+const medidor = crearMedidor(), instalador = crearInstalador({ lib: () => lib, avisar: () => revisar() });
 const datos = (...p) => path.join(app.getPath('userData'), ...p);
 const archivoEstado = () => datos('estado.json');
 let listo = false;                                             /* la interfaz ya pidió sus datos */
@@ -39,20 +45,20 @@ function paquete(){
 /* Instalados según el disco + comprados según la API */
 function juntar(){
   const suyos = new Map(api.juegos().map(g => [g.id, g]));
-  const l = lib.games.map(({ owner, ...g }) => { const a = suyos.get(g.id); suyos.delete(g.id); return a ? { ...g, minutes: Math.max(g.minutes, a.minutes), last: Math.max(g.last, a.last) } : g; });
+  const l = lib.games.map(({ owner, dir, bajar, montar, montado, ...g }) => { if (instalador.ocupado === g.id && !g.progress) g.fase = 'preparando'; const a = suyos.get(g.id); suyos.delete(g.id); return a ? { ...g, minutes: Math.max(g.minutes, a.minutes), last: Math.max(g.last, a.last) } : g; });
   return l.concat([...suyos.values()].map(g => ({ ...g, size: 0, added: 0, installed: false, progress: 0, family: false, fuera: true })));
 }
 const avatar = id => path.join(lib.root || '', 'config/avatarcache', id + '.png');
-function escanear(){ lib = steam.scan(); }
+function escanear(){ lib = steam.scan(); medidor.aplicar(lib); quitarAtajos(); }
 function enviar(){
   if (!listo) return;
   const p = paquete(), t = JSON.stringify({ ...p, disco: null });
   if (t !== ultimo && win && !win.isDestroyed()){ ultimo = t; win.webContents.send('biblioteca', p); }
 }
 function revisar(){
-  escanear(); vigilar(); enviar();
-  /* Durante una descarga se consulta cada pocos segundos para mover la barra */
-  clearTimeout(reloj); reloj = lib.games.some(g => !g.installed) ? setTimeout(revisar, 4000) : null;
+  const t = Date.now(); escanear(); vigilar(); enviar();
+  /* Durante una descarga se mide cada par de segundos; en juegos con muchísimos archivos, algo menos a menudo */
+  clearTimeout(reloj); reloj = lib.games.some(g => !g.installed) ? setTimeout(revisar, Math.max(2000, (Date.now() - t) * 20)) : null;
 }
 let espera = null, vigiladas = '';
 function vigilar(){
@@ -71,6 +77,7 @@ function svgPortada(t){
   const y = 470 - (l.length - 1) * 32;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="#1a2236"/><g fill="#fff" font-family="sans-serif" font-weight="600" font-size="52" text-anchor="middle">${l.map((x, k) => `<text x="300" y="${y + k * 64}">${x}</text>`).join('')}</g></svg>`;
 }
+const svgCabecera = t => `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="215"><rect width="460" height="215" fill="#1a2236"/><text x="230" y="120" fill="#fff" font-family="sans-serif" font-weight="600" font-size="${Math.min(40, Math.floor(700 / Math.max(10, t.length)))}" text-anchor="middle">${t.replace(/[<>&"]/g, ' ')}</text></svg>`;
 const archivo = f => net.fetch(pathToFileURL(f).toString());
 /* Imagen remota con copia en disco */
 async function copiada(nombre, url, carpeta = 'imagenes'){
@@ -91,11 +98,11 @@ async function primera(id, tipo, carpeta){
 }
 async function arte(id, tipo){
   if (!APPID.test(id) || !ARTE[tipo]) return new Response(null, { status: 404 });
-  const local = lib.root && steam.cachedArt(lib.root, id, ARTE[tipo]); if (local) return archivo(local);
+  for (const n of ARTE[tipo]){ const local = lib.root && steam.cachedArt(lib.root, id, n); if (local) return archivo(local); }
   const r = await primera(id, tipo, 'imagenes'); if (r) return r;
   if (tipo === 'banner') return arte(id, 'portada');
   const g = lib.games.find(x => x.id === id) || api.juegos().find(x => x.id === id);
-  return new Response(svgPortada(g ? g.name : ''), { headers: { 'content-type': 'image/svg+xml' } });
+  return new Response(tipo === 'cabecera' ? svgCabecera(g ? g.name : '') : svgPortada(g ? g.name : ''), { headers: { 'content-type': 'image/svg+xml' } });
 }
 /* Las imágenes de la tienda van aparte y se borran a las dos semanas */
 const TI = 'imagenes-tienda';
@@ -106,7 +113,7 @@ function limpiarTienda(){
 }
 function atender(req){
   const u = new URL(req.url); if (u.host !== 'launcher') return new Response(null, { status: 404 });
-  const p = decodeURIComponent(u.pathname), m = p.match(/^\/arte\/(\d+)\/(portada|banner)$/);
+  const p = decodeURIComponent(u.pathname), m = p.match(/^\/arte\/(\d+)\/(portada|banner|cabecera)$/);
   if (m) return arte(m[1], m[2]);
   const no = () => new Response(null, { status: 404 }), l = p.match(/^\/logro\/(\d+)\/(\d+)\/([01])$/), fa = p.match(/^\/amigo\/([0-9a-f]{40})$/);
   if (l){ const url = api.icono(l[1], +l[2], l[3] === '0'); return url ? copiada('logro_' + l[1] + '_' + path.basename(new URL(url).pathname).replace(/[^\w.]/g, ''), url).then(r => r || no()) : no(); }
@@ -146,7 +153,7 @@ async function conectar(k){
   api.usar(k, lib.account.id64, q); sincronizar(false);
   return { ok: true, cuenta: cuenta() };
 }
-function desconectar(){ fs.rmSync(archivoClave(), { force: true }); api.olvidar(); enviar(); return true; }
+function desconectar(){ fs.rmSync(archivoClave(), { force: true }); api.olvidar(); sesion.salir().catch(() => {}); enviar(); return true; }
 /* Al abrir se reconecta con la clave guardada, haya o no juegos instalados */
 function reconectar(){
   const c = !api.conectada && leerClave(), id = lib.account ? lib.account.id64 : c && c.id; if (!c || !/^\d{17}$/.test(id || '')) return;
@@ -182,10 +189,18 @@ const ACCIONES = {
   soporte: id => `steam://openurl/https://help.steampowered.com/es/wizard/HelpWithGame/?appid=${id}`
 };
 async function accion(nombre, id){
-  if (nombre === 'chat') return /^\d{17}$/.test(String(id)) ? lanzar(`steam://friends/message/${id}`) : false;
+  if (nombre === 'chat') return /^\d{17}$/.test(String(id)) ? alSteam(`steam://friends/message/${id}`, true) : false;
   if (!Object.hasOwn(ACCIONES, nombre)) return false;
   if (ACCIONES[nombre].length && !APPID.test(String(id))) return false;
-  return lanzar(ACCIONES[nombre](id));
+  if (nombre === 'desinstalar') porQuitar.add(String(id));
+  const url = ACCIONES[nombre](id); return nombre === 'jugar' || nombre === 'clave' ? lanzar(url) : alSteam(url, nombre === 'instalar' || nombre === 'desinstalar');
+}
+/* Abre algo en Steam y trae su ventana al frente, esté cerrada, minimizada o detrás */
+let turnoV = 0;
+async function alSteam(url, dialogo){
+  const mi = ++turnoV, antes = await ventanas.lista(); if (!await lanzar(url)) return false;
+  if (antes) ventanas.alFrente({ antes, dialogo, abrir: () => lanzar('steam://open/main'), seguir: () => mi === turnoV && !!win && !win.isDestroyed() && win.isFocused() }).catch(() => {});
+  return true;
 }
 async function lanzar(url){
   if (!app.isPackaged && process.env.LAUNCHER_REGISTRO){ fs.appendFileSync(process.env.LAUNCHER_REGISTRO, url + '\n'); return true; }   /* solo para las pruebas */
@@ -193,6 +208,40 @@ async function lanzar(url){
   catch {
     return new Promise(r => { const c = spawn('steam', [url], { detached: true, stdio: 'ignore' }); c.once('error', () => r(false)); c.once('spawn', () => { c.unref(); r(true); }); });
   }
+}
+
+/* ===== Instalación con la ventana propia ===== */
+const archivoAtajos = () => datos('atajos.json'), porQuitar = new Set();
+async function iconoDe(id){
+  try {
+    const im = nativeImage.createFromBuffer(Buffer.from(await (await arte(id, 'portada')).arrayBuffer())); if (im.isEmpty()) return '';
+    const { width: w, height: h } = im.getSize(), l = Math.min(w, h), f = datos('iconos', id + '.png'); fs.mkdirSync(datos('iconos'), { recursive: true });
+    fs.writeFileSync(f, im.crop({ x: Math.floor((w - l) / 2), y: Math.floor((h - l) * .3), width: l, height: l }).resize({ width: 256, height: 256 }).toPNG()); return f;
+  } catch { return ''; }
+}
+async function instalar(id, o){
+  id = String(id); if (!APPID.test(id) || !o || typeof o !== 'object') return { ok: false, error: 'datos' };
+  const g = api.juegos().find(x => x.id === id), nombre = g ? g.name : 'Juego ' + id, r = await instalador.instalar(id, { carpeta: Math.max(0, Math.floor(+o.carpeta) || 0), nombre }); revisar();
+  if (r.ok && (o.escritorio || o.menu)){
+    const l = crearAtajos({ id, nombre: (lib.games.find(x => x.id === id) || {}).name || nombre, cmd: orden(lib.root), icono: await iconoDe(id), escritorio: o.escritorio && app.getPath('desktop'), menu: o.menu && path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'applications') });
+    if (l.length) try { guardar(archivoAtajos(), JSON.stringify({ ...leer(archivoAtajos()), [id]: l })); } catch { /* solo afecta a su limpieza */ }
+  }
+  return r;
+}
+/* Al desinstalar desde el launcher se borran los accesos directos que él mismo creó */
+function quitarAtajos(){
+  for (const id of porQuitar){
+    if (!lib.found || lib.games.some(g => g.id === id)) continue; porQuitar.delete(id); const a = leer(archivoAtajos()) || {}; if (!a[id]) continue;
+    for (const f of a[id]) try { if (fs.readFileSync(f, 'utf8').includes(`rungameid/${id}\n`)) fs.unlinkSync(f); } catch { /* ya no está */ }
+    delete a[id]; try { guardar(archivoAtajos(), JSON.stringify(a)); } catch { /* se reintentará */ }
+  }
+}
+
+/* ===== Lista de deseos ===== */
+const miId = () => (lib.account && lib.account.id64) || (leerClave() || {}).id || '';
+async function deseo(id, poner){
+  if (!APPID.test(String(id))) return { ok: false, error: 'rechazo' };
+  const r = await sesion.deseo(String(id), !!poner); if (r.ok) api.ponerDeseo(String(id), !!poner); return r;
 }
 
 /* ===== Abrir al iniciar sesión (estándar XDG) ===== */
@@ -241,7 +290,8 @@ app.whenReady().then(() => {
   tienda = crearTienda({ dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(12000) }), espera: !app.isPackaged && process.env.LAUNCHER_API ? 0 : 1700 });
   fs.rmSync(datos('estado-ejemplo.json'), { force: true });      /* resto de la versión de prueba */
   limpiarTienda();
-  api = crearApi({ dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(15000) }), avisar: enviar });
+  api = crearApi({ dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(15000) }), avisar: enviar, locales: id => logrosLocales(lib.root, id) });
+  sesion = crearSesion({ ses: session.fromPartition('persist:steam'), BrowserWindow, padre: () => win, externo: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); }, base: !app.isPackaged && process.env.LAUNCHER_API || '' });
   canal('conectar', conectar); canal('desconectar', desconectar);
   canal('sincronizar', () => { sincronizar(true); return true; });
   canal('amigos', () => { api.amigos(); return true; });
@@ -254,6 +304,12 @@ app.whenReady().then(() => {
   canal('imagenes', () => imagenes.buscar([app.getPath('pictures'), app.getPath('downloads')]));
   ipcMain.on('lista', e => { if (deUi(e)) mostrar(); });
   canal('steam', accion);
+  canal('instalacion', id => APPID.test(String(id)) ? instalador.preparar(String(id)) : null);
+  canal('instalar', instalar);
+  canal('deseo', deseo);
+  canal('sesion', async () => !!await sesion.activa());
+  canal('entrar', async () => { const r = await sesion.entrar(miId()); if (win && !win.isDestroyed()) win.focus(); return r; });
+  canal('salir', () => sesion.salir().then(() => true));
   canal('ficha', id => APPID.test(String(id)) ? tienda.ficha(String(id)) : null);
   canal('autoinicio', on => autoinicio(!!on));
   ipcMain.on('guardar', (e, t) => { if (deUi(e) && listo && typeof t === 'string' && t.length < 64e6) try { guardar(archivoEstado(), t); } catch (x) { console.error('No se pudo guardar el estado:', x.message); } });

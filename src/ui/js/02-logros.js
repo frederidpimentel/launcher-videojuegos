@@ -20,7 +20,7 @@ const full = id => { const [n, t] = achOf(id); return t>0 && n>=t; };
 /* Un juego entra en el registro de logros cuando se juega por primera vez */
 const isPlayed = g => !!(LOG[g.id] && LOG[g.id].length) && (g.last!=='nunca' || g.hours!=='—');
 /* Lista de una pantalla de logros: [nombre, descripción, tipo, % de jugadores, conseguido, posición, oculto, fecha] */
-const troList = id => (LOG[id]||[]).map((a,i) => [a.n, a.d, '', a.p, a.ok, i, a.o, a.u]).concat([['Todo completado','Consigue todos los logros del juego.','plat',null,full(id),-1]]);
+const troList = id => (LOG[id]||[]).map((a,i) => [a.n, a.d, '', a.p, a.ok, i, a.o, a.u]).concat([['Cien por ciento','Consigue todos los logros del juego.','plat',null,full(id),-1]]);
 function orderedGames(){
   const l = GAMES.filter(isPlayed), m = S.tsortA||'recent', n = g => { const [a,t] = achOf(g.id); return a/t; };
   if (m==='recent') l.sort((a,b) => (AGO[a.id]??1e9)-(AGO[b.id]??1e9));
@@ -50,8 +50,30 @@ function troSet(i, still){
   if (!rows.length) return;
   troI = Math.max(0, Math.min(rows.length-1, i));
   rows.forEach((r,k) => { r.classList.toggle('on', k===troI); r.setAttribute('aria-selected', k===troI); });
-  if (!still) rows[troI].scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'});
+  if (still) return;
+  /* La fila elegida queda siempre entera y con parte de la vecina a la vista */
+  const l = $('tl'), r = rows[troI], m = Math.min(76, l.clientHeight/5), a = r.offsetTop - l.offsetTop, b = a + r.offsetHeight, y = l._y ?? l.scrollTop;
+  const t = troI===0 ? 0 : troI===rows.length-1 ? l.scrollHeight : a - m < y ? a - m : b + m > y + l.clientHeight ? b + m - l.clientHeight : y;
+  if (t!==y) desliza(l, t);
 }
+/* Desplazamiento propio: al mantener una dirección, la lista persigue a la fila elegida sin reiniciar la animación a cada paso */
+function desliza(l, t){
+  t = Math.max(0, Math.min(l.scrollHeight - l.clientHeight, t)); if (reduce()){ l.scrollTop = t; return; }
+  const ya = l._y!==undefined; l._y = t; if (ya) return; let s = l.scrollTop, ant = performance.now();
+  const paso = n => { if (l._y===undefined || !l.isConnected) return; const dt = Math.min(50, n-ant)/1000; ant = n; s += (l._y-s)*(1-Math.exp(-dt*14)); if (Math.abs(l._y-s)<.5){ l.scrollTop = l._y; l._y = undefined; return; } l.scrollTop = s; requestAnimationFrame(paso); };
+  requestAnimationFrame(paso);
+}
+/* Difuminado arriba y abajo: solo por el lado en el que quedan filas fuera de la vista */
+function bordesLista(){ const l = document.getElementById('tl'); if (!l) return; const f = 72, y = l.scrollTop; l.style.setProperty('--fa', Math.min(f, y)+'px'); l.style.setProperty('--fb', Math.min(f, Math.max(0, l.scrollHeight-l.clientHeight-y))+'px'); }
+document.addEventListener('scroll', e => { if (e.target.id==='tl') bordesLista(); }, true); addEventListener('resize', bordesLista);
+document.addEventListener('wheel', e => { const l = e.target.closest && e.target.closest('#tl'); if (l) l._y = undefined; }, {passive:true, capture:true});
+/* Logro oculto sin conseguir: su descripción se enseña al pedirla, como en Steam */
+const REVELADOS = new Set();
+function revelar(){
+  if (!S.tro || S.tall) return; const r = document.querySelector('.trow.on [data-oc]'); if (!r) return;
+  const a = (LOG[S.sel] || [])[+r.dataset.oc]; REVELADOS.add(S.sel+'/'+a.k); r.removeAttribute('data-oc'); r.textContent = a.d || SIN_D; SND.play('ok');
+}
+const SIN_D = 'Steam no publica la descripción de este logro.';
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);
   const [un, all] = reg.reduce((s,g) => { const [a,t] = achOf(g.id); return [s[0]+a, s[1]+t]; }, [0,0]), pct = pctOf(un, all);
@@ -60,7 +82,7 @@ function renderAll(){
   const ri = (icon, v, label) => `<span class="ri" title="${label}" aria-label="${v} ${label}">${icon}<b>${v}</b></span>`;
   const rows = orderedGames().map((g,i) => {
     const [n, t] = achOf(g.id), p = pctOf(n, t);
-    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${capSrc(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri"></span>${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
+    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="arte/${g.id}/cabecera" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri"></span>${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de todos los juegos">
     <div class="tbeam"></div>
@@ -75,7 +97,7 @@ function renderAll(){
     </div></div>`;
   if (troNavF){ troNavF = false; const nb = document.querySelector('.nav [data-a="tall"]'); if (nb) nb.focus({preventScroll:true}); el.classList.add('away'); }   /* al entrar, el marco se queda en la pestaña */
   else $('tscr').focus();
-  troSet(troI);
+  troSet(troI); bordesLista();
 }
 /* Con la pantalla de logros abierta, la página de detrás no puede desplazarse: si lo hacía, la cabecera subía y por la franja
    superior asomaba la biblioteca. Se guarda la posición y se restaura al cerrar. */
