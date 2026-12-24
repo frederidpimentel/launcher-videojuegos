@@ -1,10 +1,5 @@
 /* Pantalla de detalle de un juego de la Biblioteca, al estilo de Steam */
-function dhash(id){ let h = 0; for (const c of String(id)) h = (h*31 + c.charCodeAt(0)) % 9973; return h; }
 function dachv(id){ return achOf(id); }
-const DFR = ['Mateo','Valeria','Andrés','Camila','Sofía','Diego'];
-const BANNERS = {blasph:'img/banner-blasph.jpg'};
-/* Datos de ejemplo hasta conectar la API de Steam: juegos que están en la familia de Steam del usuario */
-const FAM = new Set(['gow','nier','ff7','zzz','got']);
 const escA = t => String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const DTABS = ['Página de la tienda','DLC','Centro de la comunidad','Tienda de puntos','Discusiones','Guías','Soporte'];
 function renderDet(){
@@ -54,13 +49,11 @@ function renderDet0(){
   const g = current(), x = st(g.id), ae = document.activeElement, keep = d.contains(ae) ? ae.dataset.dn : null;
   const caret = (ae && (ae.id==='dq' || ae.id==='dcn')) ? [ae.selectionStart, ae.selectionEnd] : null, dcv = (d.querySelector('#dcn') || {}).value || '';
   const oldL = d.querySelector('.dsl'), oldM = d.querySelector('.dmainc'), sT = oldL ? oldL.scrollTop : 0, mT = oldM ? oldM.scrollTop : 0, same = d.dataset.gid===g.id;
-  const [u, t] = dachv(g.id), pct = pctOf(u, t), hrs = Math.floor(parseFloat(String(g.hours).replace(',', '.')) || 0), h = dhash(g.id);
+  const [u, t] = dachv(g.id), pct = pctOf(u, t), hrs = Math.floor(parseFloat(String(g.hours).replace(',', '.')) || 0);
   const rec = (S.rec||{})[g.id], fav = !!(S.favs||{})[g.id], inst = x.status==='installed';
   const play = inst ? `<button class="btn primary" data-dn="play" data-a="play">Jugar</button>`
     : x.status==='available' ? `<button class="btn primary" data-dn="play" data-a="install">Instalar</button>`
     : `<div class="state">Instalando… ${x.progress}%</div><button class="btn" data-dn="play" data-a="cancel">Cancelar</button>`;
-  const AV = ['#f6c177','#9ccfd8','#c4a7e7','#eb6f92'];
-  const fr = [0,1].map(i => DFR[(h + i*3) % DFR.length]);
   const rb = (k, l) => `<button class="dchip ${rec===k ? 'on' : ''}" data-dn="${k}" data-a="${k}">${l}</button>`;
   const menuUn = inst ? `<button role="menuitem" data-dn="m2" data-a="uninstall" class="danger">${ICON.trash}Desinstalar</button>` : '';
   const cols = S.cols || {}, cn = Object.keys(cols);
@@ -96,7 +89,7 @@ function renderDet0(){
   + `<div class="dfil">${fchip('all','Todos')}${fchip('inst','Instalados')}${fchip('avail','No instalados')}</div>`
   + `<div class="dsc">${fk==='inst' ? 'Instalados' : fk==='avail' ? 'No instalados' : 'Todos'} (${list.length})${tag ? ' · ' + escA(tag) : ''}</div><div class="dsl">${side}</div></aside>`
   + `<div class="dmainc">${hero}`
-  + `<div class="dinfo2"><div class="meta"><span>Tienda: <b>${srcOf(g)}</b></span><span>Tamaño: <b>${g.size}</b></span><span>Última sesión: <b>${g.last}</b></span><span>Tiempo de juego: <b>${g.hours}</b></span>${REAL ? '' : `<span>Cloud: <b>${inst ? 'Actualizado' : '—'}</b></span>`}</div>`
+  + `<div class="dinfo2"><div class="meta"><span>Tienda: <b>${srcOf(g)}</b></span><span>Tamaño: <b>${g.size}</b></span><span>Última sesión: <b>${g.last}</b></span><span>Tiempo de juego: <b>${g.hours}</b></span></div>`
   + `<div class="actions">${play}<button class="btn" data-dn="logrosb" data-a="trophies">Logros</button>`
   + `<button class="btn round dfav ${fav ? 'on' : ''}" data-dn="fav" data-a="dfav" aria-pressed="${fav}" aria-label="Favorito">${heart}</button>`
   + `<button class="btn round" data-dn="about" data-a="dabout" aria-pressed="${!!S.dabout}" aria-controls="dabout" aria-label="Detalles del juego" title="Detalles del juego">${INFOSVG}</button>`
@@ -104,8 +97,8 @@ function renderDet0(){
   + (S.dabout ? aboutCard(g) : '')
   + `<div class="dchips">${DTABS.map((l,i) => `<button class="dchip" data-dn="tab${i}" data-a="dtab">${l}</button>`).join('')}</div>`
   + `<div class="dnote" role="status">${S.dtoast || S.toast || ''}</div>`
-  + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard"><h3>Actividad reciente</h3><div class="dact"><div><p class="dsub">${REAL ? 'Tu partida' : 'Hoy'}</p><div class="dsi"><i></i><div><b>Sesión de juego</b><span>Última sesión: ${g.last}</span></div></div><div class="dsi"><i></i><div><b>Tiempo total</b><span>${g.hours} en tu cuenta</span></div></div></div>${REAL ? ultimosLogros(g.id) : `<div><p class="dsub">Ayer</p><div class="dsi"><i></i><div><b>Logro desbloqueado</b><span>Primeros pasos</span></div></div><div class="dsi"><i></i><div><b>Logro desbloqueado</b><span>Explorador</span></div></div></div>`}</div></div></div>`
-  + (REAL ? columnaReal(g, u, t, pct) + '</div></div>' : `<div class="dcol"><button class="dcard" data-dn="logros" data-a="trophies"><h3>Logros</h3><p>${u} de ${t} desbloqueados (${pct} %)</p><div class="dbarm ${u>=t ? 'full' : ''}"><i style="width:${pct}%"></i></div></button><div class="dcard"><h3>Amigos</h3><p>2 amigos han jugado a este juego</p><div class="dfr">${fr.map((n,i) => `<span class="dav" style="background:${AV[(h+i)%AV.length]}" title="${n}">${n[0]}</span>`).join('')}</div></div><p class="dcn">Tiempos, logros, amigos, actividad y grupo familiar son datos de ejemplo.</p></div></div></div>`);
+  + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard"><h3>Actividad reciente</h3><div class="dact"><div><p class="dsub">Tu partida</p><div class="dsi"><i></i><div><b>Sesión de juego</b><span>Última sesión: ${g.last}</span></div></div><div class="dsi"><i></i><div><b>Tiempo total</b><span>${g.hours} en tu cuenta</span></div></div></div>${ultimosLogros(g.id)}</div></div></div>`
+  + columnaReal(g, u, t, pct) + '</div></div>';
   d.dataset.gid = g.id;
   const nl = d.querySelector('.dsl'), nm = d.querySelector('.dmainc');
   if (nl) nl.scrollTop = sT;
@@ -113,6 +106,7 @@ function renderDet0(){
   if (keep){ const el = d.querySelector(`[data-dn="${keep}"]`); if (el){ el.focus({preventScroll:true}); if (caret && (el.id==='dq' || el.id==='dcn')) try{ el.setSelectionRange(caret[0], caret[1]); }catch(e){} } }
 }
 function openDet(){
+  if (!current().id) return;
   S.det = true; S.dabout = false; S.dmenu = false; S.dcolv = false; S.dorg = false; S.dtoast = ''; S.omenu = false; S.nmenu = false; S.fmenu = false;
   $('det').dataset.gid = ''; renderDet(); const d = $('det');
   const on = d.querySelector('.dgi.on'); if (on) on.scrollIntoView({block:'center'});
@@ -125,6 +119,13 @@ $('det').addEventListener('animationend', e => { if (e.animationName==='detout')
 function closeDet(){
   S.det = false; S.dmenu = false; S.dcolv = false; S.dorg = false; S.dtoast = ''; S.keepY = true; render(); S.keepY = false; renderDet();
   const t = $('row').querySelector('.tile.sel'); if (t) t.focus({preventScroll:true});
+}
+/* Elemento más próximo en la dirección pedida */
+function cercano(l, ae, key){
+  if (!l.includes(ae)) return l[0]; const a = ae.getBoundingClientRect(), hz = key==='ArrowRight' || key==='ArrowLeft'; let best = null, bs = 1e12;
+  for (const el of l){ if (el===ae) continue; const r = el.getBoundingClientRect(), gap = key==='ArrowRight' ? r.left-a.right : key==='ArrowLeft' ? a.left-r.right : key==='ArrowDown' ? r.top-a.bottom : a.top-r.bottom; if (gap < -2) continue;
+    const pp = hz ? Math.max(0, r.top-a.bottom, a.top-r.bottom) : Math.max(0, r.left-a.right, a.left-r.right), sc = gap + pp*3; if (sc < bs){ bs = sc; best = el; } }
+  return best;
 }
 function dpadDet(key){
   const d = $('det'), ae = document.activeElement;
@@ -155,7 +156,7 @@ $('det').addEventListener('input', e => {
   S.q = e.target.value; $('q').value = S.q; S.toast = ''; S.sel = current().id; render();
 });
 function primary(){
-  if (S.view) return;
+  if (S.view || !current().id) return;
   if (S.filter==='library' && !S.det){ openDet(); return; }
   const x = st(current().id);
   act(x.status==='installed' ? 'play' : x.status==='available' ? 'install' : 'cancel');
@@ -169,8 +170,8 @@ document.addEventListener('click', e => {
   if (S.nmenu && !e.target.closest('.notifw')){ S.nmenu = false; renderNotif(); }
   if (S.fmenu && !e.target.closest('.notifw')){ S.fmenu = false; renderFriends(); }
   const fr = e.target.closest('[data-fr]');
-  if (fr && REAL){ pedirSteam('chat', fr.dataset.fr, 'Abriendo el chat en Steam…'); return; }
-  if (fr){ frMsg = `El chat con ${FRIENDS.find(f => f.id===fr.dataset.fr).n} se abrirá cuando se conecte Steam.`; renderFriends(); return; }
+  if (fr){ pedirSteam('chat', fr.dataset.fr, 'Abriendo el chat en Steam…'); return; }
+  if (S.lmenu && !e.target.closest('#lmenu')){ S.lmenu = false; renderLm(); }
   if (S.omenu && !e.target.closest('.optw')){ S.omenu = false; renderOpt(); }
   const vx = e.target.closest('#view [data-x]'); if (vx){ viewAct(vx.dataset.x, vx); return; }
   const nv = e.target.closest('.top [data-v]'); if (nv){ if (S.view!==nv.dataset.v || S.tro || S.sg) setView(nv.dataset.v); else if (nv.id==='sbtn'){ closeSet(); nv.focus({preventScroll:true}); } return; }
@@ -179,7 +180,7 @@ document.addEventListener('click', e => {
   const ts = e.target.closest('[data-ts]'); if (ts){ const [k,v] = ts.dataset.ts.split(':'); if (k==='A') S.tsortA = v; else S.tsortG = v; S.tmenu = false; troI = 0; renderTro(); return; }
   if (e.target.closest('[data-a="tsortmenu"]')){ S.tmenu = !S.tmenu; renderTro(); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); return; }
   if (S.tmenu && !e.target.closest('.tsw')){ S.tmenu = false; renderTro(); }
-  const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall){ troI=+tr.dataset.t; act('opengame'); } else if (S.tpick){ troI=+tr.dataset.t; act('tpick'); } else troSet(+tr.dataset.t); return; }
+  const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall){ troI=+tr.dataset.t; act('opengame'); } else troSet(+tr.dataset.t); return; }
   const dcc = e.target.closest('#det [data-c]'); if (dcc){ toggleCol(dcc.dataset.c); return; }
   const dcf = e.target.closest('#det [data-cf]'); if (dcf){ S.dcolf = dcf.dataset.cf; S.dorg = false; renderDet(); save(); const b = $('det').querySelector('[data-dn="dorg"]'); if (b) b.focus({preventScroll:true}); return; }
   const sv = e.target.closest('#sortm [data-sv]'); if (sv){ S.onlyfav = !S.onlyfav; S.menu = false; cr = null; S.keepY = true; render(); S.keepY = false; save(); const sb = $('sortb'); if (sb) sb.focus({preventScroll:true}); return; }

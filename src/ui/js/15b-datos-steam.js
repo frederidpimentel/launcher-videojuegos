@@ -1,4 +1,4 @@
-/* Sustituye los datos de ejemplo por los de Steam. Las estructuras son las mismas que usa el resto de la interfaz. */
+/* Llena la biblioteca con lo que hay en Steam: lo instalado (disco) y lo comprado (API) */
 const limpio = t => String(t || '').replace(/[<>]/g, '').replace(/"/g, '”');
 const gbTxt = b => b > 0 ? (b/1e9).toFixed(1).replace('.', ',') + ' GB' : '—';
 const horasTxt = m => !m ? '—' : m >= 60 ? Math.floor(m/60) + ' h' : (m/60).toFixed(1).replace('.', ',') + ' h';
@@ -10,19 +10,22 @@ function haceTxt(seg){
 }
 const vaciar = o => { for (const k of Object.keys(o)) delete o[k]; };
 const NUEVOS = new Set(), FICHA_DEV = {}, GLOWS = {}, PEDIDAS = new Set();
-/* Color del resplandor: media de la portada, dando más peso a lo más vivo */
+/* Color de la luz: media de la imagen, dando más peso a lo más vivo */
+function colorImg(src){
+  return new Promise(fin => {
+    const im = new Image(); im.onerror = () => fin('');
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = 24; c.height = 36; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 24, 36);
+      const d = x.getImageData(0, 0, 24, 36).data; let r = 0, g = 0, b = 0, w = 0;
+      for (let i = 0; i < d.length; i += 4){ const mx = Math.max(d[i],d[i+1],d[i+2]), k = .02 + (mx ? (mx-Math.min(d[i],d[i+1],d[i+2]))/mx : 0) * mx/255; r += d[i]*k; g += d[i+1]*k; b += d[i+2]*k; w += k; }
+      const f = 200/Math.max(60, r/w, g/w, b/w); fin(`rgba(${[r,g,b].map(v => Math.round(Math.min(255, v/w*f))).join(',')},.40)`);
+    };
+    im.src = src;
+  });
+}
 function colorDe(id){
   if (GLOWS[id]) return; GLOWS[id] = 'rgba(120,134,156,.38)';
-  const im = new Image();
-  im.onload = () => {
-    const c = document.createElement('canvas'); c.width = 24; c.height = 36; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 24, 36);
-    const d = x.getImageData(0, 0, 24, 36).data; let r = 0, g = 0, b = 0, w = 0;
-    for (let i = 0; i < d.length; i += 4){ const mx = Math.max(d[i],d[i+1],d[i+2]), k = .02 + (mx ? (mx-Math.min(d[i],d[i+1],d[i+2]))/mx : 0) * mx/255; r += d[i]*k; g += d[i+1]*k; b += d[i+2]*k; w += k; }
-    const f = 200/Math.max(60, r/w, g/w, b/w);
-    GLOWS[id] = `rgba(${[r,g,b].map(v => Math.round(Math.min(255, v/w*f))).join(',')},.40)`;
-    const q = GAMES.find(z => z.id===id); if (q){ q.glow = GLOWS[id]; if (current()===q && !S.view) document.documentElement.style.setProperty('--glow', q.glow); }
-  };
-  im.src = STEAMCOV[id];
+  colorImg(STEAMCOV[id]).then(c => { if (!c) return; GLOWS[id] = c; const q = GAMES.find(z => z.id===id); if (q){ q.glow = c; luzK = ''; } });
 }
 /* Lo que Steam indica en la tienda: 2 un jugador, 1 multijugador, 9 cooperativo, 22 logros, 23 nube, 62 préstamo familiar, 18 y 28 mando */
 const CATS = [[[2],'M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z','Un jugador'],
@@ -41,7 +44,7 @@ let fichando = false;
 async function pedirFichas(){
   if (fichando) return; fichando = true;
   for (;;){
-    const falta = g => g && !PEDIDAS.has(g.id), g = [current()].find(falta) || GAMES.find(x => falta(x) && st(x.id).status==='installed') || GAMES.find(falta);
+    const falta = g => g && !PEDIDAS.has(g.id), g = [current()].find(x => x.id && falta(x)) || GAMES.find(x => falta(x) && st(x.id).status==='installed') || GAMES.find(falta);
     if (!g) break;
     PEDIDAS.add(g.id); ponerFicha(g.id, await window.launcher.ficha(g.id));
     if (current().id===g.id && !ocupado()){ cardId = ''; S.keepY = true; render(); S.keepY = false; }
@@ -68,7 +71,7 @@ function ponerBiblioteca(p, datos){
   });
   BOUGHT.length = 0; BOUGHT.push(...[...todos].sort((a,b) => (b.added||0)-(a.added||0)).map(g => g.id));
   datos.games = todos.map(g => ({id:g.id, status: g.installed ? 'installed' : g.fuera ? 'available' : 'installing', progress:g.progress||0}));
-  DISCO = p.disco; p.juegos.filter(g => !g.fuera).forEach(g => colorDe(g.id));
+  DISCO = p.disco; STEAM = p.steam; p.juegos.filter(g => !g.fuera).forEach(g => colorDe(g.id));
   ponerApi(p, datos);
 }
 function accionReal(a, g, x){
@@ -79,9 +82,8 @@ function accionReal(a, g, x){
 }
 /* Cambios en las carpetas de Steam mientras el launcher está abierto */
 let pendiente = null, previa = '';
-const ocupado = () => !!(boot || pinMv || S.cmodal || S.omenu || S.dmenu || S.dorg || S.menu);   /* no se redibuja en mitad de una acción */
+const ocupado = () => !!(boot || pinMv || S.cmodal || S.omenu || S.dmenu || S.dorg || S.menu || S.lmenu);   /* no se redibuja en mitad de una acción */
 function alCambiar(p){
-  if (!REAL) return;
   if (ocupado()){ pendiente = p; return; }
   pendiente = null;
   if (!cfg('autodl')) p = {...p, juegos:p.juegos.filter(g => g.fuera || STEAMCOV[g.id])};
@@ -98,16 +100,9 @@ function alCambiar(p){
 }
 setInterval(() => { if (pendiente) alCambiar(pendiente); }, 1000);
 async function abrir(){
-  const p = await window.launcher.inicio(); let d = p.estado || {};
-  REAL = p.real; VERSION = p.version;
-  if (REAL){
-    [COVERS, STEAMCOV, BANNERS, INFO, FICHA, DLCS, DUNL, UNL].forEach(vaciar); DTRO.clear(); EPIC.clear(); NOTIFS.length = 0; FRIENDS.length = 0;
-    d.avisos = d.avisos || []; d = {...d, v:2, demo2:true, demo3:true, sel:'', toast:''}; ponerBiblioteca(p, d);
-    if (p.cuenta) PROFILES[0] = {n:limpio(p.cuenta.nombre), img:p.cuenta.foto};
-    $('avatar').innerHTML = pface(PROFILES[0]);
-  } else $('sync').textContent = 'Datos de ejemplo';
+  const p = await window.launcher.inicio(), d = {...(p.estado || {}), v:2, sel:'', toast:''}; VERSION = p.version;
+  d.avisos = d.avisos || []; d.pins = d.pins || []; ponerBiblioteca(p, d);
   d.set = {...d.set, autostart:p.autoinicio};
   start(d); abierto = true;
-  if (REAL){ window.launcher.alCambiar(alCambiar); pedirFichas(); }
-  else if (p.encontrado) vtoast('Steam no tiene juegos instalados: se muestran datos de ejemplo.');
+  window.launcher.alCambiar(alCambiar); pedirFichas();
 }

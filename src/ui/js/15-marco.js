@@ -15,8 +15,18 @@ function navInd(){
   i.style.transform = `translateX(${act.offsetLeft}px)`; i.style.width = act.offsetWidth+'px';
   if (!indOn){ i.getBoundingClientRect(); i.style.transition = reduce() ? 'none' : 'transform .4s cubic-bezier(.22,.8,.3,1),width .4s cubic-bezier(.22,.8,.3,1)'; indOn = true; }
 }
+/* Luz de la esquina superior izquierda. Toma el color del juego solo mientras el marco está en él (portada, sus botones, su ficha o su fila de logros); en lo demás, el azul de Steam */
+let luzK = '', luzA = '';
+function ponerLuz(v){ if (v!==luzA){ luzA = v; document.documentElement.style.setProperty('--glow', v); } }
+function luz(){
+  if (S.view && !S.tro) return;                       /* Tienda y Ajustes: viewGlow */
+  const ae = document.activeElement, fuera = !!(ae && ae.closest && ae.closest('.nav,.right,#filters,.vacio')) && !S.det, k = [S.view,S.det,S.tro,S.tall,troI,S.sel,fuera].join('|');
+  if (k===luzK) return; luzK = k;
+  if (fuera && !(S.tro && !ae.closest('.nav,.right'))){ ponerLuz(AZUL); return; }
+  const g = S.tro && S.tall ? orderedGames()[troI] : current(); if (g && g.id) colorDe(g.id); ponerLuz(g ? g.glow : AZUL);
+}
 function chase(t){
-  navInd();
+  navInd(); luz();
   const c = $('cur'), row = $('row'), tile = row.querySelector('.tile.sel');
   const dt = Math.min(t-lastT, 50)/1000, fast = reduce();
   const rr = row.getBoundingClientRect();
@@ -51,7 +61,7 @@ function chase(t){
   { const fk = ft ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.textContent||'').slice(0,16)) : '';
     if (sndFk!==null && fk && fk!==sndFk) SND.play('nav');
     sndFk = fk || sndFk;
-    const lv = (S.det?1:0)+(S.tro?1:0)+(S.tall?1:0)+(S.tpick?1:0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.omenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0)+(S.tdlc>=0?1:0);
+    const lv = (S.det?1:0)+(S.tro?1:0)+(S.tall?1:0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
     if (sndLv!==null && lv!==sndLv){ SND.play(lv>sndLv ? 'open' : 'close'); sndChg = performance.now(); }
     sndLv = lv; }
   /* La portada se queda agrandada si el marco está en Jugar/Instalar, Logros o los tres puntos; con cualquier otro control se encoge */

@@ -11,17 +11,16 @@ const tsItem = (icon, val, label, ord) => `<span${ord ? ` style="order:${ord}"` 
 let troI = 0;
 const TSA = [['recent','Recién jugados'],['bought','Recién agregados'],['az','Nombre (A–Z)'],['za','Nombre (Z–A)'],['most','Más completado'],['least','Menos completado']];
 const TSG = [['un','Desbloqueados primero'],['lo','Bloqueados primero'],['rare','Más raros'],['common','Más comunes'],['az','Nombre (A–Z)']];
-/* Logros de un juego contando los de sus DLC: [desbloqueados, total] */
+/* [desbloqueados, total] de un juego */
 const LOG = {};   /* logros reales de cada juego: k clave, n nombre, d descripción, o oculto, p % de jugadores, ok conseguido, u fecha */
-const achOf = id => { if (REAL){ const l = LOG[id] || []; return [l.filter(a => a.ok).length, l.length]; } const k = (DLCS[id]||[]).length; return [(UNL[id]||0) + (DUNL[id]||0)*k, ACH + k*DT.length]; };
+const achOf = id => { const l = LOG[id] || []; return [l.filter(a => a.ok).length, l.length]; };
 /* Siempre hacia abajo: nunca se muestra 100 % si falta algún logro */
 const pctOf = (n, t) => t ? Math.floor(n/t*100) : 0;
 const full = id => { const [n, t] = achOf(id); return t>0 && n>=t; };
 /* Un juego entra en el registro de logros cuando se juega por primera vez */
-const isPlayed = g => REAL ? !!(LOG[g.id] && LOG[g.id].length) && (g.last!=='nunca' || g.hours!=='—') : parseFloat(g.hours)>0 || !!(S.played||{})[g.id];
-const baseFull = id => REAL ? full(id) : (UNL[id]||0)>=ACH;
+const isPlayed = g => !!(LOG[g.id] && LOG[g.id].length) && (g.last!=='nunca' || g.hours!=='—');
 /* Lista de una pantalla de logros: [nombre, descripción, tipo, % de jugadores, conseguido, posición, oculto, fecha] */
-const troList = id => REAL ? (LOG[id]||[]).map((a,i) => [a.n, a.d, '', a.p, a.ok, i, a.o, a.u]).concat([['Todo completado','Consigue todos los logros del juego.','plat',null,full(id),-1]]) : TROPHIES.map((t,i) => [...t.slice(0,4), t[2]==='plat' ? baseFull(id) : i<(UNL[id]||0), i]);
+const troList = id => (LOG[id]||[]).map((a,i) => [a.n, a.d, '', a.p, a.ok, i, a.o, a.u]).concat([['Todo completado','Consigue todos los logros del juego.','plat',null,full(id),-1]]);
 function orderedGames(){
   const l = GAMES.filter(isPlayed), m = S.tsortA||'recent', n = g => { const [a,t] = achOf(g.id); return a/t; };
   if (m==='recent') l.sort((a,b) => (AGO[a.id]??1e9)-(AGO[b.id]??1e9));
@@ -50,21 +49,18 @@ function troSet(i, still){
   const rows = [...document.querySelectorAll('.trow')];
   if (!rows.length) return;
   troI = Math.max(0, Math.min(rows.length-1, i));
-  { const og = orderedGames()[troI]; if (S.tall && og) document.documentElement.style.setProperty('--glow', og.glow); }
   rows.forEach((r,k) => { r.classList.toggle('on', k===troI); r.setAttribute('aria-selected', k===troI); });
   if (!still) rows[troI].scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'});
 }
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);
   const [un, all] = reg.reduce((s,g) => { const [a,t] = achOf(g.id); return [s[0]+a, s[1]+t]; }, [0,0]), pct = pctOf(un, all);
-  const sets = g => DTRO.has(g.id) ? DLCS[g.id].length : 0;
-  const blue = g => baseFull(g.id) ? 1 : 0, purple = g => (DUNL[g.id]||0)>=DT.length ? sets(g) : 0;
-  /* El trofeo de cada juego y cada trofeo de DLC cuentan como trofeos distintos */
-  const cnt = () => reg.reduce((s,g) => s + blue(g) + purple(g), 0);
+  const blue = g => full(g.id) ? 1 : 0;
+  const cnt = () => reg.reduce((s,g) => s + blue(g), 0);
   const ri = (icon, v, label) => `<span class="ri" title="${label}" aria-label="${v} ${label}">${icon}<b>${v}</b></span>`;
   const rows = orderedGames().map((g,i) => {
     const [n, t] = achOf(g.id), p = pctOf(n, t);
-    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${capSrc(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk">${sets(g) ? '' : '<span class="ri"></span>'}${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${sets(g) ? ri(TC(TIERS.dlc[1],30), purple(g), 'trofeos morados') : ''}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
+    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${capSrc(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri"></span>${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de todos los juegos">
     <div class="tbeam"></div>
@@ -75,7 +71,7 @@ function renderAll(){
         <div class="tsum"><span class="ttot"><em>Total</em><b>${un + cnt()}</b></span>${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(k), 'Trofeos')).join('')}${tsItem(MD('#fff',40), un, 'Logros')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Juegos con logros">${rows || '<p class="empty">Aquí aparecerán tus juegos cuando los juegues por primera vez.</p>'}</div>
-      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Intro</kbd>Abrir juego</span><span><kbd>Esc</kbd>Volver</span><span class="tnote">${REAL ? '' : 'Datos de ejemplo.'}</span>${tsortW(TSA, S.tsortA||'recent', 'A')}<button class="btn" data-a="closetro">Volver</button></div>
+      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Intro</kbd>Abrir juego</span><span><kbd>Esc</kbd>Volver</span><span class="tnote"></span>${tsortW(TSA, S.tsortA||'recent', 'A')}<button class="btn" data-a="closetro">Volver</button></div>
     </div></div>`;
   if (troNavF){ troNavF = false; const nb = document.querySelector('.nav [data-a="tall"]'); if (nb) nb.focus({preventScroll:true}); el.classList.add('away'); }   /* al entrar, el marco se queda en la pestaña */
   else $('tscr').focus();

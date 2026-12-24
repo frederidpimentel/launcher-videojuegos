@@ -18,7 +18,7 @@ test('biblioteca, logros y amigos; solo consulta juegos jugados', async () => {
   assert.ok(api.icono('1145360', 0, false)); assert.ok(!/evil/.test(api.icono('1145360', 0, true)));      /* una dirección ajena a Steam se descarta */
   assert.equal(d.amigosLista.length, 2); assert.equal(d.amigosLista[1].n, 'Vale b'); assert.equal(d.error, '');
   assert.ok(!fs.readFileSync(path.join(dir, 'steam-api.json'), 'utf8').includes(CLAVE)); assert.ok(!JSON.stringify(d).includes(CLAVE));
-  const n = s.pedidas.length; await api.sincronizar([]); assert.ok(s.pedidas.length - n <= 3, 'lo reciente no se vuelve a pedir');
+  const n = s.pedidas.length; await api.sincronizar([]); assert.ok(s.pedidas.length - n <= 5, 'lo reciente no se vuelve a pedir');
   /* sin conexión se conserva lo guardado */
   s.caido = true; await api.sincronizar([]); assert.equal(api.datos().error, 'red'); assert.equal(api.juegos().length, 4);
   const b = crearApi({ dir, pedir: fetch }); assert.equal(b.juegos().length, 0); b.usar(CLAVE, YO); assert.equal(b.juegos().length, 4);

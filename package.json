@@ -1,7 +1,7 @@
 {
   "name": "launcher-videojuegos",
   "productName": "Launcher de videojuegos",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Launcher de videojuegos para Linux: juegos de Steam con una interfaz para teclado, ratón y mando.",
   "author": "Frederid Pimentel <344406320+frederidpimentel@users.noreply.github.com>",
   "homepage": "https://localhost/launcher-videojuegos",
@@ -10,7 +10,6 @@
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "demo": "electron . --demo",
     "test": "node --test test/*.test.js",
     "deb": "electron-builder --linux deb --x64"
   },

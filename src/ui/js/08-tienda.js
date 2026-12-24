@@ -1,108 +1,84 @@
-/* ===== Arte de ejemplo de la tienda: paisajes generados por código. Con la API se sustituyen por las imágenes de Steam ===== */
-const mixc = (a, b, t) => '#' + [1,3,5].map(i => Math.round(parseInt(a.substr(i,2),16)*(1-t) + parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
-const ARTC = new Map();
-function art(g, w, h, v = 0){
-  const key = [g.id,w,h,v].join('|'); if (ARTC.has(key)) return ARTC.get(key);
-  let sd = (g.seed*7919 + v*104729) >>> 0; const R = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = sd; t = Math.imul(t ^ t>>>15, t|1); t ^= t + Math.imul(t ^ t>>>7, t|61); return ((t ^ t>>>14)>>>0)/4294967296; }, r = (a,b) => a + R()*(b-a);
-  const [top, hor, lit, dark] = g.pal, u = Math.min(w,h), n = x => x.toFixed(1); let o = '';
-  const sx = w*r(.56,.8), sy = h*r(.22,.42), sr = u*r(.09,.15);
-  const stars = (c, y) => { for (let i=0;i<c;i++) o += `<circle cx="${n(r(0,w))}" cy="${n(r(0,h*y))}" r="${n(r(.4,1.7)*u/430)}" fill="#fff" opacity="${n(r(.2,.95))}"/>`; };
-  const sun = (c = lit) => { o += `<circle cx="${n(sx)}" cy="${n(sy)}" r="${n(sr*4.5)}" fill="url(#s)"/><circle cx="${n(sx)}" cy="${n(sy)}" r="${n(sr)}" fill="${c}"/>`; };
-  const line = (y, amp, rough) => { const p = [r(0,9),r(0,9),r(0,9),r(0,9)], a = []; for (let i=0;i<=64;i++){ const x = i/64*w/u, z = Math.sin(x*1.7+p[0])*.55 + Math.sin(x*3.9+p[1])*.28 + rough*((Math.abs(Math.sin(x*6.3+p[2]))-.5)*.7 + (Math.abs(Math.sin(x*14.1+p[3]))-.5)*.34 + r(-.07,.07)); a.push([i/64*w, y - z*amp]); } return a; };
-  const fill = (a, c, op = 1) => { o += `<path d="M0 ${h}L${a.map(q => n(q[0])+' '+n(q[1])).join('L')}L${w} ${h}Z" fill="${c}" opacity="${op}"/>`; };
-  const yAt = (a, x) => a[Math.max(0, Math.min(64, Math.round(x/w*64)))][1];
-  const tone = t => mixc(hor, dark, t);
-  const trees = (a, c, s) => { let d = ''; for (let x=-s; x<w+s; x += s*r(.35,.8)){ const y = yAt(a,x)+s*.2, k = s*r(.7,1.5); d += `M${n(x-k*.3)} ${n(y)}L${n(x)} ${n(y-k*1.7)}L${n(x+k*.3)} ${n(y)}Z`; } o += `<path d="${d}" fill="${c}"/>`; };
-  const T = g.sc;
-  if (T==='mount' || T==='snow'){ if (T==='snow') stars(60,.5); sun(); [.3,.52,.76,1].forEach((t,i) => fill(line(h*(.52+i*.13), u*(.26-i*.035), 1), tone(t))); if (T==='snow') for (let i=0;i<130;i++) o += `<circle cx="${n(r(0,w))}" cy="${n(r(0,h))}" r="${n(r(.8,3)*u/430)}" fill="#fff" opacity="${n(r(.2,.8))}"/>`; }
-  else if (T==='desert'){ sun(); [.22,.45,.7,.95].forEach((t,i) => fill(line(h*(.6+i*.115), u*(.12-i*.012), 0), tone(t))); const bx = w*r(.18,.4); o += `<path d="M${n(bx)} ${n(h*.68)}l${n(u*.05)} ${n(-u*.34)}l${n(u*.05)} ${n(u*.34)}z" fill="${tone(.62)}"/>`; }
-  else if (T==='forest' || T==='night'){ if (T==='night') stars(110,.6); sun(T==='night' ? '#eef3ff' : lit); [.3,.55,.8,1].forEach((t,i) => { const l = line(h*(.58+i*.125), u*.08, .2); fill(l, tone(t)); trees(l, tone(t), u*(.07+i*.045)); });
-    if (T==='night'){ const x = w*r(.24,.4), y = h*.2; o += `<path d="M${n(x)} ${n(y)}L${n(x-u*.05)} ${n(h*.8)}M${n(x)} ${n(y)}L${n(x+u*.05)} ${n(h*.8)}M${n(x-u*.02)} ${n(h*.42)}h${n(u*.04)}M${n(x-u*.032)} ${n(h*.58)}h${n(u*.064)}" stroke="#05070c" stroke-width="${n(u*.009)}"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(u*.1)}" fill="#ff3b30" opacity=".25"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(u*.016)}" fill="#ff5a4d"/>`; } }
-  else if (T==='city'){ sun(); [.3,.6,1].forEach((t,i) => { let x = -10; while (x < w){ const bw = u*r(.07,.17), bh = h*(r(.26,.6)-i*.06), y = h-bh; o += `<rect x="${n(x)}" y="${n(y)}" width="${n(bw)}" height="${n(bh)}" fill="${tone(t)}"/>`; if (i){ const c = i===2 ? [lit,'#ff4fa3','#5ce1ff'] : [lit]; for (let a=x+bw*.16; a<x+bw*.84; a+=u*.026) for (let b=y+u*.03; b<h; b+=u*.036) if (R()<.24) o += `<rect x="${n(a)}" y="${n(b)}" width="${n(u*.012)}" height="${n(u*.018)}" fill="${c[Math.floor(R()*c.length)]}" opacity="${n(r(.4,1))}"/>`; } x += bw + r(0,u*.02); } }); }
-  else if (T==='space'){ stars(230,1); const px = w*r(.6,.76), py = h*r(.48,.62), pr = u*r(.26,.34); o += `<circle cx="${n(px)}" cy="${n(py)}" r="${n(pr*1.5)}" fill="url(#s)"/><circle cx="${n(px)}" cy="${n(py)}" r="${n(pr)}" fill="url(#p)"/><g transform="rotate(-18 ${n(px)} ${n(py)})" fill="none" stroke="${lit}"><path d="M${n(px-pr*1.75)} ${n(py)}a${n(pr*1.75)} ${n(pr*.36)} 0 0 0 ${n(pr*3.5)} 0" stroke-width="${n(u*.022)}" opacity=".75"/><path d="M${n(px-pr*1.98)} ${n(py)}a${n(pr*1.98)} ${n(pr*.45)} 0 0 0 ${n(pr*3.96)} 0" stroke-width="${n(u*.008)}" opacity=".5"/></g><circle cx="${n(w*r(.16,.34))}" cy="${n(h*r(.2,.36))}" r="${n(u*.035)}" fill="${lit}"/>`; }
-  else if (T==='sea' || T==='ship'){ sun(); const y = h*.62; fill(line(y, u*.07, .7), tone(.45)); o += `<rect y="${n(y)}" width="${w}" height="${n(h-y)}" fill="${tone(.72)}"/>`; for (let i=0;i<46;i++){ const q = R(), yy = y + q*(h-y), ww = u*(.03+q*.2)*r(.4,1); o += `<rect x="${n(sx - ww/2 + r(-1,1)*u*(.05+q*.17))}" y="${n(yy)}" width="${n(ww)}" height="${n(u*.006)}" rx="2" fill="${lit}" opacity="${n(r(.25,.8))}"/>`; }
-    const x = w*r(.22,.36); if (T==='sea') o += `<path d="M${n(x-u*.34)} ${h}Q${n(x-u*.16)} ${n(y-u*.05)} ${n(x)} ${n(y)}T${n(x+u*.4)} ${h}Z" fill="${dark}"/><path d="M${n(x-u*.036)} ${n(y+u*.03)}L${n(x-u*.022)} ${n(y-u*.32)}h${n(u*.044)}L${n(x+u*.036)} ${n(y+u*.03)}Z" fill="${dark}"/><path d="M${n(x)} ${n(y-u*.35)}L${w} ${n(y-u*.52)}V${n(y-u*.2)}Z" fill="${lit}" opacity=".24"/><circle cx="${n(x)}" cy="${n(y-u*.35)}" r="${n(u*.026)}" fill="${lit}"/>`;
-    else o += `<path d="M${n(x-u*.24)} ${n(y+u*.02)}h${n(u*.5)}l${n(-u*.07)} ${n(u*.12)}h${n(-u*.34)}z" fill="${dark}"/><path d="M${n(x-u*.08)} ${n(y)}V${n(y-u*.4)}M${n(x+u*.1)} ${n(y)}V${n(y-u*.33)}" stroke="${dark}" stroke-width="${n(u*.012)}"/><path d="M${n(x-u*.2)} ${n(y-u*.05)}q${n(u*.05)} ${n(-u*.15)} 0 ${n(-u*.28)}h${n(u*.22)}q${n(u*.06)} ${n(u*.14)} 0 ${n(u*.28)}zM${n(x+u*.05)} ${n(y-u*.04)}q${n(u*.04)} ${n(-u*.12)} 0 ${n(-u*.23)}h${n(u*.15)}q${n(u*.05)} ${n(u*.11)} 0 ${n(u*.23)}z" fill="${tone(.86)}"/>`; }
-  else if (T==='farm'){ sun(); [.18,.4,.62,.86].forEach((t,i) => { const l = line(h*(.6+i*.115), u*.09, 0); fill(l, tone(t)); if (i===2){ const x = w*r(.26,.4), y = yAt(l,x)+u*.02; o += `<path d="M${n(x)} ${n(y)}v${n(-u*.11)}l${n(u*.09)} ${n(-u*.08)}l${n(u*.09)} ${n(u*.08)}v${n(u*.11)}z" fill="${dark}"/><rect x="${n(x+u*.07)}" y="${n(y-u*.085)}" width="${n(u*.035)}" height="${n(u*.04)}" fill="${lit}"/><circle cx="${n(x+u*.3)}" cy="${n(y-u*.15)}" r="${n(u*.08)}" fill="${dark}"/><rect x="${n(x+u*.29)}" y="${n(y-u*.1)}" width="${n(u*.018)}" height="${n(u*.12)}" fill="${dark}"/>`; } }); }
-  else if (T==='road'){ sun(); fill(line(h*.6, u*.2, 1), tone(.4)); fill(line(h*.67, u*.09, .4), tone(.7)); const y = h*.7, vx = w*.46; o += `<rect y="${n(y)}" width="${w}" height="${n(h-y)}" fill="${tone(.9)}"/><path d="M${n(vx-u*.02)} ${n(y)}h${n(u*.04)}L${n(vx+u*.75)} ${h}H${n(vx-u*.65)}Z" fill="${dark}"/>`; for (let i=0;i<5;i++){ const a = Math.pow(i/5,1.8), b = Math.pow((i+.5)/5,1.8), ya = y+(h-y)*a, yb = y+(h-y)*b; o += `<path d="M${n(vx+u*.05*a-u*.005)} ${n(ya)}h${n(u*(.006+.03*a))}L${n(vx+u*.05*b+u*.022*b)} ${n(yb)}h${n(-u*(.006+.04*b))}Z" fill="${lit}"/>`; } }
-  else if (T==='map'){ const cs = Array.from({length:3}, () => [w*r(.1,.95), h*r(.1,.95)]); cs.forEach(([cx,cy]) => { for (let k=1;k<13;k++){ const p = r(0,.5)+1.7*cx, a = []; for (let i=0;i<=60;i++){ const t = i/60*6.2832, q = u*.075*k*(1+.16*Math.sin(t*3+p)+.09*Math.sin(t*5+p*2)); a.push(n(cx+Math.cos(t)*q*1.3)+' '+n(cy+Math.sin(t)*q)); } o += `<path d="M${a.join('L')}Z" fill="none" stroke="${lit}" stroke-width="${n(u*(k%4 ? .0028 : .007))}" opacity="${k%4 ? .42 : .75}"/>`; } }); let d = `M${n(w*.1)} ${n(h*.82)}`; for (let i=1;i<8;i++) d += `L${n(w*(.1+i*.11))} ${n(h*(.82-i*.075+r(-.07,.07)))}`; o += `<path d="${d}" fill="none" stroke="#ff6b4a" stroke-width="${n(u*.012)}" stroke-dasharray="${n(u*.035)} ${n(u*.025)}" stroke-linecap="round"/><circle cx="${n(w*.87)}" cy="${n(h*.3)}" r="${n(u*.03)}" fill="#ff6b4a"/>`; }
-  else { const cx = w*.62, cy = h*.5; for (let k=11;k>0;k--){ const q = u*.085*k*(1+k*.06), a = []; for (let i=0;i<6;i++){ const t = i*1.0472+k*.09; a.push(n(cx+Math.cos(t)*q)+' '+n(cy+Math.sin(t)*q)); } o += `<path d="M${a.join('L')}Z" fill="${mixc(lit,dark,Math.min(1,.18+k*.082))}" stroke="${lit}" stroke-width="${n(u*.004)}" stroke-opacity=".5"/>`; } }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset=".72" stop-color="${hor}"/></linearGradient><radialGradient id="s"><stop offset="0" stop-color="${lit}" stop-opacity=".6"/><stop offset="1" stop-color="${lit}" stop-opacity="0"/></radialGradient><radialGradient id="p" cx=".32" cy=".28" r=".9"><stop offset="0" stop-color="${lit}"/><stop offset=".45" stop-color="${hor}"/><stop offset="1" stop-color="${dark}"/></radialGradient></defs><rect width="${w}" height="${h}" fill="url(#k)"/>${o}</svg>`;
-  const uri = 'data:image/svg+xml,' + encodeURIComponent(svg); ARTC.set(key, uri); return uri;
+/* ===== Tienda: datos reales de Steam (los pide el proceso principal; aquí solo se dibujan) ===== */
+const T = {}, ITEMS = {}, TGLOW = {};
+let sqT = 0, capI = -1, heroI = 0;
+/* Pide algo a la tienda una vez y redibuja al llegar. T[clave] = {v, err, t} */
+function pide(k, que, v){
+  const c = T[k]; if (c && (c.va || (c.err ? true : Date.now()-c.t < 20*6e4))) return c;
+  const n = T[k] = {v:c && !c.err ? c.v : undefined, va:true, t:Date.now()};
+  window.launcher.tienda(que, v).catch(() => ({ok:false})).then(r => {
+    n.va = false; n.t = Date.now(); if (r.ok && r.v!==null && r.v!==undefined) n.v = r.v; else if (n.v===undefined) n.err = true;
+    const l = Array.isArray(n.v) ? n.v : n.v && n.v.rot ? Object.values(n.v).filter(Array.isArray).flat() : n.v && n.v.id ? [n.v] : [];
+    l.forEach(g => { if (g && g.id) ITEMS[g.id] = {...ITEMS[g.id], ...g}; });
+    if (S.view==='store' && !S.tro) pintarTienda();
+  });
+  return n;
 }
-/* Catálogo inventado. Los campos son los que entrega la tienda de Steam: nombre, estudio, precio, descuento, etiquetas, valoración, fecha, tamaño e imágenes */
-const SHOP = [
-  {id:'marea', t:'Marea de Ceniza', dev:'Estudio Lindero', sc:'mount', seed:11, pal:['#1a0d1c','#c2452d','#ffcf8a','#0d0709'], glow:'rgba(206,84,52,.42)', p:39.99, off:40, tags:['Acción','RPG','Difícil'], rate:94, date:'12 sep 2026', size:'48 GB', lx:'v', d:'Escala un volcán que no deja de crecer y enfréntate a los gigantes que duermen en sus laderas.', hero:1},
-  {id:'orbita', t:'Órbita Baja', dev:'Taller Perigeo', sc:'space', seed:4, pal:['#04060f','#3b4fae','#cfe0ff','#04050c'], glow:'rgba(84,108,206,.42)', p:24.99, off:0, tags:['Simulación','Espacio','Gestión'], rate:88, date:'3 dic 2026', size:'12 GB', lx:'n', d:'Dirige una estación con seis tripulantes, poco oxígeno y demasiadas averías.', nw:1, hero:1},
-  {id:'faros', t:'Los Faros del Norte', dev:'Isla Menor', sc:'sea', seed:21, pal:['#16243f','#e58a5b','#ffe2a8','#0a1220'], glow:'rgba(220,140,92,.40)', p:19.99, off:25, tags:['Narrativo','Aventura','Relajante'], rate:97, date:'28 may 2026', size:'9 GB', lx:'v', d:'Una farera reconstruye la historia de su isla a través de las cartas que devuelve el mar.', hero:1},
-  {id:'neon', t:'Neón Sur', dev:'Bajo Voltaje', sc:'city', seed:8, pal:['#120a2e','#a02f8f','#ffd36b','#07051a'], glow:'rgba(170,64,160,.42)', p:29.99, off:60, tags:['Acción','Cyberpunk','Sigilo'], rate:81, date:'14 feb 2025', size:'62 GB', lx:'j', d:'Una mensajera cruza de noche una ciudad que cobra peaje por cada recuerdo.', hero:1},
-  {id:'raiz', t:'Raíz Profunda', dev:'Musgo Studio', sc:'forest', seed:15, pal:['#0f2a2c','#6fae8c','#f2ffd0','#061512'], glow:'rgba(92,168,132,.40)', p:14.99, off:0, tags:['Metroidvania','Plataformas','Indie'], rate:92, date:'9 dic 2026', size:'4 GB', lx:'n', d:'Desciende por un bosque que crece hacia abajo y aprende las habilidades de sus criaturas.', nw:1},
-  {id:'dunas', t:'Dunas de Cobre', dev:'Caravana Games', sc:'desert', seed:6, pal:['#3a1d3b','#f0a05a','#fff0c2','#4a1f16'], glow:'rgba(236,160,92,.40)', p:34.99, off:30, tags:['Estrategia','Construcción'], rate:85, date:'20 ago 2025', size:'18 GB', lx:'v', d:'Levanta rutas comerciales sobre un desierto que cambia de forma con cada tormenta.'},
-  {id:'invierno', t:'Invierno Largo', dev:'Cota Cero', sc:'snow', seed:33, pal:['#0d1830','#7c9cc4','#f3f8ff','#0b1424'], glow:'rgba(124,156,204,.42)', p:27.99, off:50, tags:['Supervivencia','Mundo abierto'], rate:79, date:'7 nov 2024', size:'35 GB', lx:'j', d:'Ocho exploradores, un campamento y ciento veinte días sin ver el sol.'},
-  {id:'colina', t:'Colina Quieta', dev:'Té de las Cinco', sc:'farm', seed:19, pal:['#5fa8d8','#ffe3a6','#fff7d6','#2c4a2a'], glow:'rgba(196,196,120,.36)', p:17.99, off:0, tags:['Granja','Relajante','Cooperativo'], rate:96, date:'16 dic 2026', size:'3 GB', lx:'n', d:'Hereda una casa, cuida el huerto y conoce a los vecinos sin que nadie te meta prisa.', nw:1},
-  {id:'cumbre', t:'Rally Cumbre', dev:'Tercera Marcha', sc:'road', seed:27, pal:['#24305e','#f27a54','#ffe08a','#17131f'], glow:'rgba(236,124,88,.40)', p:22.99, off:35, tags:['Carreras','Conducción'], rate:83, date:'2 mar 2026', size:'27 GB', lx:'v', d:'Tramos de montaña, barro y un copiloto que casi siempre tiene razón.'},
-  {id:'carto', t:'Cartógrafo', dev:'Rosa Náutica', sc:'map', seed:13, pal:['#0e2b33','#1d5158','#e9d8a6','#0a1d22'], glow:'rgba(64,140,148,.40)', p:12.99, off:0, tags:['Puzles','Roguelike','Indie'], rate:90, date:'11 dic 2026', size:'1 GB', lx:'n', d:'Dibuja el mapa mientras avanzas: lo que no traces deja de existir.', nw:1},
-  {id:'frec', t:'Última Frecuencia', dev:'Onda Muerta', sc:'night', seed:41, pal:['#050914','#2c4468','#dbe6ff','#04070d'], glow:'rgba(70,104,160,.42)', p:18.99, off:45, tags:['Terror','Narrativo'], rate:87, date:'31 oct 2025', size:'14 GB', lx:'v', d:'Una torre de radio en el bosque sigue emitiendo tu voz. Tú nunca has estado allí.'},
-  {id:'sal', t:'Hierro y Sal', dev:'Babor Interactive', sc:'ship', seed:52, pal:['#1d2b4f','#d9705a','#ffd9a0','#0b1122'], glow:'rgba(212,116,96,.40)', p:44.99, off:0, tags:['RPG','Mundo abierto','Naval'], rate:84, date:'19 dic 2026', size:'71 GB', lx:'j', d:'Reúne una tripulación, elige una bandera y decide qué puertos dejas en pie.', nw:1},
-  {id:'arena', t:'Arena Cero', dev:'Equipo Vértice', sc:'arena', seed:3, pal:['#150b2b','#5a2fb0','#c9a6ff','#0c0618'], glow:'rgba(130,84,220,.42)', p:0, off:0, tags:['Acción','Multijugador','Gratis'], rate:76, date:'5 jun 2026', size:'22 GB', lx:'v', d:'Combates de tres contra tres en un estadio que se pliega sobre sí mismo.'}
-];
-const LX = {n:['Nativo de Linux','#4ade80'], v:['Verificado con Proton','#66c0f4'], j:['Jugable con ajustes','#ffd27a']};
-const usd = v => v ? 'US$ ' + v.toFixed(2).replace('.',',') : 'Gratis', fin = g => Math.round(g.p*(100-g.off))/100;
-const priceH = g => `<span class="vpr">${g.off ? `<span class="off">−${g.off} %</span><s>${usd(g.p)}</s>` : ''}<b>${usd(fin(g))}</b></span>`;
-const wish = id => (S.wish || []).includes(id), inCart = id => (S.cart || []).includes(id), owned = id => (S.owned || []).includes(id);
-const scard = (g, p) => `<button class="vcard${p ? ' p' : ''}" data-x="game:${g.id}" data-k="${p ? 'p' : 'c'}-${g.id}" data-glow="${g.glow}"><span class="fimg"><img src="${p ? art(g,400,600) : art(g,920,430)}" alt="" draggable="false">${owned(g.id) ? '<span class="own">Comprado</span>' : inCart(g.id) ? '<span class="own">En el carrito</span>' : wish(g.id) ? '<span class="own">En tu lista</span>' : ''}</span><span class="vct">${g.t}</span>${priceH(g)}</button>`;
-const SF = [['home','Destacados'],['exp','Explorar'],['new','Novedades'],['off','Ofertas'],['rec','Recomendados']], SFT = {wish:'Lista de deseos'};
-const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-const ymd = g => { const [d,m,y] = g.date.split(' '); return +y*10000 + MESES.indexOf(m)*100 + +d; };
-const GENS = [...new Set(SHOP.flatMap(g => g.tags))].sort((a,b) => a.localeCompare(b,'es'));
-function exploreBody(){
-  const cur = GENS.includes(S.sgen) ? S.sgen : '', l = SHOP.filter(g => !cur || g.tags.includes(cur));
-  return `<div class="vres"><h2>Explorar por género (${l.length})</h2><div class="vgen" data-z="row">${[['','Todos'], ...GENS.map(t => [t,t])].map(([k,t]) => `<button class="vchip${cur===k ? ' on' : ''}" aria-pressed="${cur===k}" data-x="gen:${k}" data-k="gen-${k}">${t}</button>`).join('')}</div><div class="vgrid" data-z="grid">${l.map(g => scard(g)).join('')}</div></div>`;
+function olvidarFallo(){ Object.keys(T).forEach(k => { if (T[k].err) delete T[k]; }); }
+/* Redibuja lo que se ve sin perder el sitio ni el marco */
+function pintarTienda(){
+  if (S.view!=='store') return;
+  const v = $('view'), ae = v.contains(document.activeElement) ? document.activeElement : null, k = ae && ae.dataset.k, y = window.scrollY, xs = [...v.querySelectorAll('.vrow')].map(r => r.scrollLeft);
+  if (S.sg) v.innerHTML = gameBody(S.sg); else { const b = $('vbody'); if (!b) return; b.innerHTML = storeBody(); }
+  v.querySelectorAll('.vrow').forEach((r,i) => { if (xs[i]) r.scrollLeft = xs[i]; });
+  if (k && !v.contains(document.activeElement)){ const e = [...v.querySelectorAll('[data-k]')].find(x => x.dataset.k===k) || (S.sg ? v.querySelector('[data-k="buy"],[data-k="back"]') : v.querySelector('.vbar .on') || $('sq')); if (e) e.focus({preventScroll:true}); }
+  window.scrollTo({top:y, behavior:'instant'}); vfades(); viewGlow();
 }
-const recom = g => g.rate>=90 || g.tags.some(t => ['Acción','Roguelike','Metroidvania','Difícil'].includes(t));
+/* Color de la luz para un juego de la tienda: se calcula de su imagen la primera vez que el marco pasa por él */
+function luzTienda(id){ if (TGLOW[id]!==undefined) return; TGLOW[id] = ''; colorImg(`tienda/${id}/cabecera`).then(c => { TGLOW[id] = c || AZUL; if (S.view==='store') viewGlow(); }); }
+const mio = id => GAMES.some(g => g.id===id), wish = id => (APIS.deseos || []).includes(id);
+const priceH = g => `<span class="vpr">${g.off ? `<span class="off">−${g.off} %</span><s>${g.p0}</s>` : ''}<b>${g.p || (g.date ? g.date.toLowerCase() : 'Próximamente')}</b></span>`;
+const scard = (g, p) => `<button class="vcard${p ? ' p' : ''}" data-x="game:${g.id}" data-k="${p ? 'p' : 'c'}-${g.id}" data-gid="${g.id}"><span class="fimg"><img src="tienda/${g.id}/${p ? 'portada' : 'cabecera'}" alt="" draggable="false" loading="lazy">${mio(g.id) ? '<span class="own">En tu biblioteca</span>' : wish(g.id) ? '<span class="own">En tu lista</span>' : ''}</span><span class="vct">${g.t}</span>${priceH(g)}</button>`;
+const SF = [['home','Destacados'],['exp','Explorar'],['new','Novedades'],['off','Ofertas'],['rec','Recomendados']];
+const ESQ = p => `<div class="vcard${p ? ' p' : ''} esq" aria-hidden="true"><span class="fimg"></span><span class="vct">&nbsp;</span></div>`;
+const cargando = n => `<div class="vgrid" role="status" aria-label="Cargando">${ESQ().repeat(n)}</div>`;
+const fallo = '<div class="vacio" data-z="act"><h2>No hay conexión con la tienda de Steam</h2><p>Comprueba tu conexión a internet.</p><button class="btn primary" data-x="reint" data-k="reint">Reintentar</button></div>';
+const rejilla = (t, c, vacio) => `<div class="vres"><h2>${t}${c.v ? ` (${c.v.length})` : ''}</h2>${c.v ? (c.v.length ? `<div class="vgrid" data-z="grid">${c.v.map(g => scard(g)).join('')}</div>` : `<p class="vempty">${vacio}</p>`) : c.err ? fallo : cargando(8)}</div>`;
 const CARTSVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.6 6.5h15l-1.9 8.5H7.6z"/><path style="fill:none" d="M2.5 3.5h2.4l.7 3"/><circle cx="9" cy="19.5" r="1" fill="currentColor"/><circle cx="17" cy="19.5" r="1" fill="currentColor"/></svg>';
-function cartDot(){ const e = $('cdot'), n = (S.cart||[]).length; if (e){ e.textContent = n; e.hidden = !n; } }
-/* Carrito: la compra es simulada, no se cobra nada */
-function cartBody(msg){
-  const l = (S.cart||[]).map(id => SHOP.find(g => g.id===id)).filter(Boolean), tot = l.reduce((a,g) => a+fin(g), 0), sav = l.reduce((a,g) => a+g.p, 0)-tot;
-  if (!l.length) return `<div class="vres"><h2>Carrito (0)</h2><p class="vempty" role="status">${msg || 'Tu carrito está vacío. Añade juegos desde su ficha.'}</p></div>`;
-  return `<div class="vres vcart"><h2>Carrito (${l.length})</h2>${l.map(g => `<div class="vr" data-z="ci"><div class="vgm"><img src="${art(g,920,430)}" alt=""><div><b>${g.t}</b><span>${g.dev}</span></div></div><div class="vctl">${priceH(g)}<button class="vchip" data-x="game:${g.id}" data-k="v-${g.id}" data-glow="${g.glow}">Ver ficha</button><button class="vchip" data-x="uncart:${g.id}" data-k="x-${g.id}" data-glow="${g.glow}" aria-label="Quitar ${g.t} del carrito">Quitar</button></div></div>`).join('')}<div class="vsum" data-z="sum"><div><span>Total</span><b>${usd(tot)}</b>${sav>.005 ? `<span>Ahorras ${usd(sav)}</span>` : ''}</div><button class="btn primary" data-x="pay" data-k="pay">Simular compra</button></div><p class="vnote">Es una simulación: no se cobra nada.</p></div>`;
+function exploreBody(){
+  const gs = pide('generos','generos').v || [], cur = String(S.sgen || ''), n = gs.find(g => String(g[0])===cur);
+  return `<div class="vgen" data-z="row">${[['','Más vendidos'], ...gs].map(([k,t]) => `<button class="vchip${cur===String(k) ? ' on' : ''}" aria-pressed="${cur===String(k)}" data-x="gen:${k}" data-k="gen-${k}">${t}</button>`).join('')}</div>` + rejilla(n ? n[1] : 'Más vendidos', pide('gen'+cur, 'genero', cur), 'No hay juegos en esta categoría.');
 }
-const HERO = SHOP.filter(g => g.hero);
-let heroI = 0;
-function heroIn(g){ return `<span class="vht"><span class="k">${g.tags.join(' · ')}</span><span class="t">${g.t}</span><span class="d">${g.d}</span>${priceH(g)}</span>`; }
-const dotsH = () => HERO.map((g,i) => `<span data-x="dot:${i}" class="${i===heroI ? 'on' : ''}"><i></i></span>`).join('');
+const HERO = () => ((T.inicio || {}).v || {}).rot || [];
+function heroIn(g){ return `<span class="vht">${g.rate ? `<span class="k">${g.rate} % de reseñas positivas</span>` : ''}<span class="t">${g.t}</span>${g.d ? `<span class="d">${g.d}</span>` : ''}${priceH(g)}</span>`; }
+const dotsH = () => HERO().map((g,i) => `<span data-x="dot:${i}" class="${i===heroI ? 'on' : ''}"><i></i></span>`).join('');
 function heroGo(d, auto){
-  heroI = (heroI + d + HERO.length) % HERO.length; const b = document.querySelector('.vhb'); if (!b) return; const g = HERO[heroI];
-  b.dataset.x = 'game:'+g.id; b.dataset.glow = g.glow; const im = new Image(); im.src = art(g,1500,520); im.alt = ''; const old = [...b.querySelectorAll('img')]; b.insertBefore(im, b.querySelector('.vht'));
+  const l = HERO(), b = document.querySelector('.vhb'); if (!b || l.length<2) return; heroI = (heroI + d + l.length) % l.length; const g = l[heroI];
+  b.dataset.x = 'game:'+g.id; b.dataset.gid = g.id; const im = new Image(); im.src = `tienda/${g.id}/banner`; im.alt = ''; const old = [...b.querySelectorAll('img')]; b.insertBefore(im, b.querySelector('.vht'));
   if (!reduce()) im.animate([{opacity:0, transform:`translateX(${d*2.5}%) scale(1.03)`},{opacity:1, transform:'none'}], {duration:650, easing:'cubic-bezier(.22,.8,.3,1)'});
   setTimeout(() => old.forEach(x => x.remove()), reduce() ? 0 : 650);
   b.querySelector('.vht').outerHTML = heroIn(g); if (!reduce()) b.querySelector('.vht').animate([{opacity:0, translate:'0 12px'},{opacity:1, translate:'0 0'}], {duration:480, easing:'cubic-bezier(.22,.8,.3,1)'});
   document.querySelector('.vdots').innerHTML = dotsH(); viewGlow(); if (!auto) SND.play('nav');
 }
-setInterval(() => { if (S.view==='store' && !S.sg && !boot && !S.tro && !document.hidden && !reduce() && window.scrollY<200 && document.querySelector('.vhb') && document.activeElement!==document.querySelector('.vhb')) heroGo(1, true); }, 7000);
+setInterval(() => { if (S.view==='store' && !S.sg && !boot && !S.tro && document.hasFocus() && !reduce() && window.scrollY<200 && document.querySelector('.vhb') && document.activeElement!==document.querySelector('.vhb')) heroGo(1, true); }, 7000);
 function storeBody(){
-  const q = (S.sq || '').trim().toLowerCase(), f = q ? 'home' : S.sfil || 'home';   /* al buscar se mira toda la tienda, no solo el filtro activo */
-  if (f==='cart') return cartBody();
+  const q = (S.sq || '').trim(), f = S.sfil || 'home';
+  if (q) return rejilla('Resultados', pide('q'+q.toLowerCase(), 'buscar', q), 'Ningún juego de la tienda coincide con la búsqueda.');
   if (f==='exp') return exploreBody();
-  if (f==='home' && !q){
-    const g = HERO[heroI], sec = (t, l, p) => `<section class="vsec"><h2>${t}</h2><div class="vrow" data-z="row">${l.map(x => scard(x, p)).join('')}</div></section>`;
-    return `<div class="vhero" data-z="hero"><button class="vhb" data-x="game:${g.id}" data-k="hero" data-glow="${g.glow}"><img src="${art(g,1500,520)}" alt="">${heroIn(g)}</button><div class="vdots" aria-hidden="true">${dotsH()}</div></div>`
-      + sec('Ofertas especiales', SHOP.filter(x => x.off).sort((a,b) => b.off-a.off)) + sec('Novedades populares', SHOP.filter(x => x.nw).concat(SHOP.filter(x => !x.nw && x.rate>90)), true)
-      + sec('Porque jugaste a Hades', SHOP.filter(x => x.tags.some(t => ['Acción','Roguelike','Metroidvania','Difícil'].includes(t))))
-      + `<p class="vnote">Los juegos, precios e imágenes de esta tienda son inventados. Con la API se llenará con el catálogo de Steam.</p>`;
-  }
-  const l = SHOP.filter(g => (f==='off' ? g.off : f==='new' ? g.nw : f==='rec' ? recom(g) : f==='wish' ? wish(g.id) : true) && (!q || (g.t+' '+g.dev+' '+g.tags.join(' ')).toLowerCase().includes(q)));
-  if (f==='rec') l.sort((a,b) => b.rate-a.rate);
-  if (f==='new') l.sort((a,b) => ymd(b)-ymd(a));
-  return `<div class="vres"><h2>${q ? 'Resultados' : SFT[f] || SF.find(x => x[0]===f)[1]} (${l.length})</h2>${l.length ? `<div class="vgrid" data-z="grid">${l.map(g => scard(g)).join('')}</div>` : `<p class="vempty">${f==='wish' && !q ? 'Tu lista de deseos está vacía. Añade juegos con la estrella de su ficha.' : 'Ningún juego coincide con la búsqueda.'}</p>`}</div>`;
+  if (f==='new') return rejilla('Novedades', pide('new','lista','novedades'), 'No hay novedades.');
+  if (f==='off') return rejilla('Ofertas', pide('off','lista','ofertas'), 'No hay ofertas ahora mismo.');
+  if (f==='rec') return GAMES.some(g => parseFloat(g.hours)>=1) ? rejilla('Recomendados según lo que más juegas', pide('rec','recomendados'), 'Todavía no hay recomendaciones.') : `<div class="vres"><h2>Recomendados</h2><p class="vempty">${APIS.conectada ? 'Cuando juegues un poco, aquí verás juegos parecidos.' : 'Conecta tu cuenta en Ajustes › Cuenta para recibir recomendaciones según lo que juegas.'}</p></div>`;
+  if (f==='wish') return APIS.conectada ? rejilla('Lista de deseos', pide('wish'+(APIS.deseos||[]).join(), 'deseos'), 'Tu lista de deseos de Steam está vacía o es privada.') : '<div class="vres"><h2>Lista de deseos</h2><p class="vempty">Conecta tu cuenta en Ajustes › Cuenta para ver tu lista de deseos de Steam.</p></div>';
+  const c = pide('inicio','inicio'); if (c.err) return fallo;
+  if (!c.v) return `<div class="vhero esq" aria-hidden="true"><div class="vhb"></div></div><section class="vsec"><h2>Cargando la tienda…</h2><div class="vrow">${ESQ().repeat(5)}</div></section>`;
+  const v = c.v, l = HERO(), g = l[heroI = Math.min(heroI, Math.max(0, l.length-1))], sec = (t, x, p) => x && x.length ? `<section class="vsec"><h2>${t}</h2><div class="vrow" data-z="row">${x.slice(0,20).map(y => scard(y, p)).join('')}</div></section>` : '';
+  return (g ? `<div class="vhero" data-z="hero"><button class="vhb" data-x="game:${g.id}" data-k="hero" data-gid="${g.id}"><img src="tienda/${g.id}/banner" alt="">${heroIn(g)}</button><div class="vdots" aria-hidden="true">${dotsH()}</div></div>` : '')
+    + sec('Ofertas especiales', v.ofertas) + sec('Novedades populares', v.novedades, true) + (v.porqueDe ? sec('Porque jugaste a ' + limpio(v.porqueDe), v.porque) : '') + sec('Más vendidos', v.vendidos) + sec('Próximamente', v.proximos, true)
+    + (v.viejo ? '<p class="vnote">Sin conexión: estos son los últimos datos guardados. Los precios pueden haber cambiado.</p>' : '');
 }
 const STAR = on => `<svg width="22" height="22" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>`;
-function gameBody(g){
-  const sim = SHOP.filter(x => x!==g).sort((a,b) => b.tags.filter(t => g.tags.includes(t)).length - a.tags.filter(t => g.tags.includes(t)).length).slice(0,7), on = wish(g.id);
-  return `<div class="vban"><img src="${art(g,1500,520)}" alt=""></div><div class="vinf"><div><div class="dev">${g.dev.toUpperCase()}</div><h1>${g.t}</h1><div class="tags">${g.tags.map(t => `<span>${t}</span>`).join('')}</div><p>${g.d}</p>${priceH(g)}
-    <div class="actions" data-z="act"><button class="btn primary" data-x="buy" data-k="buy">${owned(g.id) ? 'Comprado' : g.p ? 'Comprar en Steam' : 'Obtener en Steam'}</button>${g.p && !owned(g.id) ? `<button class="btn" data-x="cart" data-k="cart">${inCart(g.id) ? 'Ver carrito' : 'Añadir al carrito'}</button>` : ''}<button class="btn round" data-x="wish" data-k="wish" aria-pressed="${on}" aria-label="Lista de deseos">${STAR(on)}</button><button class="btn" data-x="back" data-k="back">Volver</button></div></div>
-    <div class="side2"><div>Valoraciones positivas<b>${g.rate} %</b></div><div>Linux<b style="color:${LX[g.lx][1]}">${LX[g.lx][0]}</b></div><div>Lanzamiento<b>${g.date}</b></div><div>Tamaño<b>${g.size}</b></div></div></div>
-    <section class="vsec" style="margin-top:38px"><h2>Capturas</h2><div class="vcaps">${[1,2,3].map(i => `<img src="${art(g,960,540,i)}" alt="">`).join('')}</div></section>
-    <section class="vsec"><h2>Similares</h2><div class="vrow" data-z="row">${sim.map(x => scard(x)).join('')}</div></section>`;
+function gameBody(id){
+  const c = pide('j'+id, 'juego', id), g = {t:'', tags:[], ...ITEMS[id], ...(c.v || {})}, on = wish(id), sim = c.v && c.v.et ? (pide('sim'+c.v.et, 'similares', c.v.et).v || []).filter(x => x.id!==id).slice(0,12) : [];
+  const dato = (t, v, col) => v ? `<div>${t}<b${col ? ` style="color:${col}"` : ''}>${v}</b></div>` : '';
+  return `<div class="vban"><img src="tienda/${id}/banner" alt=""></div><div class="vinf"><div><div class="dev">${(g.dev || '').toUpperCase()}</div><h1>${g.t}</h1><div class="tags">${(g.tags || []).map(t => `<span>${t}</span>`).join('')}</div><p>${g.d || (c.err ? 'No se pudo leer la ficha de este juego.' : c.va ? 'Cargando…' : '')}</p>${priceH(g)}
+    <div class="actions" data-z="act">${mio(id) ? '<button class="btn primary" data-x="verbib" data-k="buy">Ver en mi biblioteca</button>' : `<button class="btn primary" data-x="buy" data-k="buy">${g.proximo || !g.p ? 'Ver en Steam' : g.p==='Gratis' ? 'Obtener en Steam' : 'Comprar en Steam'}</button>`}<button class="btn round" data-x="wish" data-k="wish" aria-pressed="${on}" aria-label="Lista de deseos" title="${on ? 'En tu lista de deseos' : 'Añadir a la lista de deseos en Steam'}">${STAR(on)}</button><button class="btn" data-x="back" data-k="back">Volver</button></div></div>
+    <div class="side2">${dato('Reseñas positivas', g.rate ? g.rate+' %' : '')}${dato('Reseñas', g.resenas ? g.resenas.toLocaleString('es') : '')}${dato('Linux', g.linux ? 'Nativo' : 'Mediante Proton', g.linux ? '#4ade80' : '#66c0f4')}${dato('Lanzamiento', (g.date || '').toLowerCase())}${dato('Espacio', g.tam)}${dato('Editor', g.editor)}</div></div>
+    ${g.caps ? `<section class="vsec" style="margin-top:38px"><h2>Capturas</h2><div class="vrow vcp" data-z="row">${Array.from({length:g.caps}, (_,i) => `<button class="vcapb" data-x="cap:${i}" data-k="cap${i}" aria-label="Ampliar captura ${i+1}"><img src="tienda/${id}/captura/${i}" alt="" loading="lazy"></button>`).join('')}</div></section>` : ''}
+    ${sim.length ? `<section class="vsec"><h2>Similares</h2><div class="vrow" data-z="row">${sim.map(x => scard(x)).join('')}</div></section>` : ''}`;
+}
+/* Captura a pantalla completa: izquierda y derecha cambian de imagen; A, B o Esc la cierran */
+function verCaptura(i){
+  const n = (ITEMS[S.sg] || {}).caps || 0; let b = $('vcapg');
+  if (i<0 || i===capI || !n){ capI = -1; if (b) b.remove(); return; }
+  capI = i; if (!b){ b = document.createElement('div'); b.id = 'vcapg'; b.onclick = () => verCaptura(-1); document.body.appendChild(b); }
+  b.innerHTML = `<img src="tienda/${S.sg}/captura/${i}/grande" alt="Captura ${i+1} de ${n}">`; const f = document.querySelector(`[data-k="cap${i}"]`); if (f) f.focus({preventScroll:true});
 }

@@ -2,6 +2,12 @@
 /* Servidor local que imita la API de Steam */
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const CLAVE = '0123456789ABCDEF0123456789ABCDEF', H = 'a'.repeat(40);
+const fila = (id, t, o = {}) => `<a href="https://store.steampowered.com/app/${id}/x/?snr=1" data-ds-appid="${id}" data-ds-itemkey="App_${id}" data-ds-tagids="[19]" class="search_result_row ds_collapse_flag "><div class="col search_capsule"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/capsule_231x87.jpg?t=1"></div><div class="responsive_search_name_combined"><div class="col search_name ellipsis"><span class="title">${t}</span><div class="search_platforms"><span class="platform_img win"></span>${o.linux ? '<span class="platform_img linux"></span>' : ''}</div></div><div class="col search_released responsive_secondrow">${o.fecha || '24 FEB 2022'}</div><div class="col search_reviewscore responsive_secondrow"><span class="search_review_summary positive" data-tooltip-html="Muy positivas&lt;br&gt;El 97 % de las 28,098 reseñas son positivas."></span></div><div class="col search_price_discount_combined responsive_secondrow" data-price-final="${o.cent ?? 3899}">${o.sin ? '' : `<div class="discount_block search_discount_block${o.off ? '' : ' no_discount'}" data-price-final="${o.cent ?? 3899}"${o.off ? ` data-discount="${o.off}"` : ''}>${o.off ? `<div class="discount_pct">-${o.off}%</div>` : ''}<div class="discount_prices">${o.off ? '<div class="discount_original_price">$59.99</div>' : ''}<div class="discount_final_price${o.cent === 0 ? ' free' : ''}">${o.cent === 0 ? 'Free To Play' : '$38.99'}</div></div></div>`}</div></div></a>`;
+const RESULTADOS = u => { const g = k => u.searchParams.get(k), l = [];
+  if (g('term')) return /nada/.test(g('term')) ? '' : fila(2114740, 'Blasphemous 2', { off: 75 });
+  const b = g('specials') ? 100 : g('filter') === 'popularnew' ? 200 : g('filter') === 'popularcomingsoon' ? 300 : g('filter') === 'topsellers' ? 400 : 500;
+  for (let i = 0; i < 14; i++) l.push(fila(b + i, `${{100:'Oferta',200:'Novedad',300:'Futuro',400:'Ventas',500:'Género'}[b]} &amp; ${i} &lt;b&gt;`, b === 100 ? { off: 35, linux: i % 2 } : b === 300 ? { sin: 1, fecha: '9 FEB 2027' } : i === 3 ? { cent: 0 } : {}));
+  l.push('<a data-ds-bundleid="9" data-ds-appid="1,2" class="search_result_row"><span class="title">Lote</span></a>'); if (b === 500) l.push(fila(1145360, 'Hades')); return l.join(''); };
 const LOGROS = { 1145360: 3, 774361: 2, 367520: 4 };
 function crearServidor(){
   const s = { privado: false, sinLogros: false, caido: false, extra: 0, pedidas: [] };
@@ -9,11 +15,14 @@ function crearServidor(){
     const u = new URL(q.url, 'http://x'), p = u.pathname, g = k => u.searchParams.get(k); s.pedidas.push(p);
     const j = (o, c = 200) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
     if (s.caido) return q.socket.destroy();
-    if (/\.jpg$/.test(p)){ if (/library_/.test(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'image/jpeg' }); return r.end(fs.readFileSync(path.join(__dirname, '../src/ui/img/portada-hades.jpg'))); }
-    if (/appdetails/.test(p)){ const id = g('appids'); return j({ [id]: { success: true, data: { developers: ['Estudio ' + id], publishers: ['Editor'], release_date: { date: '17 SEP 2020' }, genres: [{ description: 'Acción' }, { description: 'Rol' }], short_description: 'Descripción de prueba.', categories: [{ id: 2 }, { id: 22 }, { id: 28 }] } } }); }
-    if (/GetItems/.test(p)) return j({ response: {} });
-    if (g('key') !== CLAVE && !/GlobalAch/.test(p)){ r.writeHead(403); return r.end('<html>Forbidden</html>'); }
-    if (/GetPlayerSummaries/.test(p)) return j({ response: { players: g('steamids').split(',').map((id, i) => ({ steamid: id, personaname: i ? 'Vale <b>' : 'Andrés', avatarmedium: `https://avatars.steamstatic.com/${H}_medium.jpg`, personastate: 1, ...(i ? { gameid: '1145360', gameextrainfo: 'Hades' } : {}) })) } });
+    if (/\.jpg$/.test(p)){ const cual = /library_600/.test(p) ? 'b' : /hero|header|ss\d/.test(p) ? 'ancha' : 'a'; if (/apps\/\d+\/library_/.test(p) || s.sinFotos) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'image/jpeg' }); return r.end(fs.readFileSync(path.join(__dirname, `img/${cual}.jpg`))); }
+    if (/appdetails/.test(p)){ const id = g('appids'); return j({ [id]: { success: true, data: { name: 'Juego ' + id, is_free: false, header_image: `https://shared.fastly.steamstatic.com/x/${id}/header.jpg`, price_overview: { currency: 'USD', initial: 5999, final: 3899, discount_percent: 35, initial_formatted: '$59.99', final_formatted: '$38.99' }, platforms: { linux: true }, pc_requirements: { minimum: '<strong>Almacenamiento:</strong> 5 GB de espacio disponible' }, screenshots: [0, 1, 2, 3].map(n => ({ id: n, path_thumbnail: `https://shared.fastly.steamstatic.com/x/ss${n}.600x338.jpg`, path_full: `https://shared.fastly.steamstatic.com/x/ss${n}.jpg` })), developers: ['Estudio ' + id], publishers: ['Editor'], release_date: { date: '17 SEP 2020' }, genres: [{ id: '1', description: 'Acción' }, { id: '3', description: 'Rol' }], short_description: 'Descripción de prueba.', categories: [{ id: 2 }, { id: 22 }, { id: 28 }] } } }); }
+    if (/GetItems/.test(p)){ const q = JSON.parse(g('input_json')); if (s.sinItems) return j({ response: {} }); return j({ response: { store_items: q.ids.map(({ appid }) => ({ appid, id: appid, name: 'Juego ' + appid, assets: { asset_url_format: `steam/apps/${appid}/${'$'}{FILENAME}?t=1`, header: 'abc/header.jpg', library_capsule: 'abc/library_600x900.jpg', library_hero: 'abc/library_hero.jpg' }, basic_info: { short_description: 'Una descripción <i>corta</i>.' }, tags: [{ tagid: 1628, weight: 9 }, { tagid: 19, weight: 5 }], reviews: { summary_filtered: { percent_positive: 91 } }, best_purchase_option: { formatted_final_price: '$9.99', discount_pct: 50, formatted_original_price: '$19.99' } })) } }); }
+    if (/search\/results/.test(p)) return j({ success: 1, results_html: RESULTADOS(u), total_count: 14, start: 0 });
+    if (/appreviews/.test(p)) return j({ success: 1, query_summary: { total_positive: 940, total_reviews: 1000, review_score_desc: 'Muy positivas' } });
+    if (/GetWishlist/.test(p)) return j({ response: { items: [{ appid: 101, priority: 2 }, { appid: 205, priority: 1 }] } });
+    if (g('key') !== CLAVE && !/GetItems/.test(p) && !/GlobalAch/.test(p)){ r.writeHead(403); return r.end('<html>Forbidden</html>'); }
+    if (/GetPlayerSummaries/.test(p)) return j({ response: { players: g('steamids').split(',').map((id, i) => ({ steamid: id, personaname: id === '76561198000000001' ? 'Freddy' : i ? 'Vale <b>' : 'Andrés', avatarfull: `https://avatars.steamstatic.com/${H}_full.jpg`, avatarmedium: `https://avatars.steamstatic.com/${H}_medium.jpg`, personastate: 1, ...(i ? { gameid: '1145360', gameextrainfo: 'Hades' } : {}) })) } });
     if (/GetOwnedGames/.test(p)) return j({ response: s.privado ? {} : { game_count: 4, games: [
       { appid: 1145360, name: 'Hades', playtime_forever: 2900, rtime_last_played: Math.floor(Date.now() / 1000) - 90000 }, { appid: 524220, name: 'NieR:Automata™', playtime_forever: 0, rtime_last_played: 0 },
       { appid: 774361, name: 'Blasphemous', playtime_forever: 60, rtime_last_played: 1700000000 }, { appid: 1030300, name: 'Hollow Knight: Silksong', playtime_forever: 0, rtime_last_played: 0 }] } });
@@ -24,6 +33,7 @@ function crearServidor(){
     if (/GetFriendList/.test(p)) return j({ friendslist: { friends: [{ steamid: '76561198000000011' }, { steamid: '76561198000000012' }] } });
     j({}, 404);
   });
+  srv.unref();
   return new Promise(f => srv.listen(0, '127.0.0.1', () => f(Object.assign(s, { base: `http://127.0.0.1:${srv.address().port}`, cerrar: () => { srv.closeAllConnections(); srv.close(); } }))));
 }
 module.exports = { crearServidor, CLAVE };

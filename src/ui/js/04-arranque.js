@@ -1,8 +1,8 @@
 /* ===== Arranque del launcher ===== */
-/* Perfiles: con la API de Steam, n será el nombre de la cuenta e img su foto de perfil. Sin img se muestra la inicial. */
-const PROFILES = [{n:'Frederid', img:''}];
+/* Perfil: neutro hasta que se conecta la cuenta de Steam; entonces toma su nombre y su foto */
+const ANON = {n:'Jugador', img:'', anon:true}, PROFILES = [ANON];
 let boot = null, bootPadHeld = true;
-const pface = q => q.img ? `<img src="${q.img}" alt="">` : q.n[0];
+const pface = q => q.img ? `<img src="${q.img}" alt="">` : q.anon ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.200a4.100 4.100 0 1 1 0 8.200 4.100 4.100 0 0 1 0-8.200zM4.200 20c0-3.900 3.500-6.300 7.800-6.300s7.800 2.400 7.800 6.300z"/></svg>' : q.n[0];
 /* Ancho útil: sin el hueco reservado para la barra de desplazamiento */
 function bootW(){ return boot.el.clientWidth; }
 function bootAt(ms, f){ boot.T.push(setTimeout(f, ms)); }
@@ -71,7 +71,7 @@ const PADY = 12;
 /* Partículas desenfocadas: dos corrientes, una desde cada lado, que ondulan y se cruzan en el centro */
 function bootDust(){
   const el = boot.el, c = el.querySelector('.bsc canvas'), x = c.getContext('2d'), dpr = Math.min(1.5, devicePixelRatio||1);
-  const base = (current().glow.match(/[\d.]+/g) || [120,160,200]).slice(0,3).map(Number), mix = q => base.map(v => Math.round(v+(255-v)*q)).join(','), COL = [mix(.35), mix(.1), mix(.65), '255,255,255'], SPR = COL.flatMap(k => [.15,.55,.85].map(h => {
+  const base = AZUL.match(/[\d.]+/g).slice(0,3).map(Number), mix = q => base.map(v => Math.round(v+(255-v)*q)).join(','), COL = [mix(.35), mix(.1), mix(.65), '255,255,255'], SPR = COL.flatMap(k => [.15,.55,.85].map(h => {
     const q = document.createElement('canvas'); q.width = q.height = 64; const g = q.getContext('2d'), r = g.createRadialGradient(32,32,0,32,32,32);
     r.addColorStop(0, `rgba(${k},1)`); r.addColorStop(h, `rgba(${k},.8)`); r.addColorStop(1, `rgba(${k},0)`); g.fillStyle = r; g.fillRect(0,0,64,64); return q; }));
   const rnd = (a,b) => a+Math.random()*(b-a), gs = () => (Math.random()+Math.random()+Math.random())/1.5-1;
@@ -111,11 +111,11 @@ function bootPick(i, quiet){
   boot.i = i; b.forEach((x,k) => x.classList.toggle('on', k===i)); b[i].focus({preventScroll:true}); bootPlace();
 }
 function bootEnter(){
-  if (boot.i>=PROFILES.length){ SND.play('ok'); boot.el.querySelector('.bnote').textContent = 'Podrás añadir otra cuenta cuando se conecte Steam.'; return; }
+  if (boot.i>=PROFILES.length){ SND.play('ok'); boot.el.querySelector('.bnote').textContent = 'Por ahora el launcher usa una sola cuenta de Steam.'; return; }
   /* 4. La foto viaja a la cabecera y el marco, a la portada seleccionada */
   const q = PROFILES[boot.i], el = boot.el, a = el.querySelectorAll('.bpf i')[boot.i].getBoundingClientRect(), z = $('avatar').getBoundingClientRect(), t = $('row').querySelector('.tile.sel');
   bootStage(3); SND.play('play');
-  const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; el.remove(); boot = null; cr = null; snapT = performance.now()+120; const n = $('row').querySelector('.tile.sel'); if (n) n.focus({preventScroll:true}); };
+  const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; el.remove(); boot = null; cr = null; snapT = performance.now()+120; enfocarInicio(); };
   $('avatar').innerHTML = pface(q); $('avatar').setAttribute('aria-label', 'Perfil de '+q.n);
   if (reduce()){ done(); return; }
   const fl = document.createElement('div'); fl.className = 'bfly'; fl.innerHTML = pface(q); Object.assign(fl.style, {left:a.left+'px', top:a.top+'px', width:a.width+'px', height:a.height+'px'}); el.appendChild(fl);

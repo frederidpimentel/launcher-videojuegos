@@ -104,23 +104,16 @@ const SND = (() => {
 })();
 
 function troBack(){
-  const g = GAMES.find(x => x.id===S.sel) || GAMES[0];
-  const toAll = () => { S.tpick = false; S.tdlc = -1; S.tall = true; S.from = false; troI = S.back||0; renderTro(); };
-  if (!S.tall){
-    if (S.tpick){ if (S.from) return toAll(); }
-    else if (hasDlc(g)){ S.tpick = true; troI = S.tdlc+1; S.tdlc = -1; renderTro(); return; }
-    else if (S.from) return toAll();
-  }
+  if (!S.tall && S.from){ S.tall = true; S.from = false; troI = S.back||0; renderTro(); return; }
   const tab = S.tall;
   if (tab) troY = 0;
-  S.tro = false; S.tall = false; S.from = false; S.tpick = false; S.tdlc = -1; renderTro();
+  S.tro = false; S.tall = false; S.from = false; renderTro();
   if (tab){   /* se entró por la pestaña: el marco pasa a la pestaña de la que se venía y los juegos vuelven a apilarse */
     if (selBk) S.sel = selBk;
     S.keepY = true; render(); S.keepY = false;
     const nb = S.view ? vtab() : document.querySelector(`.nav [data-f="${S.filter}"]`); if (S.view) viewGlow(); if (nb) nb.focus({preventScroll:true});
     stackTiles(110); return;
   }
-  document.documentElement.style.setProperty('--glow', current().glow);
   const b = document.querySelector(S.det ? '#det [data-a="trophies"]' : '[data-a="trophies"]'); if (b) b.focus();
 }
 function troNav(key){
@@ -152,7 +145,7 @@ function renderTro(){
   $('sbtn').setAttribute('aria-expanded', S.view==='settings' && !S.tro);
   renderTro0();
   /* Las filas se apilan de arriba abajo al entrar en cada pantalla de logros o al reordenarla */
-  const key = !S.tro ? '' : [S.tall, S.tpick, S.tdlc, S.tall ? '' : S.sel, S.tsortA, S.tsortG].join('|');
+  const key = !S.tro ? '' : [S.tall, S.tall ? '' : S.sel, S.tsortA, S.tsortG].join('|');
   if (key && key!==troKey && !reduce()) [...document.querySelectorAll('#tro .trow')].forEach((r,i) => {
     if (r.animate) r.animate([{opacity:0, translate:'0 -26px'},{opacity:1, translate:'0 0'}], {duration:480, delay:Math.min(i,12)*45, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'});
   });
@@ -172,15 +165,13 @@ function renderTro0(){
   clearTimeout(troTo); el.classList.remove('out');
   el.style.top = '0px'; el.style.setProperty('--th', Math.max(0, document.querySelector('.top').getBoundingClientRect().bottom) + 'px');
   if (S.tall) return renderAll();
-  if (S.tpick) return renderPick();
-  if (S.tdlc>=0) return renderDlc();
-  const g = GAMES.find(x => x.id===S.sel) || GAMES[0], [n, tot] = REAL ? achOf(g.id) : [UNL[g.id]||0, ACH];
+  const g = GAMES.find(x => x.id===S.sel) || NULO, [n, tot] = achOf(g.id);
   const pct = pctOf(n, tot);
-  const cnt = () => baseFull(g.id) ? 1 : 0;
+  const cnt = () => full(g.id) ? 1 : 0;
   const ordered = orderedTro(g.id);
   const rows = ordered.map(([t],i) => {
     const [nm, ds, tp, pc, un, idx, oc, fe] = t, plat = tp==='plat', tier = TIERS[tp] || ['','#fff'], est = un ? 'Desbloqueado' : 'Bloqueado';
-    const img = plat ? TC(tier[1],44) : REAL ? `<img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy">` : '<span class="tph" role="img" aria-label="Imagen del logro pendiente"></span>';
+    const img = plat ? TC(tier[1],44) : `<img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy">`;
     const raro = pc===null ? '' : `<i><b style="width:${Math.max(pc,3)}%"></b></i>${String(pc).replace('.', ',')} % de jugadores`;
     return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b><span>${ds || (oc && !un ? 'Logro oculto: la descripción se revela al conseguirlo.' : '')}</span></span><span class="trr">${raro}</span><span class="tk">${plat ? `<b style="color:${tier[1]}">${tier[0]}</b><em>${est}</em>` : `<b>${est}</b>${fe ? `<em>${new Date(fe*1000).toLocaleDateString('es', {day:'numeric', month:'short', year:'numeric'})}</em>` : ''}`}</span></div>`;
   }).join('');
@@ -194,7 +185,7 @@ function renderTro0(){
         <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(), 'Trofeo')).join('')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>
-      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Esc</kbd>Volver</span><span class="tnote">${REAL ? '' : 'Datos de ejemplo. '}El trofeo lo otorga el launcher al completar todos los demás.</span>${tsortW(TSG, S.tsortG||'un', 'G')}<button class="btn" data-a="closetro" id="trox">Volver</button></div>
+      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Esc</kbd>Volver</span><span class="tnote">El trofeo lo otorga el launcher al completar todos los demás.</span>${tsortW(TSG, S.tsortG||'un', 'G')}<button class="btn" data-a="closetro" id="trox">Volver</button></div>
     </div></div>`;
   $('tscr').focus();
   troSet(troI);

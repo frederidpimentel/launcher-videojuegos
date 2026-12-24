@@ -1,5 +1,3 @@
-const BOUGHT = ['zzz','tlou','got','dg','ff7','bb','hades','blasph','nier','sotc','gow'];
-const AGO = {zzz:0,gow:1,got:2,nier:3,bb:5,ff7:7,hades:14,tlou:21,dg:30};
 function visible(){
   const q = S.filter==='library' ? (S.q||'').trim().toLowerCase() : '';
   const l = GAMES.filter(g => {
@@ -40,7 +38,8 @@ function renderSort(){
 }
 function current(){
   const list = visible();
-  return list.find(g => g.id===S.sel) || list[0] || GAMES[0];
+  /* En Biblioteca, si la búsqueda no encuentra nada, sigue a la vista el juego que ya estaba elegido */
+  return list.find(g => g.id===S.sel) || list[0] || (S.filter==='library' && (GAMES.find(g => g.id===S.sel) || GAMES[0])) || NULO;
 }
 let saveT = 0;
 function saveNow(){ clearTimeout(saveT); saveT = 0; if (!abierto) return; window.launcher.guardar(JSON.stringify(S)); }
@@ -48,54 +47,14 @@ function save(){ if (!saveT) saveT = setTimeout(saveNow, 400); }
 window.addEventListener('pagehide', saveNow);
 
 let scId = null;
-/* Origen de cada juego. Datos de ejemplo: en la aplicación real saldrá de la carpeta de instalación */
-const EPIC = new Set(['zzz','ff7']);
-const srcOf = g => EPIC.has(g.id) ? 'Epic' : 'Steam';
-/* Fondo del menú principal: arte panorámico de Steam; si no carga, se usa el banner o la portada */
-const APPID = {gow:1593500, nier:524220, hades:1145360, blasph:774361, ff7:1462040, dg:1259420, tlou:1888930, got:2215430};
-let hbgId = '';
-function heroBg(g){
-  const box = $('hbg'); if (!box || hbgId===g.id) return; hbgId = g.id;
-  const im = new Image(); im.alt = '';
-  const local = () => { im.onerror = null; if (!BANNERS[g.id]) im.classList.add('cov'); im.src = BANNERS[g.id] || COVERS[g.id]; };
-  im.onload = () => { if (hbgId!==g.id) return; box.appendChild(im); void im.offsetWidth; im.classList.add('on');
-    [...box.children].forEach(o => { if (o!==im){ o.classList.remove('on'); setTimeout(() => o.remove(), 700); } }); };
-  if (APPID[g.id]){ im.onerror = local; im.src = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${APPID[g.id]}/library_hero.jpg`; } else local();
-}
+const srcOf = () => 'Steam';
 /* Tarjetas de información del juego elegido; cambian solas */
-const INFO = {
-  gow:['Acción y aventura','2018','Kratos y su hijo Atreus recorren los reinos de la mitología nórdica.'],
-  sotc:['Aventura','2018','Un joven se adentra en una tierra prohibida para abatir dieciséis colosos.'],
-  nier:['Acción y rol','2017','Unos androides luchan por recuperar una Tierra tomada por las máquinas.'],
-  hades:['Roguelike de acción','2020','El hijo de Hades intenta escapar una y otra vez del inframundo.'],
-  blasph:['Metroidvania','2019','El Penitente recorre la tierra maldita de Cvstodia.'],
-  ff7:['Rol de acción','2020','Cloud se une a Avalancha para enfrentarse a la corporación Shinra.'],
-  zzz:['Rol de acción','2024','Combates urbanos en Nueva Eridu y sus peligrosas Cavidades.'],
-  dg:['Acción y supervivencia','2019','Un motero sobrevive en un Oregón arrasado por una pandemia.'],
-  tlou:['Aventura de acción','2022','Joel escolta a Ellie a través de un país devastado.'],
-  bb:['Rol de acción','2015','Un cazador se adentra en la ciudad maldita de Yharnam.'],
-  got:['Aventura de acción','2020','Jin Sakai defiende Tsushima de la invasión mongola.']
-};
 let cardId = '', cardI = 0;
-/* Ficha de detalles: editor y fecha de estreno original. Datos de ejemplo hasta usar la API de Steam. */
-const FICHA = {
-  gow:['Sony Interactive Entertainment','20 abr 2018'], sotc:['Sony Interactive Entertainment','6 feb 2018'],
-  nier:['Square Enix','23 feb 2017'], hades:['Supergiant Games','17 sep 2020'], blasph:['Team17','10 sep 2019'],
-  ff7:['Square Enix','10 abr 2020'], zzz:['HoYoverse','4 jul 2024'], dg:['Sony Interactive Entertainment','26 abr 2019'],
-  tlou:['Sony Interactive Entertainment','2 sep 2022'], bb:['Sony Interactive Entertainment','24 mar 2015'],
-  got:['Sony Interactive Entertainment','17 jul 2020']
-};
 const DI = d => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="${d}"/></svg>`;
-const FEATS = {};   /* características reales de cada juego, según la tienda de Steam */
 const DPAD = 'M7 6h10a6 6 0 0 1 6 6v3a3.5 3.5 0 0 1-6.2 2.2L15.5 16h-7l-1.3 1.2A3.5 3.5 0 0 1 1 15v-3a6 6 0 0 1 6-6zM6.5 9v2h-2v2h2v2h2v-2h2v-2h-2V9zM16 9.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM18.5 12a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z';
 function aboutCard(g){
   const x = INFO[g.id] || ['—','—',''], f = FICHA[g.id] || ['—', x[1]];
-  const feats = REAL ? (FEATS[g.id]||[]).map(([d,t]) => [d==='logros' ? MD('currentColor',22) : DI(d), t]) : [
-    [DI('M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM4 21c0-4.4 3.600-7.500 8-7.500s8 3.100 8 7.500z'), 'Un jugador'],
-    [MD('currentColor',22), 'Logros'],
-    [DI('M7 19a5 5 0 0 1-.6-9.960 6 6 0 0 1 11.500 1.500A4.250 4.250 0 0 1 17.500 19z'), 'Partidas guardadas en la nube'],
-    ...(FAM.has(g.id) ? [[DI('M8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 19c0-3.300 2.700-6 6-6s6 2.700 6 6zM15.500 19c0-2.200-.8-4.200-2.200-5.600A6 6 0 0 1 22 19z'), 'Grupo familiar']] : []),
-    [DI(DPAD), 'Compatibilidad con mando']];
+  const feats = (FEATS[g.id]||[]).map(([d,t]) => [d==='logros' ? MD('currentColor',22) : DI(d), t]);
   return `<section class="dcard dabout" id="dabout" aria-label="Detalles de ${escA(g.title)}"><img src="${COVERS[g.id]}" alt=""><p class="dab-t">${x[2]}</p><dl><dt>Desarrollador:</dt><dd class="dv">${g.dev.toLowerCase()}</dd><dt>Editor:</dt><dd>${f[0]}</dd><dt>Fecha de lanzamiento:</dt><dd>${f[1]}</dd><dt>Género:</dt><dd>${x[0]}</dd></dl><ul>${feats.map(([i,t]) => `<li>${i}<span>${t}</span></li>`).join('')}</ul></section>`;
 }
 const INFOSVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM12 5.6a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM10.4 10.6v7.4h3.2v-7.4z"/></svg>';
@@ -105,8 +64,7 @@ function infoCards(g){
   const c = [['Sobre el juego', `<p>${x[2] || 'Sin descripción todavía.'}</p>`],
     ['Logros', `<p class="big">${n} de ${tot}</p><div class="bar ${n>=tot ? 'full' : ''}"><i style="width:${p}%"></i></div>`],
     ['Ficha', `<dl><dt>Género</dt><dd>${x[0]}</dd><dt>Lanzamiento</dt><dd>${x[1]}</dd><dt>Desarrollador</dt><dd class="dv">${g.dev.toLowerCase()}</dd></dl>`]];
-  if (REAL && !tot) c.splice(1, 1);   /* sin logros o sin conectar */
-  if (hasDlc(g)) c.push(['Contenido adicional', `<p class="big">${DLCS[g.id].join(', ')}</p>`]);
+  if (!tot) c.splice(1, 1);   /* sin logros o sin conectar */
   box.innerHTML = `<div class="gstack">${c.map((q,i) => `<div class="gcard ${i ? '' : 'on'}"><h2>${q[0]}</h2>${q[1]}</div>`).join('')}</div><div class="gdots" aria-hidden="true">${c.map((q,i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>`;
 }
 setInterval(() => {
@@ -118,10 +76,8 @@ setInterval(() => {
 function render(){
   const y0 = window.scrollY, list = visible(), sel = current(), s = st(sel.id);
   const hadFocus = $('row').contains(document.activeElement);
-  const n = S.games.filter(x => x.status==='installed').length;
-  if (!S.view) document.documentElement.style.setProperty('--glow', sel.glow);
-
-  if (REAL) colorDe(sel.id);
+  if (sel.id) colorDe(sel.id);
+  luzK = '';
   renderSort();
   document.querySelectorAll('.nav [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f===S.filter));
   $('filters').style.display = S.filter==='library' ? '' : 'none';
@@ -134,7 +90,7 @@ function render(){
     let badge = '';
     if (x.status!=='installing' && S.filter==='library') badge = '';   /* el estado solo se indica en el botón Instalar de la ficha */
     
-    const isNew = S.filter==='library' && (!REAL || NUEVOS.has(g.id)) && g.last==='nunca' && !(S.played||{})[g.id] && x.status!=='installing';
+    const isNew = S.filter==='library' && NUEVOS.has(g.id) && g.last==='nunca' && !(S.played||{})[g.id] && x.status!=='installing';
     if (isNew && badge) badge = badge.replace('class="badge"','class="badge stk"');
     if (isNew) badge = '<span class="newb">Recién agregado</span>' + badge;
     if (x.status==='installing') badge = `<span class="prog">Instalando ${x.progress}%<b><i style="width:${x.progress}%"></i></b></span>`;
@@ -155,7 +111,7 @@ function render(){
   } else {
     const old = {};
     [...rowEl.children].forEach(el => { if (el.dataset.id){ const r = el.getBoundingClientRect(); old[el.dataset.id] = [r.left+r.width/2+window.scrollX, r.top+r.height/2+window.scrollY]; } });
-    rowEl.innerHTML = list.length ? html.join('') : '<p class="empty">Ningún juego coincide con la búsqueda.</p>';
+    rowEl.innerHTML = list.length ? html.join('') : filaVacia();
     if (!reduce() && !S.noanim && Object.keys(old).length){
       [...rowEl.children].forEach(el => {
         if (!el.dataset.id || !el.animate) return;
@@ -169,12 +125,13 @@ function render(){
   }
 
   document.body.classList.toggle('libm', S.filter==='library');
-  document.querySelector('.info').hidden = S.filter==='library';
+  document.querySelector('.info').hidden = S.filter==='library' || !sel.id;
+  $('ginfo').hidden = !sel.id;
   $('dev').textContent = sel.dev;
   $('title').textContent = sel.title;
   $('size').textContent = sel.size;
   $('src').textContent = srcOf(sel);
-  infoCards(sel);   /* heroBg(sel): fondo desactivado por ahora */
+  if (sel.id) infoCards(sel);
   $('hours').textContent = sel.hours;
   $('last').textContent = sel.last;
   const pins = S.pins||[], pi = pins.indexOf(sel.id);
@@ -209,11 +166,23 @@ function render(){
   save();
 }
 
+/* Mensaje de la fila cuando no hay juegos que mostrar */
+function filaVacia(){
+  const v = (t, d, x, b) => `<div class="vacio"><h2>${t}</h2><p>${d}</p>${b ? `<button class="btn primary" data-v0="${x}">${b}</button>` : ''}</div>`;
+  if (S.filter==='library' && GAMES.length) return '<p class="empty">Ningún juego coincide con la búsqueda.</p>';
+  if (GAMES.length) return v('No hay juegos instalados', 'Elige uno en tu Biblioteca para instalarlo.', 'library', 'Ir a Biblioteca');
+  if (APIS.conectada) return v(APIS.trabajando ? 'Leyendo tu biblioteca…' : 'Tu biblioteca está vacía', APIS.trabajando ? 'Tus juegos de Steam aparecerán aquí en un momento.' : APIS.error ? ERR[APIS.error] : 'Los juegos que consigas en Steam aparecerán aquí.', 'store', APIS.trabajando ? '' : 'Ir a la Tienda');
+  return v('Todavía no hay juegos', STEAM ? 'Conecta tu cuenta de Steam para ver tu biblioteca, o instala un juego.' : 'No encuentro Steam en este PC. Instálalo e inicia sesión para ver aquí tus juegos.', 'cuenta', 'Conectar con Steam');
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-v0]'); if (!b) return; const k = b.dataset.v0; if (k==='library'){ setFilter('library'); const t = $('row').querySelector('.tile.sel'); if (t) t.focus({preventScroll:true}); } else if (k==='store') setView('store'); else { S.sec = 'user'; setView('settings'); const i = $('skey'); if (i) i.focus({preventScroll:true}); } });
+/* Primer elemento con el marco al entrar: el juego elegido o, si no hay, el botón del mensaje */
+function enfocarInicio(){ const t = $('row').querySelector('.tile.sel') || $('row').querySelector('.vacio button') || document.querySelector('.nav .on'); if (t) t.focus({preventScroll:true}); }
+let optDesde = '';
 function renderOpt(){
   const m = $('optm'), b = document.querySelector('[data-a="optmenu"]');
   if (m) m.hidden = !S.omenu;
   if (b) b.setAttribute('aria-expanded', !!S.omenu);
-  if (!S.omenu && m && b && m.contains(document.activeElement)) b.focus({preventScroll:true});
+  if (!S.omenu){ const t = optDesde==='tile' && $('row').querySelector('.tile.sel'); optDesde = ''; if (m && b && m.contains(document.activeElement)) (t || b).focus({preventScroll:true}); }
 }
 function select(id){ S.sel = id; S.toast = ''; S.omenu = false; render(); }
 function move(d){
@@ -226,7 +195,7 @@ function stackTiles(d0 = 0){
   if (reduce()) return;
   [...$('row').children].forEach((el,i) => { if (el.animate) el.animate([{opacity:0, translate:'0 22px'},{opacity:1, translate:'0 0'}], {duration:480, delay:d0+Math.min(i,12)*35, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'}); });
 }
-function setFilter(k){ if (S.tro){ S.tro = false; S.tall = false; S.from = false; S.tpick = false; S.tdlc = -1; renderTro(); } leaveView(); S.filter = k; S.toast = ''; S.sel = ''; { const f = visible()[0]; if (f) S.sel = f.id; } S.noanim = true; cr = null; sc = null; render(); S.noanim = false;
+function setFilter(k){ if (S.tro){ S.tro = false; S.tall = false; S.from = false; renderTro(); } leaveView(); S.filter = k; S.toast = ''; S.sel = ''; { const f = visible()[0]; if (f) S.sel = f.id; } S.noanim = true; cr = null; sc = null; render(); S.noanim = false;
   window.scrollTo({top:0, behavior:'instant'}); hovSel = false;
   if (!reduce()){
     stackTiles();
@@ -235,18 +204,28 @@ function setFilter(k){ if (S.tro){ S.tro = false; S.tall = false; S.from = false
 }
 function nextFilter(){ const i = FILTERS.findIndex(f => f[0]===S.filter); setFilter(FILTERS[(i+1)%FILTERS.length][0]); }
 
-function install(id){
-  const x = st(id);
-  S.toast = '';
-  if (reduce()){ x.status='installed'; x.progress=0; render(); return; }
-  x.status='installing'; x.progress=0; render();
-  timers[id] = setInterval(() => {
-    if (x.status!=='installing'){ clearInterval(timers[id]); return; }
-    x.progress = Math.min(100, x.progress+6);
-    if (x.progress>=100){ clearInterval(timers[id]); x.status='installed'; x.progress=0; SND.play('done'); }
-    render();
-  }, 350);
+/* Menú de opciones del juego elegido: botón Options/Menú del mando, tecla O o clic derecho.
+   En Juegos es el mismo de los tres puntos; en Biblioteca se abre junto a la portada. */
+function opciones(){
+  if (S.cmodal || S.tro || S.view || boot || pinMv || !current().id) return;
+  if (S.det){ act('dmenu'); const f = $('det').querySelector('.dinfo2 .optm button'); if (f) f.focus({preventScroll:true}); return; }
+  if (S.filter==='library'){ S.lmenu = !S.lmenu; renderLm(); return; }
+  if (S.omenu){ S.omenu = false; renderOpt(); return; }
+  const enJuego = document.activeElement.classList.contains('tile') || document.activeElement===document.body;
+  S.omenu = true; renderOpt(); optDesde = enJuego ? 'tile' : '';
+  const f = $('optm') && $('optm').querySelector('button:not(:disabled)'); if (f) f.focus({preventScroll:true}); if ($('optm')) $('optm').scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'});
 }
+function renderLm(){
+  let m = $('lmenu'); const t = $('row').querySelector('.tile.sel');
+  if (!S.lmenu || !t){ S.lmenu = false; if (m){ const f = m.contains(document.activeElement); m.remove(); if (f && t) t.focus({preventScroll:true}); } return; }
+  if (!m){ m = document.createElement('div'); m.id = 'lmenu'; m.className = 'optm'; m.setAttribute('role','menu'); $('app').appendChild(m); }
+  const g = current(), x = st(g.id), o = (a, l, c) => `<button role="menuitem" data-a="${a}"${c ? ` class="${c}"` : ''}>${l}</button>`;
+  m.innerHTML = o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play','Jugar') + o('uninstall', ICON.trash+'Desinstalar', 'danger') : '');
+  const r = t.getBoundingClientRect(), w = 268, dcha = r.right+14+w < innerWidth-16;
+  Object.assign(m.style, {left:(dcha ? r.right+14 : r.left-14-w)+'px', top:Math.max(window.scrollY+12, Math.min(window.scrollY+innerHeight-m.offsetHeight-16, r.top+window.scrollY))+'px', bottom:'auto'});
+  m.querySelector('button').focus({preventScroll:true});
+}
+document.addEventListener('contextmenu', e => { const t = e.target.closest && e.target.closest('#row .tile'); if (!t) return; e.preventDefault(); if (S.sel!==t.dataset.id) select(t.dataset.id); t.focus({preventScroll:true}); S.lmenu = false; opciones(); });
 function toggleCol(n){
   const g = current(), arr = ((S.cols = S.cols || {})[n] = S.cols[n] || []), i = arr.indexOf(g.id);
   if (i>=0) arr.splice(i, 1); else arr.push(g.id);
@@ -277,6 +256,7 @@ $('stb').innerHTML = `<img src="${STEAM_LOGO}" alt="">`;
 async function pedirSteam(accion, id, msg){ const ok = await window.launcher.steam(accion, id); vtoast(ok ? msg : 'No se pudo abrir Steam. Comprueba que esté instalado.'); return ok; }
 function openSteam(){ pedirSteam('abrir', undefined, 'Abriendo Steam…'); }
 function act(a){
+  if (S.lmenu){ S.lmenu = false; renderLm(); }
   if (a==='steam'){ openSteam(); return; }
   if (a==='detclose'){ closeDet(); return; }
   if (a==='dabout'){ S.dabout = !S.dabout; S.dmenu = false; S.dorg = false; renderDet(); const b = $('det').querySelector('[data-dn="about"]'); if (b) b.focus({preventScroll:true}); return; }
@@ -304,26 +284,26 @@ function act(a){
   }
   if (S.dmenu || S.dorg){ S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); }
   if (a.startsWith('dfil')){ S.dfil = a.slice(4); renderDet(); save(); return; }
-  if (REAL && a==='dtab'){ const n = +((document.activeElement.dataset.dn||'').slice(3)); pedirSteam(['tienda','dlc','comunidad','puntos','discusiones','guias','soporte'][n], current().id, 'Abriendo en Steam…'); return; }
-  if (a==='dtab'){ S.dtoast = 'Esta sección no está incluida en el prototipo.'; renderDet(); return; }
+  if (a==='dtab'){ const n = +((document.activeElement.dataset.dn||'').slice(3)); pedirSteam(['tienda','dlc','comunidad','puntos','discusiones','guias','soporte'][n], current().id, 'Abriendo en Steam…'); return; }
   if (a==='dfav'){ S.favs = S.favs || {}; const fid = current().id; S.favs[fid] = !S.favs[fid]; renderDet(); save(); return; }
   if (a==='drec1' || a==='drec2' || a==='drec3'){ S.rec = S.rec || {}; S.rec[current().id] = a; renderDet(); save(); return; }
   if (a==='optmenu'){ S.omenu = !S.omenu; renderOpt(); return; }
   if (S.omenu){ S.omenu = false; renderOpt(); }
-  if (a==='friends'){ S.fmenu = !S.fmenu; if (S.fmenu && REAL) window.launcher.amigos(); if (S.nmenu){ S.nmenu = false; renderNotif(); } renderFriends(); return; }
+  if (a==='friends'){ S.fmenu = !S.fmenu; if (S.fmenu) window.launcher.amigos(); if (S.nmenu){ S.nmenu = false; renderNotif(); } renderFriends(); return; }
   if (S.fmenu){ S.fmenu = false; renderFriends(); }
   if (a==='notif'){ S.nmenu = !S.nmenu; renderNotif(); return; }
   if (a==='nreadall'){ S.nread = NOTIFS.map(x => x.id); renderNotif(); save(); return; }
+  if (a==='covermias'){ misImagenes(); return; }
   if (a==='cover'){ openCover(current().id); return; }
   if (a==='coverpick'){ const f = $('cfile'); if (f) f.click(); return; }
   if (a==='coverreset'){ resetCover(); return; }
   if (a==='coverclose'){ closeCover(); return; }
-  if (REAL && (a==='trophies' || a==='tall')){ const m = sinLogros(a==='tall' ? null : current()); if (m){ vtoast(m); return; } }
-  if (a==='trophies'){ S.tmenu=false; S.tro=true; S.tall=false; S.from=false; S.tdlc=-1; S.tpick=hasDlc(current()); troI=0; renderTro(); return; }
-  if (a==='tall'){ if (S.tro && S.tall) return; if (!S.tro) selBk = S.sel; troNavF = true; S.tmenu=false; S.tro=true; S.tall=true; S.from=false; S.tpick=false; S.tdlc=-1; troI=0; renderTro(); return; }
-  if (a==='opengame'){ const g = orderedGames()[troI]; if (!g) return; S.back=troI; S.sel=g.id; S.tall=false; S.from=true; S.tdlc=-1; S.tpick=hasDlc(g); troI=0; render(); renderTro(); return; }
-  if (a==='tpick'){ if (!S.tpick) return; S.tdlc = troI-1; S.tpick = false; troI = 0; renderTro(); return; }
+  if (a==='trophies' || a==='tall'){ const m = sinLogros(a==='tall' ? null : current()); if (m){ vtoast(m); return; } }
+  if (a==='trophies'){ S.tmenu=false; S.tro=true; S.tall=false; S.from=false; troI=0; renderTro(); return; }
+  if (a==='tall'){ if (S.tro && S.tall) return; if (!S.tro) selBk = S.sel; troNavF = true; S.tmenu=false; S.tro=true; S.tall=true; S.from=false; troI=0; renderTro(); return; }
+  if (a==='opengame'){ const g = orderedGames()[troI]; if (!g) return; S.back=troI; S.sel=g.id; S.tall=false; S.from=true; troI=0; render(); renderTro(); return; }
   if (a==='closetro'){ if (S.tro) troBack(); return; }
+  if (/^pin/.test(a) && !current().id) return;
   if (a==='pinmv'){ render(); pinStart(current().id); return; }
   if (a==='pin' || a==='pinl' || a==='pinr'){
     const id = current().id; S.pins = S.pins||[]; const i = S.pins.indexOf(id);
@@ -331,12 +311,5 @@ function act(a){
     else if (i>=0){ const j = i + (a==='pinl' ? -1 : 1); if (j>=0 && j<S.pins.length){ [S.pins[i],S.pins[j]] = [S.pins[j],S.pins[i]]; } }
     S.toast = ''; render(); return;
   }
-  const g = current(), x = st(g.id);
-  if (REAL && ['play','install','cancel','uninstall'].includes(a)){ accionReal(a, g, x); return; }
-  if (a==='play' && x.status==='installed'){ S.toast = `Iniciando ${g.title} con Steam…`; (S.played=S.played||{})[g.id]=1; }
-  else if (a==='install' && x.status==='available') return install(g.id);
-  else if (a==='cancel' && x.status==='installing'){ clearInterval(timers[g.id]); x.status='available'; x.progress=0; }
-  else if (a==='uninstall' && x.status==='installed'){ x.status='available'; S.toast = `${g.title} desinstalado. Sigue en tu biblioteca.`; }
-  else return;
-  render();
+  if (['play','install','cancel','uninstall'].includes(a)) accionReal(a, current(), st(current().id));
 }

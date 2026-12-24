@@ -1,10 +1,17 @@
 'use strict';
-/* Ficha pública de un juego en la tienda de Steam (no necesita clave). Se guarda en disco 30 días y se pide de una en una. */
+/* Tienda de Steam. Todo sale de direcciones públicas de la tienda, sin clave: listas, precios de tu región, fichas e imágenes.
+   Lo recibido se conserva un rato en memoria, y las fichas y la portada de la tienda también en disco. */
 const fs = require('node:fs');
 const path = require('node:path');
-const DIAS = 30 * 864e5;
-const limpio = t => String(t || '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim();
+const DIAS = 30 * 864e5, RATO = 20 * 6e4;
+const TIENDA = 'https://store.steampowered.com/', IMG = 'https://shared.fastly.steamstatic.com/store_item_assets/';
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', reg: '®', trade: '™', copy: '©', ndash: '–', mdash: '—', hellip: '…' };
+const entidades = t => t.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => { if (e[0] !== '#') return ENT[e.toLowerCase()] ?? m; const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; });
+/* Texto seguro para la interfaz: sin etiquetas y sin signos que puedan crearlas */
+const limpio = t => entidades(String(t || '').replace(/<[^>]*>/g, ' ')).replace(/[<>]/g, '').replace(/"/g, '”').replace(/\s+/g, ' ').replace(/ ([.,;:!?])/g, '$1').trim();
+const esImagen = u => /^https:\/\/[\w.-]+\.(steamstatic\.com|akamaihd\.net|steamcontent\.com)\//.test(u || '') ? u : '';
 
+/* ===== Ficha corta de los juegos de la biblioteca ===== */
 function reducir(d){
   return {
     dev: limpio((d.developers || [])[0]), editor: limpio((d.publishers || [])[0]),
@@ -12,22 +19,133 @@ function reducir(d){
     resumen: limpio(d.short_description), cats: (d.categories || []).map(c => +c.id).filter(Number.isFinite)
   };
 }
-function crearFichas(dir, pedir, espera = 1700){
-  const file = path.join(dir, 'fichas.json');
-  let cache = {}; try { cache = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* primera vez */ }
+
+/* ===== Lista de resultados de la búsqueda de Steam (HTML) ===== */
+function leerResultados(html){
+  const out = [];
+  for (const t of String(html || '').split(/<a\s/).slice(1)){
+    const id = (t.match(/data-ds-appid="(\d+)"/) || [])[1]; if (!id || /data-ds-bundleid=/.test(t)) continue;
+    const c = (cl, tag = '[a-z]+') => limpio((t.match(new RegExp(`<${tag}[^>]*class="[^"]*\\b${cl}\\b[^"]*"[^>]*>([\\s\\S]*?)</`)) || [])[1]);
+    const n = c('title', 'span'); if (!n) continue;
+    const cent = +(t.match(/data-price-final="(\d+)"/) || [])[1], off = +(t.match(/data-discount="(\d+)"/) || [])[1] || 0, res = limpio(entidades((t.match(/data-tooltip-html="([^"]*)"/) || [])[1] || ''));
+    const fin = c('discount_final_price', 'div') || c('search_price', 'div');
+    out.push({ id, t: n, off, p: cent === 0 && fin ? 'Gratis' : fin, p0: off ? c('discount_original_price', 'div') : '', date: c('search_released', 'div'), linux: /platform_img linux/.test(t),
+      rate: +(res.match(/(\d{1,3})\s*%/) || [])[1] || 0, capsula: esImagen(entidades((t.match(/<img[^>]+src="([^"]+)"/) || [])[1] || '')) });
+  }
+  return [...new Map(out.map(g => [g.id, g])).values()];
+}
+
+/* Etiquetas de Steam que se ofrecen en Explorar */
+const GENEROS = [[19, 'Acción'], [21, 'Aventura'], [122, 'Rol'], [1628, 'Metroidvania'], [1716, 'Roguelike'], [29482, 'Souls-like'], [1695, 'Mundo abierto'], [1662, 'Supervivencia'], [1667, 'Terror'], [1625, 'Plataformas'],
+  [1664, 'Puzles'], [9, 'Estrategia'], [599, 'Simulación'], [492, 'Indie'], [699, 'Carreras'], [701, 'Deportes'], [1743, 'Lucha'], [1685, 'Cooperativo'], [3859, 'Multijugador'], [113, 'Gratis']];
+/* Género de la ficha → etiqueta de la tienda */
+const ETIQ = { 1: 19, 25: 21, 3: 122, 2: 9, 28: 599, 23: 492, 9: 699, 18: 701, 4: 597, 29: 128 };
+const LISTAS = {
+  ofertas: { specials: 1 }, novedades: { filter: 'popularnew', sort_by: 'Released_DESC' }, vendidos: { filter: 'topsellers' }, proximos: { filter: 'popularcomingsoon' }
+};
+
+function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
+  const file = path.join(dir, 'fichas.json'), fInicio = path.join(dir, 'tienda.json');
+  const leer = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch { return {}; } };
+  const guardar = (f, o) => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o)); fs.renameSync(f + '.tmp', f); } catch { /* disco lleno: solo se pierde la copia */ } };
+  const cache = leer(file), mem = new Map(), assets = new Map(), capsulas = new Map(), detalles = new Map();
   let cola = Promise.resolve();
+  const json = async u => { const r = await pedir(u); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
+  /* Una respuesta guardada durante un rato; si falla, no se guarda */
+  const rato = (k, f, dura = RATO) => { const c = mem.get(k); if (c && ahora() - c.t < dura) return c.v; const v = f(); mem.set(k, { t: ahora(), v }); v.catch(() => { if ((mem.get(k) || {}).v === v) mem.delete(k); }); return v; };
+
+  /* Datos completos de un juego. La tienda limita estas consultas, así que van en fila; las que pide la persona pasan delante */
+  let urgente = Promise.resolve();
+  const consultar = id => json(`${TIENDA}api/appdetails?appids=${id}&l=spanish`).then(j => { const x = j && j[id]; return x && x.success && x.data ? x.data : null; });
   const traer = async id => {
-    const c = cache[id]; if (c && Date.now() - c.t < DIAS) return c.d;
+    const c = cache[id]; if (c && ahora() - c.t < DIAS) return c.d;
     try {
-      const r = await pedir(`https://store.steampowered.com/api/appdetails?appids=${id}&l=spanish`);
-      if (!r.ok) return c ? c.d : null;
-      const j = (await r.json())[id], d = j && j.success && j.data ? reducir(j.data) : null;
-      cache[id] = { t: Date.now(), d };
-      fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(cache));
-      await new Promise(f => setTimeout(f, espera));            /* la tienda limita las peticiones seguidas */
+      await urgente.catch(() => {});
+      const x = await consultar(id), d = x ? reducir(x) : null; cache[id] = { t: ahora(), d }; guardar(file, cache);
+      await new Promise(f => setTimeout(f, espera));
       return d;
     } catch { return c ? c.d : null; }                          /* sin conexión: se usa lo guardado */
   };
-  return id => (cola = cola.then(() => traer(id)));
+  const ficha = id => (cola = cola.then(() => traer(id)));
+
+  /* Imágenes, descripción y etiquetas de varios juegos a la vez */
+  async function enriquecer(ids, con = {}){
+    const faltan = ids.filter(i => !assets.has(i)).slice(0, 100), out = new Map(); if (!faltan.length && !con.todo) return out;
+    const q = { ids: (con.todo ? ids.slice(0, 100) : faltan).map(i => ({ appid: +i })), context: { language: 'spanish', country_code: con.pais || 'US' }, data_request: { include_assets: true, include_basic_info: true, include_reviews: true, include_release: true, include_platforms: true, include_tag_count: 6 } };
+    try {
+      const j = await json('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify(q)));
+      for (const it of (j.response || {}).store_items || []){ const id = String(it.appid || it.id || ''); if (!id) continue; assets.set(id, it.assets || {}); out.set(id, it); }
+    } catch { /* sin estos datos se usan las direcciones clásicas */ }
+    return out;
+  }
+  const deItem = (id, it) => { const b = it.best_purchase_option || {}, r = (it.reviews || {}).summary_filtered || {}; return { id, t: limpio(it.name), off: +b.discount_pct || 0, p: it.is_free ? 'Gratis' : limpio(b.formatted_final_price), p0: b.discount_pct ? limpio(b.formatted_original_price) : '', date: '', linux: !!(it.platforms || {}).steamos_native, rate: +r.percent_positive || 0, d: limpio((it.basic_info || {}).short_description) }; };
+
+  async function buscar(params, n = 50){
+    const u = new URL(TIENDA + 'search/results/'); for (const [k, v] of Object.entries({ query: '', start: 0, count: Math.max(25, n), category1: 998, infinite: 1, l: 'spanish', ...params })) u.searchParams.set(k, v);
+    const j = await json(u.toString()), l = leerResultados(j.results_html).slice(0, n);
+    l.forEach(g => { if (g.capsula) capsulas.set(g.id, g.capsula); });
+    const m = await enriquecer(l.map(g => g.id)); l.forEach(g => { const it = m.get(g.id); if (it) g.d = limpio((it.basic_info || {}).short_description); });
+    return l.map(({ capsula, ...g }) => g);
+  }
+  const lista = (nombre, tags) => nombre === 'tags' ? rato('tags' + tags, () => buscar(tags ? { tags } : LISTAS.vendidos)) : rato(nombre, () => buscar(LISTAS[nombre]));
+  const texto = q => rato('q' + q.toLowerCase(), () => buscar({ term: q }), 5 * 6e4);
+
+  /* Etiquetas que mejor describen un juego */
+  async function etiquetas(id){
+    const it = (await enriquecer([id], { todo: true })).get(id), t = it && (it.tags || []).slice().sort((a, b) => (b.weight || 0) - (a.weight || 0)).map(x => +x.tagid).filter(Boolean);
+    if (t && t.length) return t.slice(0, 2);
+    const d = await consultar(id).catch(() => null); return ((d && d.genres) || []).map(g => ETIQ[g.id]).filter(Boolean).slice(0, 2);
+  }
+  async function porqueJugaste(id, tuyos){
+    const t = await etiquetas(id); if (!t.length) return [];
+    return (await lista('tags', t.join(','))).filter(g => g.id !== id && !tuyos.has(g.id));
+  }
+
+  /* Portada de la tienda. jugados: [{id, name}] de más a menos horas. Sin conexión se devuelve la última guardada */
+  async function inicio(jugados = [], tuyos = new Set()){
+    const pr = Object.keys(LISTAS).map(k => lista(k)), r = await Promise.allSettled(pr), v = Object.fromEntries(Object.keys(LISTAS).map((k, i) => [k, r[i].status === 'fulfilled' ? r[i].value : []]));
+    if (!Object.values(v).some(l => l.length)){ const c = leer(fInicio); return c.v ? { ...c.v, viejo: true } : null; }
+    const j = jugados[0], porque = j ? await rato('porque' + j.id, () => porqueJugaste(j.id, tuyos)).catch(() => []) : [];
+    const rot = [], ya = new Set(); for (let i = 0; rot.length < 6 && i < 12; i++) for (const l of [v.vendidos, v.novedades]) if (l[i] && rot.length < 6 && !ya.has(l[i].id)){ ya.add(l[i].id); rot.push(l[i]); }
+    const o = { rot, ...v, porque: porque.slice(0, 20), porqueDe: j ? j.name : '' }; guardar(fInicio, { t: ahora(), v: o }); return o;
+  }
+  async function recomendados(jugados, tuyos){
+    const ls = await Promise.all(jugados.slice(0, 3).map(j => rato('porque' + j.id, () => porqueJugaste(j.id, tuyos)).catch(() => []))), out = new Map();
+    for (let i = 0; i < 50; i++) for (const l of ls) if (l[i] && !out.has(l[i].id)) out.set(l[i].id, l[i]);
+    return [...out.values()].slice(0, 48);
+  }
+
+  /* Ficha de la tienda, siempre con el precio del momento */
+  const juego = id => rato('j' + id, () => {
+    const p = urgente.catch(() => {}).then(() => consultar(id)); urgente = p;
+    return p.then(async x => {
+      if (!x) return null;
+      const pr = x.price_overview || {}, req = JSON.stringify([x.pc_requirements, x.linux_requirements]), tam = (req.match(/(?:Almacenamiento|Storage|Disco duro)[^\d]{0,40}(\d+(?:[.,]\d+)?)\s*(GB|MB)/i) || []), rec = (x.recommendations || {}).total || 0;
+      const g = { id, t: limpio(x.name), dev: limpio((x.developers || [])[0]), editor: limpio((x.publishers || [])[0]), d: limpio(x.short_description), tags: (x.genres || []).slice(0, 5).map(q => limpio(q.description)),
+        date: limpio((x.release_date || {}).date), proximo: !!(x.release_date || {}).coming_soon, linux: !!(x.platforms || {}).linux, gratis: !!x.is_free, off: +pr.discount_percent || 0, p: x.is_free ? 'Gratis' : limpio(pr.final_formatted), p0: pr.discount_percent ? limpio(pr.initial_formatted) : '',
+        tam: tam[1] ? `${tam[1].replace('.', ',')} ${tam[2].toUpperCase()}` : '', resenas: rec, rate: 0, caps: Math.min(9, (x.screenshots || []).length), et: (x.genres || []).map(q => ETIQ[q.id]).filter(Boolean).slice(0, 2).join(',') };
+      detalles.set(id, { cab: esImagen(x.header_image), caps: (x.screenshots || []).slice(0, 9).map(s => [esImagen(s.path_thumbnail), esImagen(s.path_full)]) });
+      try { const q = (await json(`${TIENDA}appreviews/${id}?json=1&language=all&purchase_type=all&num_per_page=0&l=spanish`)).query_summary || {}; if (q.total_reviews){ g.rate = Math.round(q.total_positive / q.total_reviews * 100); g.resenas = q.total_reviews; g.rateT = limpio(q.review_score_desc); } } catch { /* sin reseñas */ }
+      return g;
+    });
+  });
+
+  async function deseos(ids){
+    if (!ids.length) return [];
+    const m = await enriquecer(ids, { todo: true }); if (m.size) return ids.filter(i => m.has(i)).map(i => deItem(i, m.get(i))).filter(g => g.t);
+    const out = []; for (const i of ids.slice(0, 12)){ const g = await juego(i).catch(() => null); if (g) out.push(g); } return out;
+  }
+
+  /* Direcciones posibles de una imagen, de mejor a peor */
+  const NOMBRE = { portada: ['library_600x900.jpg', 'library_capsule'], banner: ['library_hero.jpg', 'library_hero'], cabecera: ['header.jpg', 'header'] };
+  async function direcciones(id, tipo){
+    const [fijo, campo] = NOMBRE[tipo], nueva = () => { const a = assets.get(id) || {}; return a[campo] && a.asset_url_format ? esImagen(IMG + a.asset_url_format.replace('${FILENAME}', a[campo])) : ''; };
+    const l = [nueva, () => `${IMG}steam/apps/${id}/${fijo}`, async () => { if (!assets.has(id)) await enriquecer([id]); return nueva(); }];
+    if (tipo === 'cabecera') l.push(() => (detalles.get(id) || {}).cab, () => capsulas.get(id));
+    return l;
+  }
+  const captura = (id, n, grande) => (((detalles.get(id) || {}).caps || [])[n] || [])[grande ? 1 : 0] || null;
+
+  return { ficha, inicio, lista, texto, recomendados, juego, deseos, direcciones, captura };
 }
-module.exports = { crearFichas, reducir };
+module.exports = { crearTienda, reducir, leerResultados, limpio, GENEROS, LISTAS };

@@ -10,7 +10,15 @@ const ERR = {
 const hacePoco = t => { const m = Math.floor((Date.now()-t)/6e4); return m<1 ? 'ahora mismo' : m<60 ? `hace ${m} min` : m<1440 ? `hace ${Math.floor(m/60)} h` : haceTxt(t/1000); };
 /* Avisos propios: instalaciones terminadas y logros conseguidos */
 function avisar(g, m, datos = S){ const t = Date.now(); (datos.avisos = datos.avisos || []).unshift({id:`${t}-${g}-${datos.avisos.length}`, g, m, ts:t}); datos.avisos.length = Math.min(20, datos.avisos.length); }
+/* Al conectar, el perfil neutro pasa a ser el de Steam: nombre y foto */
+function ponerPerfil(c){
+  const q = c ? {n:limpio(c.nombre), img:c.foto} : ANON, a = PROFILES[0]; if (a.n===q.n && a.img===q.img && !!a.anon===!!q.anon) return;
+  PROFILES[0] = q; const e = $('avatar'); e.innerHTML = pface(q); e.setAttribute('aria-label', q.anon ? 'Perfil sin conectar' : 'Perfil de '+q.n);
+  if (abierto && !reduce()) e.animate([{transform:'scale(.6)', opacity:0},{transform:'scale(1.15)', opacity:1, offset:.6},{transform:'none', opacity:1}], {duration:620, easing:'cubic-bezier(.22,.8,.3,1)'});
+  if (boot && boot.st<3){ const b = boot.el.querySelector('.bpf'); b.innerHTML = `<i>${pface(q)}</i>${q.n}`; }
+}
 function ponerApi(p, datos){
+  ponerPerfil(p.cuenta);
   const a = APIS = p.api || {conectada:false}, logros = a.logros || {};
   for (const id of Object.keys(LOG)) if (!logros[id]) delete LOG[id];
   for (const [id, l] of Object.entries(logros)){
@@ -24,9 +32,9 @@ function ponerApi(p, datos){
   const COL = ['#f6c177','#eb6f92','#9ccfd8','#c4a7e7','#a3d9a5','#f0a58f'];
   [...(a.amigosLista || [])].sort((x,y) => x.s==='off' && y.s==='off' ? y.t-x.t : x.n.localeCompare(y.n,'es')).forEach(f => FRIENDS.push({id:f.id, n:f.n, s:f.s, g:f.jid, gn:f.j || 'un juego', w:f.t ? haceTxt(f.t) : '', c:COL[+f.id.slice(-2) % COL.length], img:f.foto ? 'amigo/'+f.foto : ''}));
   NOTIFS.length = 0; (datos.avisos || []).forEach(x => { const g = GAMES.find(q => q.id===x.g); if (g) NOTIFS.push({id:x.id, g:x.g, t:g.title, m:x.m, w:hacePoco(x.ts)}); });
-  const e = $('sync').parentElement, n = S.games && p.juegos.filter(g => g.installed).length;
-  e.classList.toggle('mal', !!a.error); e.classList.toggle('va', !a.error && !!a.trabajando);
-  $('sync').textContent = !a.conectada ? `${n} ${n===1 ? 'juego' : 'juegos'} en este PC` : a.trabajando ? 'Sincronizando…' : !a.error ? 'Steam sincronizado' : a.error==='red' ? 'Sin conexión con Steam' : 'Revisa tu cuenta';
+  const e = $('sync').parentElement, n = p.juegos.filter(g => g.installed).length;
+  e.classList.toggle('no', !a.conectada); e.classList.toggle('mal', !!a.error); e.classList.toggle('va', !a.error && !!a.trabajando);
+  $('sync').textContent = !a.conectada ? 'Steam sin conectar' : a.trabajando ? 'Sincronizando…' : !a.error ? 'Steam sincronizado' : a.error==='red' ? 'Sin conexión con Steam' : 'Revisa tu cuenta';
 }
 const notaAmigos = () => !APIS.conectada ? 'Conecta tu cuenta en Ajustes › Cuenta para ver a tus amigos.' : APIS.amigos==='privado' ? 'Steam no entrega tu lista de amigos: ponla en público en la privacidad de tu perfil.' : FRIENDS.length ? 'Elige un amigo para abrir el chat en Steam.' : APIS.trabajando ? 'Cargando…' : 'No hay amigos que mostrar.';
 /* Motivo por el que no puede abrirse una pantalla de logros, o '' si se puede. Sin juego: la pantalla general */
@@ -61,7 +69,7 @@ async function conectarSteam(){
   const k = i.value.trim(); probando = true; claveMsg = 'Comprobando la clave con Steam…'; panelUsuario();
   const r = await window.launcher.conectar(k).catch(() => ({ok:false, error:'red'}));
   probando = false; claveMsg = r.ok ? '' : r.error==='red' ? 'No hay conexión con Steam. Inténtalo de nuevo.' : ERR[r.error] || ERR.clave;
-  if (r.ok){ APIS = {...APIS, conectada:true, trabajando:true, error:''}; vtoast('Cuenta conectada. Leyendo tu biblioteca…'); SND.play('done'); }
+  if (r.ok){ APIS = {...APIS, conectada:true, trabajando:true, error:''}; ponerPerfil(r.cuenta); vtoast(`¡Conectado, ${PROFILES[0].n}! Leyendo tu biblioteca…`); SND.play('done'); }
   if (S.view==='settings' && S.sec==='user'){ if (r.ok) renderPanel(); else panelUsuario(); const f = document.querySelector(r.ok ? '[data-k="sincro"]' : '#skey'); if (f) f.focus({preventScroll:true}); }
 }
 async function desconectarSteam(){ await window.launcher.desconectar(); S.vistoApi = false; vtoast('Cuenta desconectada. La clave se borró de este PC.'); }

@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const steam = require('../src/main/steam'), { parseVdf } = require('../src/main/vdf'), { crearFichas, reducir } = require('../src/main/tienda'), { leer, guardar } = require('../src/main/estado');
+const steam = require('../src/main/steam'), { parseVdf } = require('../src/main/vdf'), { crearTienda, reducir } = require('../src/main/tienda'), { leer, guardar } = require('../src/main/estado');
 const { crear } = require('./steam-falso');
 
 test('VDF: comillas escapadas, anidado, comentarios y archivo cortado', () => {
@@ -28,9 +28,9 @@ test('imágenes: caché nueva, con carpeta intermedia y antigua', () => {
 test('fichas: sin etiquetas, con caché y sin conexión', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'f-')); let n = 0;
   const ok = async () => { n++; return { ok: true, json: async () => ({ 7: { success: true, data: { developers: ['<b>Yo</b>'], short_description: 'a <i>b</i> &amp; c', categories: [{ id: 2 }] } } }) }; };
-  const a = await crearFichas(d, ok, 0)('7'); assert.equal(a.dev, 'Yo'); assert.equal(a.resumen, 'a b &amp; c');
-  const mal = crearFichas(d, async () => { throw new Error('sin red'); }, 0);
-  assert.equal((await mal('7')).dev, 'Yo'); assert.equal(await mal('8'), null); assert.equal(n, 1);
+  const a = await crearTienda({ dir: d, pedir: ok, espera: 0 }).ficha('7'); assert.equal(a.dev, 'Yo'); assert.equal(a.resumen, 'a b & c');
+  const mal = crearTienda({ dir: d, pedir: async () => { throw new Error('sin red'); }, espera: 0 });
+  assert.equal((await mal.ficha('7')).dev, 'Yo'); assert.equal(await mal.ficha('8'), null); assert.equal(n, 1);
   assert.deepEqual(reducir({}).cats, []);
 });
 test('estado: se guarda entero o no se guarda', () => {

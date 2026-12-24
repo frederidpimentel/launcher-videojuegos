@@ -9,8 +9,8 @@ const sizeOf = g => parseFloat(g.size.replace(',','.')) || 0;
 const PBN = {xbox:['A','B','X','Y','LB','RB','LT','RT','Ver','Menú','L3','R3','↑','↓','←','→'], ps:['✕','○','□','△','L1','R1','L2','R2','Crear','Opc.','L3','R3','↑','↓','←','→']};
 function panelBody(k){
   if (k==='user'){ const q = PROFILES[0]; return `<h2>Cuenta</h2><p class="lead">Tu perfil y la conexión con Steam.</p>`
-    + `<div class="vr" data-z="p"><div class="vusr"><i>${pface(q)}</i><div><b>${q.n}</b><span>${REAL ? 'Cuenta de Steam usada en este PC' : 'Datos de ejemplo'}</span></div></div><div class="vctl">${vbtn('who','Cambiar de perfil')}</div></div>`
-    + (REAL ? panelSteam() : vrow('Conexión con Steam','No encuentro juegos de Steam en este PC. Instala uno para conectar tu cuenta.',''))
+    + `<div class="vr" data-z="p"><div class="vusr"><i>${pface(q)}</i><div><b>${q.n}</b><span>${q.anon ? 'Sin cuenta conectada' : 'Conectado a Steam'}</span></div></div><div class="vctl">${vbtn('who','Cambiar de perfil')}</div></div>`
+    + panelSteam()
     + vrow('Preguntar quién juega al abrir','Si lo desactivas, el launcher entra directo a Juegos.', vtog('askp', cfg('askp'))); }
   if (k==='look') return `<h2>Pantalla</h2><p class="lead">Los cambios se ven al momento.</p>`
     + vrow('Animación de entrada','Las estelas que dibujan el mando al abrir.', vbtn('intro','Ver') + vtog('intro', cfg('intro')))
@@ -28,15 +28,15 @@ function panelBody(k){
     + vrow('Probar botones','Mientras dura la prueba, el mando no mueve el launcher. Para salir, mantén pulsado el segundo botón (B u ○) o pulsa Esc.', vbtn('padtest', padTest ? 'Terminar' : 'Empezar'))
     + `<div class="vpad"><div class="vpb">${PBN[cfg('pads')].map((b,i) => `<span data-pb="${i}">${b}</span>`).join('')}</div><div class="vst"><i data-st="0"></i></div><div class="vst"><i data-st="1"></i></div></div>`
     + vrow('Vibración','', vbtn('rumble','Probar vibración')); }
-  if (k==='disk'){ const l = GAMES.filter(g => st(g.id).status!=='available').sort((a,b) => sizeOf(b)-sizeOf(a)), av = GAMES.filter(g => st(g.id).status==='available'), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
+  if (k==='disk'){ const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status)).sort((a,b) => sizeOf(b)-sizeOf(a)), av = GAMES.filter(g => st(g.id).status==='available'), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
     const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? 'Instalando… '+x.progress+' %' : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id,'Cancelar') : x.status==='available' ? vbtn('inst:'+g.id,'Instalar') : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
-    return `<h2>Almacenamiento</h2><p class="lead">${DISCO ? `${f(tot)} GB en juegos · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : `${f(tot)} GB en juegos de un disco de ejemplo de 1000 GB.`}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : tot/10}%"></i></div>`
-    + (REAL ? '' : vrow('Límite de descarga','Se aplicará cuando el launcher gestione descargas reales.', vseg('limit', cfg('limit'), [['none','Sin límite'],['50','50 Mb/s'],['20','20 Mb/s']]))) + l.map(it).join('') + av.map(it).join(''); }
+    return `<h2>Almacenamiento</h2><p class="lead">${`${f(tot)} GB en juegos` + (DISCO ? ` · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : '')}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : 0}%"></i></div>`
+    + l.map(it).join('') + av.map(it).join(''); }
   return `<h2>Sistema</h2><p class="lead">Opciones del launcher en este PC.</p>`
     + vrow('Abrir al encender el PC','Arranca el launcher al iniciar sesión.', vtog('autostart', cfg('autostart')))
     + vrow('Añadir juegos nuevos solos','Vigila la carpeta steamapps y añade lo que instales.', vtog('autodl', cfg('autodl')))
     + vrow('Restablecer ajustes','No afecta a tus juegos, fijados ni colecciones.', vbtn('reset', S.rst ? '¿Seguro? Pulsa otra vez' : 'Restablecer'))
-    + vrow('Versión','Beta 2, en desarrollo', `<span class="vval">${VERSION}</span>`);
+    + vrow('Versión','Beta 2', `<span class="vval">${VERSION}</span>`);
 }
 function renderPanel(){ const p = document.querySelector('.vpan'); if (!p) return; const k = p.contains(document.activeElement) ? document.activeElement.dataset.k : null; p.innerHTML = panelBody(S.sec); if (k){ const e = [...p.querySelectorAll('[data-k]')].find(x => x.dataset.k===k) || vfoc(p)[0]; if (e) e.focus({preventScroll:true}); } }
 function setSec(k){ if (S.sec===k) return; S.sec = k; S.rst = false; padTest = false; document.querySelectorAll('.vcol button').forEach(b => b.classList.toggle('on', b.dataset.k===k)); renderPanel(); stackView(document.querySelectorAll('.vpan>*')); }
@@ -45,13 +45,13 @@ function setSec(k){ if (S.sec===k) return; S.sec = k; S.rst = false; padTest = f
 const vfoc = z => [...z.querySelectorAll('button:not(:disabled),input')].filter(e => e.offsetParent!==null);
 const vtab = () => document.querySelector(`.top [data-v="${S.view}"]`);
 function stackView(l){ if (!reduce()) [...l].forEach((e,i) => e.animate([{opacity:0, translate:'0 22px'},{opacity:1, translate:'0 0'}], {duration:460, delay:Math.min(i,8)*45, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'})); }
-function viewGlow(){ const a = document.activeElement, g = a && a.dataset && a.dataset.glow && $('view').contains(a) ? a.dataset.glow : S.view==='store' ? (S.sg ? SHOP.find(x => x.id===S.sg).glow : HERO[heroI].glow) : 'rgba(74,112,160,.34)'; document.documentElement.style.setProperty('--glow', g); }
+function viewGlow(){ const a = document.activeElement, k = S.view!=='store' ? '' : a && a.dataset && a.dataset.gid && $('view').contains(a) ? a.dataset.gid : S.sg || ''; if (!k){ ponerLuz(AZUL); return; } ponerLuz(TGLOW[k] || AZUL); if (!TGLOW[k]) luzTienda(k); }
 function renderView(anim){
   const v = $('view'), on = !!S.view; v.hidden = !on; document.documentElement.classList.toggle('view-on', on); $('sbtn').setAttribute('aria-expanded', S.view==='settings'); document.documentElement.classList.toggle('vdet', S.view==='store' && !!S.sg);
   if (!on){ v.innerHTML = ''; return; }
   if (S.view==='settings') v.innerHTML = `<div class="vset"><div class="vcol" data-col="1">${SECS.map(([k,l]) => `<button data-x="sec:${k}" data-k="${k}" class="${S.sec===k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="vpan">${panelBody(S.sec)}</div></div>`;
-  else if (S.sg) v.innerHTML = gameBody(SHOP.find(g => g.id===S.sg));
-  else v.innerHTML = `<div class="vbar" data-z="bar"><label class="srch"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" placeholder="Buscar en la tienda" aria-label="Buscar en la tienda" autocomplete="off" value="${escA(S.sq||'')}"></label>${SF.map(([k,l]) => `<button class="vchip${(S.sfil||'home')===k ? ' on' : ''}" data-x="fil:${k}" data-k="f-${k}">${l}</button>`).join('')}<span class="vright"><button class="vchip vic${S.sfil==='wish' ? ' on' : ''}" data-x="fil:wish" data-k="f-wish" aria-label="Lista de deseos" title="Lista de deseos">${STAR(false)}</button><button class="vchip vic${S.sfil==='cart' ? ' on' : ''}" data-x="fil:cart" data-k="f-cart" aria-label="Carrito de compras" title="Carrito de compras">${CARTSVG}<i class="ndot" id="cdot" ${(S.cart||[]).length ? '' : 'hidden'}>${(S.cart||[]).length}</i></button></span></div><div id="vbody">${storeBody()}</div>`;
+  else if (S.sg) v.innerHTML = gameBody(S.sg);
+  else v.innerHTML = `<div class="vbar" data-z="bar"><label class="srch"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" placeholder="Buscar en la tienda" aria-label="Buscar en la tienda" autocomplete="off" value="${escA(S.sq||'')}"></label>${SF.map(([k,l]) => `<button class="vchip${(S.sfil||'home')===k ? ' on' : ''}" data-x="fil:${k}" data-k="f-${k}">${l}</button>`).join('')}<span class="vright"><button class="vchip vic${S.sfil==='wish' ? ' on' : ''}" data-x="fil:wish" data-k="f-wish" aria-label="Lista de deseos" title="Lista de deseos">${STAR(false)}</button><button class="vchip vic" data-x="cart" data-k="f-cart" aria-label="Abrir el carrito en Steam" title="Abrir el carrito en Steam">${CARTSVG}</button></span></div><div id="vbody">${storeBody()}</div>`;
   viewGlow(); vfades(); if (anim) stackView(S.view==='settings' ? v.querySelectorAll('.vcol button,.vpan>*') : S.sg ? v.querySelectorAll('.vinf>*,.vsec') : v.querySelectorAll('.vbar,.vhero,.vsec,.vres'));
 }
 function vfade(r){ const m = r.scrollWidth-r.clientWidth; r.style.setProperty('--fl', Math.min(90, r.scrollLeft)+'px'); r.style.setProperty('--fr', Math.min(90, Math.max(0, m-r.scrollLeft))+'px'); }
@@ -60,13 +60,14 @@ function vfades(){ document.querySelectorAll('.vrow').forEach(vfade); }
 function closeSet(){ if (S.vp==='store') setView('store'); else setFilter(S.vp || 'installed'); }
 function setView(k){
   if (k==='settings' && S.view!=='settings') S.vp = S.view || S.filter;
-  if (S.tro){ S.tro = S.tall = S.from = S.tpick = false; S.tdlc = -1; troY = 0; renderTro(); }
+  if (S.tro){ S.tro = S.tall = S.from = false; troY = 0; renderTro(); }
   S.omenu = false; S.menu = false; S.toast = ''; S.view = k; S.sg = ''; S.sfil = 'home'; S.sq = ''; S.sec = S.sec || 'user'; S.rst = false; padTest = false;
   window.scrollTo({top:0, behavior:'instant'}); renderView(true);
 }
-function leaveView(){ if (!S.view) return; S.view = ''; S.sg = ''; padTest = false; sc = null; renderView(); }
+function leaveView(){ if (!S.view) return; verCaptura(-1); S.view = ''; S.sg = ''; padTest = false; sc = null; renderView(); }
 function openShop(id, from){ S.sgb = from || S.sgb || ''; S.sg = id; window.scrollTo({top:0, behavior:'instant'}); renderView(true); const b = document.querySelector('[data-k="buy"]'); if (b) b.focus({preventScroll:true}); cr = null; snapT = performance.now()+520; viewGlow(); }
 function viewBack(){
+  if (capI>=0){ verCaptura(-1); return; }
   if (padTest){ padTest = false; renderPanel(); return; }
   if (S.sg){ const k = S.sgb; S.sg = ''; S.sgb = ''; renderView(true); const e = [...document.querySelectorAll('#view [data-k]')].find(x => x.dataset.k===k) || vtab(); e.focus({preventScroll:true}); if ($('view').contains(e)) e.scrollIntoView({block:'center', inline:'center', behavior:'instant'}); cr = null; snapT = performance.now()+520; viewGlow(); return; }
   if (S.view==='settings' && document.activeElement.closest && document.activeElement.closest('.vpan')){ vgo(document.querySelector('.vcol .on')); return; }
@@ -77,25 +78,14 @@ function viewAct(x, el){
   if (k!=='reset' && S.rst){ S.rst = false; }
   if (k==='game'){ openShop(v, S.sg ? S.sgb : el.dataset.k); return; }
   if (k==='dot'){ const d = +v-heroI; if (d) heroGo(d); return; }
-  if (k==='gen'){ S.sgen = v; $('vbody').innerHTML = storeBody(); vfades(); const b = $('vbody').querySelector(`[data-k="gen-${v}"]`); if (b) b.focus({preventScroll:true}); return; }
-  if (k==='fil'){ S.sfil = v; S.sq = ''; $('sq').value = ''; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b===el)); $('vbody').innerHTML = storeBody(); vfades(); stackView(document.querySelectorAll('#vbody>.vhero,#vbody>.vsec,#vbody .vgrid>*,#vbody .vcart>*')); return; }
-  if (k==='cart'){
-    if (!inCart(S.sg)){ (S.cart = S.cart || []).push(S.sg); el.textContent = 'Ver carrito'; vtoast('Añadido al carrito.'); save(); return; }
-    S.sg = ''; S.sgb = ''; S.sq = ''; S.sfil = 'cart'; window.scrollTo({top:0, behavior:'instant'}); renderView(true);
-    document.querySelector('[data-k="f-cart"]').focus({preventScroll:true}); cr = null; snapT = performance.now()+520; viewGlow(); return;
-  }
-  if (k==='uncart'){
-    const n = S.cart.indexOf(v); if (n<0) return; S.cart.splice(n,1); $('vbody').innerHTML = cartBody(); cartDot(); save();
-    const r = document.querySelectorAll('[data-x^="uncart:"]'); vgo(r[Math.min(n, r.length-1)] || document.querySelector('[data-k="f-cart"]')); return;
-  }
-  if (k==='pay'){
-    const c = S.cart || [], t = c.reduce((a,id) => a+fin(SHOP.find(g => g.id===id)), 0); if (!c.length) return;
-    S.owned = (S.owned || []).concat(c); S.wish = (S.wish || []).filter(id => !c.includes(id)); S.cart = [];
-    $('vbody').innerHTML = cartBody(`Compra simulada completada: ${c.length} ${c.length===1 ? 'juego' : 'juegos'} por ${usd(t)}. No se ha cobrado nada.`); cartDot(); save(); SND.play('done');
-    vgo(document.querySelector('[data-k="f-cart"]')); return;
-  }
-  if (k==='buy'){ if (owned(S.sg)){ vtoast('Ya compraste este juego en la simulación.'); return; } vtoast(`Se abrirá la página de «${SHOP.find(g => g.id===S.sg).t}» en Steam para completar la compra.`); return; }
-  if (k==='wish'){ const w = S.wish = S.wish || [], n = w.indexOf(S.sg); if (n>=0) w.splice(n,1); else w.push(S.sg); el.innerHTML = STAR(n<0); el.setAttribute('aria-pressed', n<0); vtoast(n<0 ? 'Añadido a tu lista de deseos.' : 'Quitado de tu lista de deseos.'); save(); return; }
+  if (k==='gen'){ S.sgen = v; pintarTienda(); const b = $('vbody').querySelector(`[data-k="gen-${v}"]`); if (b) b.focus({preventScroll:true}); return; }
+  if (k==='fil'){ if (S.sfil===v && !S.sq) olvidarFallo(); S.sfil = v; S.sq = ''; $('sq').value = ''; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b===el)); $('vbody').innerHTML = storeBody(); vfades(); stackView(document.querySelectorAll('#vbody>.vhero,#vbody>.vsec,#vbody .vgrid>*,#vbody .vcart>*')); return; }
+  if (k==='cart'){ pedirSteam('carrito', undefined, 'Abriendo tu carrito en Steam…'); return; }
+  if (k==='buy'){ pedirSteam('tienda', S.sg, 'Abriendo la página del juego en Steam…'); return; }
+  if (k==='wish'){ pedirSteam('tienda', S.sg, 'Steam solo permite cambiar la lista de deseos desde su propia página.'); return; }
+  if (k==='verbib'){ const id = S.sg; setFilter('library'); S.sel = id; render(); openDet(); return; }
+  if (k==='cap'){ verCaptura(+v); return; }
+  if (k==='reint'){ olvidarFallo(); pintarTienda(); return; }
   if (k==='back'){ viewBack(); return; }
   if (k==='sec'){ setSec(v); return; }
   if (k==='soon'){ vtoast(v); return; }
@@ -112,10 +102,7 @@ function viewAct(x, el){
   if (k==='hear'){ SND.play(v); return; }
   if (k==='padtest'){ padTest = !padTest; padHold = 0; re(); if (padTest && !padNow()) vtoast('No detecto ningún mando. Conéctalo y pulsa uno de sus botones.'); return; }
   if (k==='rumble'){ const p = padNow(), a = p && p.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', {duration:450, strongMagnitude:.8, weakMagnitude:.6}).catch(() => vtoast('Este mando o navegador no permite la vibración.')); else vtoast(p ? 'Este mando o navegador no permite la vibración.' : 'No detecto ningún mando.'); return; }
-  if (REAL && ['un','inst','stop'].includes(k)){ const g = GAMES.find(x => x.id===v); accionReal({un:'uninstall', inst:'install', stop:'cancel'}[k], g, st(v)); return; }
-  if (k==='un'){ st(v).status = 'available'; render(); vtoast(`${GAMES.find(g => g.id===v).title} desinstalado. Sigue en tu biblioteca.`); return; }
-  if (k==='inst'){ install(v); return; }
-  if (k==='stop'){ clearInterval(timers[v]); st(v).status = 'available'; st(v).progress = 0; render(); return; }
+  if (['un','inst','stop'].includes(k)){ const g = GAMES.find(x => x.id===v); accionReal({un:'uninstall', inst:'install', stop:'cancel'}[k], g, st(v)); return; }
   if (k==='reset'){ if (!S.rst){ S.rst = true; re(); return; } S.rst = false; S.set = {}; S.snd = true; S.pack = 'suave'; applyCfg(); save(); re(); vtoast('Ajustes restablecidos.'); }
 }
 function vgo(el){
@@ -126,6 +113,7 @@ function vgo(el){
 }
 function dpadView(key){
   const v = $('view'), ae = document.activeElement, h = key==='ArrowRight' ? 1 : key==='ArrowLeft' ? -1 : 0, d = key==='ArrowDown' ? 1 : -1;
+  if (capI>=0){ const n = (ITEMS[S.sg] || {}).caps || 1; if (h && n>1) verCaptura((capI+h+n)%n); return; }
   const nav = [...document.querySelectorAll('.nav button'), $('fbtn'), $('nbtn'), $('sbtn'), $('avatar')].filter(e => e.offsetParent!==null), toTab = () => { vtab().focus({preventScroll:true}); toTop(); viewGlow(); };
   if (!v.contains(ae)){
     if (h){ const i = nav.indexOf(ae); nav[Math.max(0, Math.min(nav.length-1, (i<0 ? nav.indexOf(vtab()) : i)+h))].focus({preventScroll:true}); }
@@ -153,7 +141,7 @@ function dpadView(key){
   vgo(near(edge(vfoc(nz), d>0), cx));
 }
 $('view').addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('vrow')) vfade(e.target); }, true);
-$('view').addEventListener('input', e => { if (e.target.id!=='sq') return; S.sq = e.target.value; if (S.sq && S.sfil!=='home'){ S.sfil = 'home'; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b.dataset.k==='f-home')); } $('vbody').innerHTML = storeBody(); vfades(); });
+$('view').addEventListener('input', e => { if (e.target.id!=='sq') return; S.sq = e.target.value; if (S.sq && S.sfil!=='home'){ S.sfil = 'home'; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b.dataset.k==='f-home')); } clearTimeout(sqT); sqT = setTimeout(pintarTienda, 350); });
 $('view').addEventListener('focusin', viewGlow);
 /* Mando: estado y prueba de botones */
 const padNow = () => { try{ return [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) || null; }catch(e){ return null; } };

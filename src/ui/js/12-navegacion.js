@@ -19,6 +19,7 @@ function menuOwner(){
 document.addEventListener('focusin', e => {
   const t = e.target; if (!t.closest) return;
   if (S.omenu && !t.closest('#actions .optw')){ S.omenu = false; renderOpt(); }
+  if (S.lmenu && !t.closest('#lmenu')){ S.lmenu = false; renderLm(); }
   if (S.menu && !t.closest('.sortw')){ S.menu = false; renderSort(); }
   if (S.nmenu && (!t.closest('.notifw') || t.closest('.frw'))){ S.nmenu = false; renderNotif(); }
   if (S.fmenu && !t.closest('.frw')){ S.fmenu = false; renderFriends(); }
@@ -42,7 +43,7 @@ function hoverAt(t){
   if (id!==hovId){ clearTimeout(hovT); hovId = null; }
   
   if (S.cmodal){ foc(t.closest('#cmodal button')); return; }
-  if (S.menu || S.omenu || S.nmenu || S.fmenu || S.dmenu || S.dorg || (S.tro && S.tmenu)){ foc(t.closest('.optm button,.sortm button,.notifm button,.optm input')); return; }
+  if (S.menu || S.lmenu || S.omenu || S.nmenu || S.fmenu || S.dmenu || S.dorg || (S.tro && S.tmenu)){ foc(t.closest('.optm button,.sortm button,.notifm button,.optm input')); return; }
   if (S.tro){
     const r = t.closest('.trow');
     if (r){ if (+r.dataset.t!==troI || $('tro').classList.contains('away')){ foc($('tscr')); troSet(+r.dataset.t, true); } }
@@ -61,12 +62,12 @@ function hoverAt(t){
     }, 90);
     return;
   }
-  const sr = t.closest('#filters .srch'); foc(sr ? $('q') : t.closest('.nav button,#fbtn,#nbtn,#sbtn,#avatar,#filters button,#actions button'));
+  const sr = t.closest('#filters .srch'); foc(sr ? $('q') : t.closest('.nav button,#fbtn,#nbtn,#sbtn,#avatar,#filters button,#actions button,.vacio button'));
 }
 /* Cruceta: las flechas recorren todo el launcher (cabecera, filtros, juegos y botones), como la cruceta de un mando */
 function dpad(key){
   const ae = document.activeElement;
-  const mm = [[S.menu, $('sortm')], [S.nmenu, $('notifm')], [S.fmenu, $('friendm')], [S.omenu, $('optm')]].find(m => m[0] && m[1] && !m[1].hidden);
+  const mm = [[S.menu, $('sortm')], [S.nmenu, $('notifm')], [S.fmenu, $('friendm')], [S.omenu, $('optm')], [S.lmenu, $('lmenu')]].find(m => m[0] && m[1] && !m[1].hidden);
   if (mm){
     menuNav(mm[1], key); return;
   }
@@ -77,7 +78,7 @@ function dpad(key){
     [...document.querySelectorAll('.nav button'), $('fbtn'), $('nbtn'), $('sbtn'), $('avatar')].filter(ok),
     S.filter==='library' ? [...document.querySelectorAll('#fbtns button'), $('q'), $('sortb')].filter(ok) : [],
     tiles,
-    [...document.querySelectorAll('#actions button')].filter(ok)
+    [...document.querySelectorAll('#row .vacio button,#actions button')].filter(ok)
   ];
   let zi = zones.findIndex((z,i) => i!==2 && z.includes(ae));
   if (zi < 0) zi = 2;
@@ -137,12 +138,14 @@ document.addEventListener('keydown', e => {
   }
   if (S.cmodal){
     if (e.key==='Escape'){ e.preventDefault(); closeCover(); }
+    else if (e.key.startsWith('Arrow')){ e.preventDefault(); covNav(e.key); }
     else if (e.key==='Tab'){
       const f = [...$('cmodal').querySelectorAll('button:not(:disabled)')];
       if (f.length){ e.preventDefault(); const i = f.indexOf(document.activeElement); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
     }
     return;
   }
+  if ((e.key==='o' || e.key==='O' || e.key==='ContextMenu') && !S.tro && !S.view){ e.preventDefault(); opciones(); return; }
   if (S.det && !S.tro){
     if (e.key==='Escape' || e.key==='Backspace'){
       e.preventDefault();
@@ -153,8 +156,9 @@ document.addEventListener('keydown', e => {
     if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 110) return; lastMv = e.timeStamp; dpadDet(e.key); return; }
     return;
   }
+  if (S.lmenu && e.key==='Escape'){ e.preventDefault(); S.lmenu = false; renderLm(); return; }
   if (S.menu && e.key==='Escape'){ e.preventDefault(); S.menu = false; renderSort(); const sb = $('sortb'); if (sb) sb.focus(); return; }
-  if (S.omenu && e.key==='Escape'){ e.preventDefault(); S.omenu = false; renderOpt(); const ob = document.querySelector('[data-a="optmenu"]'); if (ob) ob.focus(); return; }
+  if (S.omenu && e.key==='Escape'){ e.preventDefault(); S.omenu = false; renderOpt(); return; }
   if (S.fmenu && e.key==='Escape'){ e.preventDefault(); S.fmenu = false; renderFriends(); $('fbtn').focus(); return; }
   if (S.nmenu && e.key==='Escape'){ e.preventDefault(); S.nmenu = false; renderNotif(); $('nbtn').focus(); return; }
   if (S.tro){
@@ -163,7 +167,7 @@ document.addEventListener('keydown', e => {
     else if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 85) return; lastMv = e.timeStamp; troNav(e.key); }
     else if (e.key==='Home'){ e.preventDefault(); troSet(0); }
     else if (e.key==='End'){ e.preventDefault(); troSet(document.querySelectorAll('.trow').length-1); }
-    else if (e.key==='Enter' && (S.tall || S.tpick) && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); act(S.tall ? 'opengame' : 'tpick'); }
+    else if (e.key==='Enter' && S.tall && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); act('opengame'); }
     else if (e.key==='Delete' || e.key.startsWith('Arrow') || e.key.toLowerCase()==='f'){ e.preventDefault(); }
     return;
   }
