@@ -1,0 +1,49 @@
+{
+  "name": "launcher-videojuegos",
+  "productName": "Launcher de videojuegos",
+  "version": "0.2.0",
+  "description": "Launcher de videojuegos para Linux: juegos de Steam con una interfaz para teclado, ratón y mando.",
+  "author": "Frederid Pimentel <344406320+frederidpimentel@users.noreply.github.com>",
+  "homepage": "https://localhost/launcher-videojuegos",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node --test test/*.test.js",
+    "deb": "electron-builder --linux deb --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.launcher.videojuegos",
+    "productName": "Launcher de videojuegos",
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ],
+    "directories": {
+      "buildResources": "recursos"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": "deb",
+      "executableName": "launcher-videojuegos",
+      "category": "Game",
+      "icon": "recursos/icon.png",
+      "synopsis": "Launcher de videojuegos",
+      "syncDesktopName": true
+    },
+    "deb": {
+      "artifactName": "launcher-videojuegos_${version}_amd64.deb"
+    },
+    "publish": null
+  },
+  "desktopName": "launcher-videojuegos.desktop"
+}

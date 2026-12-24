@@ -1,0 +1,93 @@
+/* Marco hueco por encima de los juegos: se desliza hasta el seleccionado */
+/* Un solo bucle mueve la fila y el marco. La fila se centra con suavizado exponencial (sin desplazamiento nativo,
+   que se reiniciaba con cada repetición de tecla). El marco se calcula en coordenadas del contenido de la fila, así que
+   viaja pegado al desplazamiento y solo suaviza el salto entre juegos; su retraso máximo está limitado. */
+let snapT = 0, hvs = [];
+let sndFk = null, sndLv = null, sndChg = 0;
+let cr = null, lastT = 0, sc = null, userT = -1e9, cm = 'row', curFixed = false;
+let indOn = false;
+function navInd(){
+  const bs = [...document.querySelectorAll('.nav button')];
+  const act = (S.tro && (S.tall || S.from)) ? bs.find(b => b.dataset.a==='tall') : S.view ? bs.find(b => b.dataset.v===S.view) : bs.find(b => b.dataset.f===S.filter);
+  bs.forEach(b => b.classList.toggle('on', b===act));
+  const i = $('ind'); if (!act || !i) return;
+  if (!indOn){ i.style.transition = 'none'; }
+  i.style.transform = `translateX(${act.offsetLeft}px)`; i.style.width = act.offsetWidth+'px';
+  if (!indOn){ i.getBoundingClientRect(); i.style.transition = reduce() ? 'none' : 'transform .4s cubic-bezier(.22,.8,.3,1),width .4s cubic-bezier(.22,.8,.3,1)'; indOn = true; }
+}
+function chase(t){
+  navInd();
+  const c = $('cur'), row = $('row'), tile = row.querySelector('.tile.sel');
+  const dt = Math.min(t-lastT, 50)/1000, fast = reduce();
+  const rr = row.getBoundingClientRect();
+  if (tile){
+    const max = Math.max(0, row.scrollWidth - row.clientWidth);
+    let tgt = Math.max(0, Math.min(max, tile.offsetLeft - row.offsetLeft + tile.offsetWidth/2 - row.clientWidth/2));
+    if (hovSel && sc!==null){   /* con el ratón la fila no se recentra: solo se mueve lo justo si la portada queda cortada */
+      const l = tile.offsetLeft - row.offsetLeft, m = Math.min(160, row.clientWidth*.12);
+      tgt = Math.max(0, Math.min(max, Math.max(l + tile.offsetWidth + m - row.clientWidth, Math.min(l - m, sc))));
+    }
+    if (sc===null || fast) sc = tgt;
+    else if (t-userT < 900) sc = row.scrollLeft;
+    else sc += (tgt-sc)*(1-Math.exp(-dt*9));
+    if (Math.abs(tgt-sc) < .4) sc = tgt;
+    if (Math.abs(row.scrollLeft-sc) > .01) row.scrollLeft = sc;
+    rowMov = Math.abs(tgt-sc) > 3;
+    row.style.setProperty('--fl', Math.min(130, row.scrollLeft)+'px'); row.style.setProperty('--fr', Math.min(130, Math.max(0, max-row.scrollLeft))+'px');
+  }
+  /* El marco sigue al elemento enfocado con el teclado o el mando; si no hay ninguno, al juego seleccionado */
+  const af = document.activeElement, own = menuOwner(), ae = own || af;
+  let ft = null, fmode = 'row';
+  const gen = !!own || (ae && ae!==document.body && ae.matches && ae.matches('button,input,[tabindex]') && !ae.classList.contains('tile')
+    && !ae.closest('.optm,.sortm,.notifm,.tro,.cmodal,.boot') && ae.offsetParent!==null);
+  { const nh = [own, af].filter((x,i,l) => x && x.matches && x.matches('button:not(.tile)') && l.indexOf(x)===i);
+    hvs.forEach(x => { if (!nh.includes(x)) x.classList.remove('hv'); }); nh.forEach(x => { if (!x.classList.contains('hv')) x.classList.add('hv'); }); hvs = nh; }
+  if (gen){ ft = ae.closest('.srch') || ae.querySelector('.fimg') || ae; fmode = 'vp'; }
+  else if (tile && !S.det && !S.tro && !S.view) ft = tile;
+  document.documentElement.classList.toggle('fr', !!ft);
+  $('cur').classList.toggle('thin', !!ft && ft.matches('.dgi'));   /* borde fino en la lista de Biblioteca 2 */
+  document.documentElement.classList.toggle('nb', !!ft && (ft===$('nbtn') || ft===$('fbtn')));
+  /* Sonidos: foco que se mueve, y pantallas o menús que se abren o se cierran */
+  { const fk = ft ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.textContent||'').slice(0,16)) : '';
+    if (sndFk!==null && fk && fk!==sndFk) SND.play('nav');
+    sndFk = fk || sndFk;
+    const lv = (S.det?1:0)+(S.tro?1:0)+(S.tall?1:0)+(S.tpick?1:0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.omenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0)+(S.tdlc>=0?1:0);
+    if (sndLv!==null && lv!==sndLv){ SND.play(lv>sndLv ? 'open' : 'close'); sndChg = performance.now(); }
+    sndLv = lv; }
+  /* La portada se queda agrandada si el marco está en Jugar/Instalar, Logros o los tres puntos; con cualquier otro control se encoge */
+  const keepBig = !!(gen && ae.matches('[data-a="play"],[data-a="install"],[data-a="cancel"],[data-a="trophies"],[data-a="optmenu"]') && ae.closest('.actions'));
+  document.documentElement.classList.toggle('offt', !!gen && !S.det && !keepBig);
+  document.documentElement.classList.toggle('kb', keepBig && !S.det && !S.tro);
+  if (ft){
+    const r = ft.getBoundingClientRect(), sl = row.scrollLeft, fixed = !!S.det, sy = fixed ? 0 : window.scrollY;
+    if (fixed !== curFixed){ cr = null; curFixed = fixed; c.style.position = fixed ? 'fixed' : 'absolute'; c.style.zIndex = fixed ? 45 : ''; }
+    const nv = false, th = ft.matches('.dgi') ? 1 : 3, px = nv ? 16 : th, py = nv ? 7 : th;
+    const g = fmode==='row' ? { x:r.left-rr.left+sl-3, y:r.top+sy-3, w:r.width+6, h:r.height+6 } : { x:r.left-px, y:r.top+sy-py, w:r.width+2*px, h:r.height+2*py };
+    if (cr && cm!==fmode){ if (fmode==='vp') cr.x = rr.left + cr.x - sl; else cr.x = cr.x - rr.left + sl; }
+    cm = fmode;
+    if (!cr || fast || t < snapT || pinMv) cr = {...g};   /* al colocar un fijado, el borde va pegado a la portada */
+    else {
+      const k = 1 - Math.exp(-dt*16);
+      cr.x += (g.x-cr.x)*k; cr.y += (g.y-cr.y)*k; cr.w += (g.w-cr.w)*k; cr.h += (g.h-cr.h)*k;
+      const lag = 230;
+      if (Math.abs(g.x-cr.x) > lag) cr.x = g.x + Math.sign(cr.x-g.x)*lag;
+    }
+    const tx = fmode==='row' ? rr.left + cr.x - sl : cr.x;
+    c.style.transform = `translate(${tx}px,${cr.y}px)`;
+    c.style.width = cr.w+'px'; c.style.height = cr.h+'px';
+    const rad = ft===tile ? 22*(r.width/tile.offsetWidth) : Math.min(parseFloat(getComputedStyle(ft).borderTopLeftRadius) || 0, r.height/2, r.width/2);
+    c.style.setProperty('--cr', (nv ? (r.height+2*py)/2 : rad+3)+'px');
+    c.style.opacity = 1;
+  } else c.style.opacity = 0;
+  lastT = t;
+  requestAnimationFrame(chase);
+}
+$('row').addEventListener('wheel', () => { userT = performance.now(); }, {passive:true});
+$('row').addEventListener('touchstart', () => { userT = performance.now(); }, {passive:true});
+$('row').addEventListener('pointerdown', () => { userT = performance.now(); }, {passive:true});
+requestAnimationFrame(chase);
+
+function tick(){ const d = new Date(), h = d.getHours(), m = String(d.getMinutes()).padStart(2,'0'); $('clock').textContent = cfg('h12') ? (h%12||12)+':'+m+(h<12 ? ' a. m.' : ' p. m.') : String(h).padStart(2,'0')+':'+m; if (boot) bootClock(); }
+tick(); setInterval(tick, 20000);
+/* Todas las estelas giratorias (marco y estelas de la portada) comparten el mismo origen de tiempo: van siempre en fase y al volver el marco se funde con las estelas */
+setInterval(() => { try{ document.getAnimations().forEach(a => { if (a.animationName==='spin' && a.startTime!==0) a.startTime = 0; }); }catch(e){} }, 120);

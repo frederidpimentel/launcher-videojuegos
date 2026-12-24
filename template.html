@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher de videojuegos</title>
+<meta name="claude:search" content="Prototipo interactivo de un launcher de videojuegos a pantalla completa, parecido al menú de la PS5. Muestra la biblioteca de Steam como una cuadrícula de portadas verticales; se puede seleccionar un juego, jugar, instalar con barra de progreso y desinstalar. Se maneja con ratón, teclado o mando. Fondo oscuro azulado que cambia de color con cada portada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#fff;--muted:#c3cde3;--bg:#070b16;--panel:rgba(7,11,22,.55);--glow:rgba(74,144,192,.42)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Outfit',system-ui,sans-serif}
+button{font-family:inherit;color:inherit}
+button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1100px 620px at 22% 8%,var(--glow),rgba(7,11,22,0) 70%),linear-gradient(180deg,#0c1428 0%,#070b16 100%)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:28px 64px 0}
+.nav{display:flex;gap:36px}
+.nav button{background:none;border:0;padding:8px 0;font-size:20px;font-weight:500;color:#b4bfd8;border-bottom:3px solid transparent;cursor:pointer}
+.nav button.on{color:#fff;font-weight:600;border-bottom-color:#fff}
+.right{display:flex;align-items:center;gap:20px}
+.sync{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.1);font-size:14px;color:#dfe6f5}
+.sync i{width:8px;height:8px;border-radius:50%;background:#4ade80}
+.clock{font-size:20px;font-weight:500}
+.avatar{width:40px;height:40px;border-radius:50%;background:#f97316;color:#1a1005;font-weight:700;display:flex;align-items:center;justify-content:center}
+</style>
+<div class="app" id="app">
+<header class="top">
+  <nav class="nav"><button class="on">Juegos</button><button>Tienda de Steam</button><button>Ajustes</button></nav>
+  <div class="right"><div class="sync"><i></i>Steam sincronizado</div><span class="clock" id="clock">21:04</span><div class="avatar">F</div></div>
+</header>
+
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:12px;padding:28px 64px 0}
+.filters button{padding:10px 20px;min-height:44px;border-radius:999px;border:0;cursor:pointer;font-size:16px;font-weight:500;background:rgba(255,255,255,.1);color:#dfe6f5}
+.filters button.on{background:#fff;color:#0a1020}
+.row{display:flex;align-items:center;gap:24px;padding:28px 64px;overflow-x:auto;min-height:440px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.tile{flex:none;position:relative;overflow:hidden;padding:0;border:0;border-radius:22px;cursor:pointer;background:#10172b;width:204px;height:306px;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:width .25s,height .25s,box-shadow .25s}
+.tile.sel{width:264px;height:396px;box-shadow:0 0 0 4px #fff,0 26px 60px rgba(0,0,0,.6)}
+.tile.avail:not(.sel){filter:saturate(.4) brightness(.8)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tile .scrim{position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(to top,rgba(7,11,22,.85),rgba(7,11,22,0))}
+.badge{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(7,11,22,.82);font-size:13px;font-weight:500;color:#fff}
+.prog{position:absolute;left:12px;right:12px;bottom:12px;padding:8px 10px;border-radius:12px;background:rgba(7,11,22,.88);font-size:13px;font-weight:500;text-align:left}
+.prog b{display:block;margin-top:6px;height:5px;border-radius:3px;background:rgba(255,255,255,.2)}
+.prog b i{display:block;height:5px;border-radius:3px;background:#fff}
+</style>
+<div class="filters" id="filters"></div>
+<div class="row" id="row" role="listbox" aria-label="Biblioteca de juegos"></div>
+
+<style>
+.detail{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:32px;padding:8px 64px 28px;flex:1}
+.info{flex:1 1 520px;min-width:0}
+.dev{font-size:16px;font-weight:500;letter-spacing:.04em;color:var(--muted)}
+h1{margin:6px 0 14px;font-size:56px;line-height:1.05;font-weight:700}
+.meta{display:flex;flex-wrap:wrap;gap:28px;font-size:16px;color:var(--muted)}
+.meta b{color:#fff;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
+.btn{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 28px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);font-size:18px;font-weight:500;cursor:pointer}
+.btn.primary{background:#fff;color:#0a1020;border-color:#fff;font-weight:600;padding:0 32px}
+.state{display:flex;align-items:center;min-height:52px;padding:0 28px;border-radius:999px;background:rgba(255,255,255,.12);font-size:18px;font-weight:500}
+.toast{margin-top:20px;display:inline-block;padding:10px 16px;border-radius:12px;background:rgba(7,11,22,.8);font-size:15px;color:#dfe6f5}
+.toast:empty{display:none}
+.side{flex:0 1 380px;padding:20px 24px;border-radius:20px;background:var(--panel);font-size:15px;line-height:1.5;color:var(--muted)}
+.side h2{margin:0 0 6px;font-size:16px;font-weight:600;color:#fff}
+.side p{margin:10px 0 0}
+.keys{padding:0 64px 24px;font-size:14px;color:#9fabc6}
+.keys kbd{display:inline-block;min-width:24px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:500;text-align:center}
+@media (max-width:700px){.top,.filters,.row,.detail,.keys{padding-left:20px;padding-right:20px}h1{font-size:40px}.nav{gap:20px}}
+</style>
+<section class="detail">
+  <div class="info">
+    <div class="dev" id="dev"></div>
+    <h1 id="title"></h1>
+    <div class="meta"><span>Tamaño: <b id="size"></b></span><span>Tiempo de juego: <b id="hours"></b></span><span>Última sesión: <b id="last"></b></span></div>
+    <div class="actions" id="actions"></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <aside class="side">
+    <h2>Biblioteca de Steam</h2>
+    <span id="counts"></span>
+    <p>Los juegos nuevos aparecerán solos: el escritorio vigilará la carpeta steamapps y añadirá un recuadro por cada juego que descargues.</p>
+    <p>Tamaños, horas y sesiones son datos de ejemplo.</p>
+  </aside>
+</section>
+<div class="keys"><kbd>←</kbd> <kbd>→</kbd> navegar &nbsp; <kbd>Intro</kbd> jugar o instalar &nbsp; <kbd>Supr</kbd> desinstalar &nbsp; <kbd>F</kbd> cambiar filtro &nbsp; También funciona con mando.</div>
+</div>
+
+<script>
+const COVERS = {gow:'%%gow%%', sotc:'%%sotc%%', nier:'%%nier%%', hades:'%%hades%%', blasph:'%%blasph%%'};
+const GAMES = [
+  {id:'gow',title:'God of War',dev:'SANTA MONICA STUDIO',size:'70,0 GB',hours:'41 h',last:'ayer',glow:'rgba(74,144,192,.42)',status:'installed'},
+  {id:'sotc',title:'Shadow of the Colossus',dev:'BLUEPOINT GAMES',size:'30,0 GB',hours:'—',last:'nunca',glow:'rgba(150,172,150,.36)',status:'available'},
+  {id:'nier',title:'NieR:Automata',dev:'PLATINUMGAMES',size:'50,0 GB',hours:'63 h',last:'hace 3 días',glow:'rgba(196,184,160,.32)',status:'installed'},
+  {id:'hades',title:'Hades',dev:'SUPERGIANT GAMES',size:'15,2 GB',hours:'48 h',last:'hace 2 semanas',glow:'rgba(214,69,58,.42)',status:'installed'},
+  {id:'blasph',title:'Blasphemous',dev:'THE GAME KITCHEN',size:'2,0 GB',hours:'—',last:'nunca',glow:'rgba(214,170,70,.38)',status:'available'}
+];
+const ICON = {
+  check:'<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  down:'<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+  play:'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#0a1020"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  dl:'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0a1020" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+  trash:'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>'
+};
+const $ = (id) => document.getElementById(id);
+const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const timers = {};
+let S = { filter:'all', sel:'gow', toast:'', games:GAMES.map(g => ({id:g.id,status:g.status,progress:0})) };
+const st = (id) => S.games.find(x => x.id === id);
+const FILTERS = [['all','Todos'],['installed','Instalados'],['available','Por instalar']];
+
+function visible(){
+  return GAMES.filter(g => {
+    const s = st(g.id).status;
+    return S.filter==='all' || (S.filter==='installed' ? s==='installed' : s!=='installed');
+  });
+}
+function current(){
+  const list = visible();
+  return list.find(g => g.id===S.sel) || list[0] || GAMES[0];
+}
+function save(){ try{ window.claude?.hot?.snapshot(() => S); }catch(e){} }
+
+function render(){
+  const list = visible(), sel = current(), s = st(sel.id);
+  const hadFocus = $('row').contains(document.activeElement);
+  const n = S.games.filter(x => x.status==='installed').length;
+  document.documentElement.style.setProperty('--glow', sel.glow);
+
+  $('filters').innerHTML = FILTERS.map(([k,l]) => {
+    const c = k==='all' ? GAMES.length : S.games.filter(x => k==='installed' ? x.status==='installed' : x.status!=='installed').length;
+    return `<button data-f="${k}" class="${S.filter===k?'on':''}">${l} (${c})</button>`;
+  }).join('');
+
+  $('row').innerHTML = list.map(g => {
+    const x = st(g.id);
+    const label = g.title + (x.status==='installed' ? ', instalado' : x.status==='installing' ? ', instalando' : ', por instalar');
+    let badge = '';
+    if (x.status==='installed') badge = `<span class="badge">${ICON.check}Instalado</span>`;
+    else if (x.status==='available') badge = `<span class="badge">${ICON.down}Por instalar</span>`;
+    else badge = `<span class="prog">Instalando ${x.progress}%<b><i style="width:${x.progress}%"></i></b></span>`;
+    return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':''}" data-id="${g.id}" role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt=""><span class="scrim"></span>${badge}</button>`;
+  }).join('');
+
+  $('dev').textContent = sel.dev;
+  $('title').textContent = sel.title;
+  $('size').textContent = sel.size;
+  $('hours').textContent = sel.hours;
+  $('last').textContent = sel.last;
+  $('actions').innerHTML = s.status==='installed'
+    ? `<button class="btn primary" data-a="play">${ICON.play}Jugar</button><button class="btn" data-a="uninstall">${ICON.trash}Desinstalar</button>`
+    : s.status==='available'
+    ? `<button class="btn primary" data-a="install">${ICON.dl}Instalar</button>`
+    : `<div class="state">Instalando… ${s.progress}%</div><button class="btn" data-a="cancel">Cancelar</button>`;
+  $('toast').textContent = S.toast;
+  $('counts').textContent = `${n} instalados · ${GAMES.length-n} por instalar`;
+
+  const t = $('row').querySelector('.tile.sel');
+  if (t){
+    if (hadFocus) t.focus({preventScroll:true});
+    t.scrollIntoView({inline:'center', block:'nearest', behavior: reduce() ? 'auto' : 'smooth'});
+  }
+  save();
+}
+
+function select(id){ S.sel = id; S.toast = ''; render(); }
+function move(d){
+  const list = visible(), i = list.findIndex(g => g.id===current().id);
+  const j = Math.max(0, Math.min(list.length-1, i+d));
+  if (list[j]) select(list[j].id);
+}
+function setFilter(k){ S.filter = k; S.toast = ''; S.sel = current().id; render(); }
+function nextFilter(){ const i = FILTERS.findIndex(f => f[0]===S.filter); setFilter(FILTERS[(i+1)%FILTERS.length][0]); }
+
+function install(id){
+  const x = st(id);
+  S.toast = '';
+  if (reduce()){ x.status='installed'; x.progress=0; render(); return; }
+  x.status='installing'; x.progress=0; render();
+  timers[id] = setInterval(() => {
+    if (x.status!=='installing'){ clearInterval(timers[id]); return; }
+    x.progress = Math.min(100, x.progress+6);
+    if (x.progress>=100){ clearInterval(timers[id]); x.status='installed'; x.progress=0; }
+    render();
+  }, 350);
+}
+function act(a){
+  const g = current(), x = st(g.id);
+  if (a==='play' && x.status==='installed') S.toast = `Iniciando ${g.title} con Steam…`;
+  else if (a==='install' && x.status==='available') return install(g.id);
+  else if (a==='cancel' && x.status==='installing'){ clearInterval(timers[g.id]); x.status='available'; x.progress=0; }
+  else if (a==='uninstall' && x.status==='installed'){ x.status='available'; S.toast = `${g.title} desinstalado. Sigue en tu biblioteca.`; }
+  else return;
+  render();
+}
+function primary(){
+  const x = st(current().id);
+  act(x.status==='installed' ? 'play' : x.status==='available' ? 'install' : 'cancel');
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-id]'), f = e.target.closest('[data-f]'), a = e.target.closest('[data-a]');
+  if (t) select(t.dataset.id); else if (f) setFilter(f.dataset.f); else if (a) act(a.dataset.a);
+});
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key==='ArrowRight'){ e.preventDefault(); move(1); }
+  else if (e.key==='ArrowLeft'){ e.preventDefault(); move(-1); }
+  else if (e.key==='Delete' || e.key==='Backspace'){ act('uninstall'); }
+  else if (e.key==='f' || e.key==='F'){ nextFilter(); }
+  else if (e.key==='Enter' && !e.target.closest('[data-a],[data-f]')){ e.preventDefault(); primary(); }
+});
+
+/* Mando: cruceta o stick para moverse, A para la acción principal, X para desinstalar, Y para el filtro */
+let pad = {};
+function poll(){
+  try{
+    const p = (navigator.getGamepads && navigator.getGamepads()[0]) || null;
+    if (p){
+      const now = { l:p.buttons[14]?.pressed || p.axes[0]<-.6, r:p.buttons[15]?.pressed || p.axes[0]>.6, a:p.buttons[0]?.pressed, x:p.buttons[2]?.pressed, y:p.buttons[3]?.pressed };
+      if (now.l && !pad.l) move(-1);
+      if (now.r && !pad.r) move(1);
+      if (now.a && !pad.a) primary();
+      if (now.x && !pad.x) act('uninstall');
+      if (now.y && !pad.y) nextFilter();
+      pad = now;
+    }
+  }catch(e){}
+  requestAnimationFrame(poll);
+}
+requestAnimationFrame(poll);
+
+function tick(){ const d = new Date(); $('clock').textContent = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
+tick(); setInterval(tick, 20000);
+
+function start(data){
+  try{
+    if (data && data.games && data.games.length===GAMES.length){
+      S = data;
+      S.games.forEach(x => { if (x.status==='installing'){ x.status='available'; x.progress=0; } });
+    }
+  }catch(e){}
+  render();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

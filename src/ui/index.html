@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher de videojuegos</title>
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<div class="app" id="app">
+<div id="hbg" aria-hidden="true" hidden></div>
+<header class="top">
+  <nav class="nav"><button class="stb" id="stb" data-a="steam" aria-label="Abrir Steam"></button><button data-v="store">Tienda</button><button data-f="installed" class="on">Juegos</button><button data-f="library">Biblioteca</button><button data-a="tall">Logros</button><i class="ind" id="ind"></i></nav>
+  <div class="right"><div class="sync"><i></i><span id="sync">Steam</span></div><div class="notifw frw"><button class="nbtn" id="fbtn" data-a="friends" aria-label="Amigos" aria-haspopup="true" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM2.5 19.5v-.5a6.5 5 0 0 1 13 0v.5z"/><path style="fill:none" d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6a5 4.4 0 0 1 3.5 4.4v.5"/></svg></button><div class="notifm" id="friendm" hidden></div></div><div class="notifw"><button class="nbtn" id="nbtn" data-a="notif" aria-label="Notificaciones" aria-haspopup="true" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(0 -2)" d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21a2 2 0 0 0 4 0"/></svg><i class="ndot" id="ndot" hidden></i></button><div class="notifm" id="notifm" hidden></div></div><button class="nbtn" id="sbtn" data-v="settings" aria-label="Ajustes" aria-expanded="false"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path fill-rule="evenodd" d="M9.87 5.12L10.15 2.38L13.85 2.38L14.13 5.12L15.36 5.63L17.50 3.89L20.11 6.50L18.37 8.64L18.88 9.87L21.62 10.15L21.62 13.85L18.88 14.13L18.37 15.36L20.11 17.50L17.50 20.11L15.36 18.37L14.13 18.88L13.85 21.62L10.15 21.62L9.87 18.88L8.64 18.37L6.50 20.11L3.89 17.50L5.63 15.36L5.12 14.13L2.38 13.85L2.38 10.15L5.12 9.87L5.63 8.64L3.89 6.50L6.50 3.89L8.64 5.63ZM15.1 12a3.1 3.1 0 1 0-6.2 0a3.1 3.1 0 1 0 6.2 0Z"/></svg></button><span class="clock" id="clock">21:04</span><div class="avatar" id="avatar" tabindex="0" role="button" aria-label="Perfil">F</div></div>
+</header>
+
+<div class="filters" id="filters"><span id="fbtns" class="fb"></span><label class="srch"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Buscar juego" aria-label="Buscar juego por nombre" autocomplete="off"></label><div class="sortw"><button class="sortb" id="sortb" data-a="sortmenu" aria-label="Ordenar juegos" aria-haspopup="true" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button><div class="sortm" id="sortm" hidden></div></div></div>
+<div class="cur" id="cur"></div>
+<div class="row" id="row" role="listbox" aria-label="Biblioteca de juegos"></div>
+<main id="view" hidden></main>
+
+<section class="detail">
+  <div class="info">
+    <div class="dev" id="dev"></div>
+    <h1 id="title"></h1>
+    <div class="meta"><span>Tienda: <b id="src"></b></span><span>Tamaño: <b id="size"></b></span><span>Última sesión: <b id="last"></b></span><span>Tiempo de juego: <b id="hours"></b></span></div>
+    <div class="actions" id="actions"></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <aside class="ginfo" id="ginfo" aria-label="Información del juego"></aside>
+</section>
+<div class="det" id="det" hidden></div>
+<div class="tro" id="tro"></div>
+<div class="keys"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> navegar &nbsp; <kbd>Intro</kbd> jugar, instalar o abrir el juego (Biblioteca) &nbsp; <kbd>Supr</kbd> desinstalar &nbsp; <kbd>F</kbd> cambiar filtro &nbsp; <kbd>P</kbd> fijar &nbsp; <kbd>I</kbd> repetir la entrada &nbsp; <kbd>S</kbd> sonidos &nbsp; <kbd>Mayús</kbd>+<kbd>←</kbd><kbd>→</kbd> mover fijado &nbsp; <kbd>Esc</kbd> cerrar logros &nbsp; También funciona con mando.</div>
+</div>
+<script src="js/00-modo.js"></script>
+<script src="js/01-datos-ejemplo.js"></script>
+<script src="js/02-logros.js"></script>
+<script src="js/03-fondo-y-avisos.js"></script>
+<script src="js/04-arranque.js"></script>
+<script src="js/05-amigos-y-portadas.js"></script>
+<script src="js/06-sonidos.js"></script>
+<script src="js/07-estado.js"></script>
+<script src="js/08-tienda.js"></script>
+<script src="js/09-ajustes.js"></script>
+<script src="js/10-biblioteca.js"></script>
+<script src="js/11-detalle.js"></script>
+<script src="js/12-navegacion.js"></script>
+<script src="js/13-fijados.js"></script>
+<script src="js/14-mando.js"></script>
+<script src="js/15-marco.js"></script>
+<script src="js/15b-datos-reales.js"></script>
+<script src="js/16-inicio.js"></script>
+</body>
+</html>
