@@ -16,7 +16,7 @@ function pinFrame(){
 function pinStart(id){
   if (pinMv) pinMv.box.remove();
   const box = document.createElement('div'); box.id = 'pinmv';
-  box.innerHTML = '<p role="status">Mueve con ← → · A o Enter confirma · B o Esc cancela</p>';
+  box.innerHTML = `<p role="status">${pista(['←','→'],['dh'],'Mover')}${pista(['Intro'],['a'],'Confirmar')}${pista(['Esc'],['b'],'Cancelar')}</p>`;
   document.body.appendChild(box);
   pinMv = {id, box, prev:S.pins.slice()};
   S.omenu = false; renderOpt(); void $('row').offsetWidth; $('row').classList.add('pinmv');

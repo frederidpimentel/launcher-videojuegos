@@ -33,4 +33,16 @@ function appinfo(juegos, version = 0x29){
   if (!tabla) return Buffer.concat([...cab, c]);
   const pos = Buffer.alloc(8); pos.writeBigInt64LE(BigInt(16 + c.length)); return Buffer.concat([...cab, pos, c, u32(tabla.length), ...tabla.map(t => Buffer.from(t + '\0'))]);
 }
-module.exports = { crear, kv, appinfo, ID32, YO };
+/* Formato de diciembre de 2026: 256 archivos. Devuelve { nombre: contenido } */
+function trozos(juegos, trozo){
+  const u32 = (...l) => { const b = Buffer.alloc(4 * l.length); l.forEach((n, i) => b.writeUInt32LE(n >>> 0, i * 4)); return b; }, por = {}, out = {};
+  for (const [id, o] of Object.entries(juegos)) (por[trozo(+id)] ||= []).push([+id, o]);
+  for (const [k, l] of Object.entries(por)){
+    const tabla = [], datos = [], ind = []; let pos = 0;
+    for (const [id, o] of [[7, { common: { name: 'Otro' } }], ...l]){ const d = Buffer.concat([Buffer.alloc(20), kv({ appinfo: o }, tabla)]), extra = Buffer.alloc(50 + (id % 7)); ind.push(u32(id, pos, d.length, extra.length), extra); datos.push(d); pos += d.length; }
+    const i = Buffer.concat(ind), t = Buffer.concat(tabla.map(x => Buffer.from(x + '\0'))), d = Buffer.concat(datos);
+    out[`appinfo_${k}.vdf`] = Buffer.concat([u32(0x0756442A, 1, parseInt(k, 16), 256, l.length + 1, i.length, tabla.length, t.length, d.length, 0, 0), i, t, d]);
+  }
+  return out;
+}
+module.exports = { crear, kv, appinfo, trozos, ID32, YO };

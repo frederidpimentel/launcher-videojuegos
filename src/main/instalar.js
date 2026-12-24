@@ -1,7 +1,8 @@
 'use strict';
 /* Instalación desde el propio launcher. Steam no ofrece una orden para instalar sin su ventana; lo que se hace es dejarle el mismo
    apunte que él crea al empezar una descarga (appmanifest «actualización pendiente») y Steam descarga el juego con normalidad.
-   Es lo único que el launcher escribe en las carpetas de Steam. Nunca pisa un apunte existente y, si Steam no lo acepta, lo retira. */
+   Es lo único que el launcher escribe en las carpetas de Steam. Nunca pisa un apunte existente y, si Steam no lo acepta, lo retira.
+   Para cancelar una descarga sin terminar se hace lo contrario: con Steam cerrado se borran ese apunte y lo descargado a medias. */
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -63,16 +64,23 @@ function crearAtajos({ id, nombre, cmd, icono, escritorio, menu }){
 }
 
 const q = s => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-const apunte = (id, nombre, dir) => `"AppState"\n{\n\t"appid"\t\t"${id}"\n\t"Universe"\t\t"1"\n\t"name"\t\t"${q(nombre)}"\n\t"StateFlags"\t\t"1026"\n\t"installdir"\t\t"${q(dir)}"\n}\n`;
+const apunte = (id, nombre, dir) => `"AppState"\n{\n\t"appid"\t\t"${id}"\n\t"Universe"\t\t"1"\n\t"name"\t\t"${q(nombre)}"\n\t"StateFlags"\t\t"1026"\n\t"installdir"\t\t"${q(dir)}"\n\t"LastUpdated"\t\t"0"\n\t"SizeOnDisk"\t\t"0"\n\t"buildid"\t\t"0"\n\t"AutoUpdateBehavior"\t\t"0"\n\t"AllowOtherDownloadsWhileRunning"\t\t"0"\n\t"ScheduledAutoUpdate"\t\t"0"\n}\n`;
+/* Quita una carpeta solo si dentro no hay ningún archivo */
+function quitarVacia(d){
+  let l; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+  for (const e of l) if (e.isDirectory()) quitarVacia(path.join(d, e.name));
+  try { fs.rmdirSync(d); } catch { /* tiene archivos: se deja como está */ }
+}
 
 /* tiempos: se acortan en las pruebas */
-function crearInstalador({ lib, avisar = () => {}, tiempos = {}, sistema = { vivo, jugando, orden, correr } }){
-  const T = { abierto: 9000, cierre: 30000, arranque: 120000, firme: 12000, ...tiempos }; let ocupado = '';
+function crearInstalador({ lib, avisar = () => {}, anotar = () => {}, tiempos = {}, sistema = { vivo, jugando, orden, correr } }){
+  const T = { abierto: 9000, cierre: 60000, arranque: 150000, firme: 12000, ...tiempos }; let ocupado = '', parar = false;
   function preparar(id){
-    const l = lib(), g = l.games.find(x => x.id === id), info = l.root ? appinfo(l.root, id) : null, h = l.root ? herramienta(l.root, id) : {};
+    const l = lib(), g = l.games.find(x => x.id === id), fallos = [], info = l.root ? appinfo(l.root, id, x => fallos.push(x)) : null, h = l.root ? herramienta(l.root, id) : {};
     const b = info && paraInstalar(info, !!h.propia), cs = carpetas(l.dirs || []).map(({ dir, ...c }, i) => ({ i, ...c }));
     /* Motivos por los que hay que pasar por la ventana de Steam */
     const motivo = !b || !b.dir || /[/\\\0]|^\.+$/.test(b.dir) || !cs.length ? 'datos' : b.licencia ? 'licencia' : b.usa === 'windows' && !protonListo(l.root, l.dirs, h.propia || h.general) ? 'proton' : '';
+    if (motivo) anotar(`instalar ${id}: ${motivo}${motivo === 'datos' ? ` (${fallos.join('; ') || (b ? 'sin carpeta válida' : 'datos incompletos')})` : ''}`);
     return { id, tam: b ? b.tam : 0, bajada: b ? b.bajada : 0, proton: !!b && b.usa === 'windows', carpetas: cs, motivo, yaEsta: !!g, abierto: sistema.vivo() };
   }
   /* Señales de que Steam ha hecho suya la instalación: la carpeta de descarga, su registro o el apunte completado */
@@ -94,25 +102,55 @@ function crearInstalador({ lib, avisar = () => {}, tiempos = {}, sistema = { viv
     if (p.tam && p.tam > c.libre) return { ok: false, error: 'espacio' };
     if (sistema.jugando()) return { ok: false, error: 'jugando' };
     if (existe(path.join(d, 'downloading', id))) return { ok: false, error: 'steam' };      /* restos de otra descarga: que decida Steam */
-    ocupado = id; const f = path.join(d, `appmanifest_${id}.acf`), b = paraInstalar(appinfo(l.root, id), p.proton), cmd = sistema.orden(l.root);
+    ocupado = id; parar = false; anotar(`instalar ${id}: empieza (Steam ${sistema.vivo() ? 'abierto' : 'cerrado'}${p.proton ? ', con Proton' : ''})`); const f = path.join(d, `appmanifest_${id}.acf`), b = paraInstalar(appinfo(l.root, id), p.proton), cmd = sistema.orden(l.root);
     try {
       try { fs.writeFileSync(f, apunte(id, b.nombre || nombre, b.dir), { flag: 'wx', mode: 0o644 }); } catch { return { ok: false, error: 'disco' }; }
-      const desde = tamLog(l.root), listo = () => mirar(f, d, id, l.root, desde); avisar(id, 'pidiendo');
+      const desde = tamLog(l.root), listo = () => parar || mirar(f, d, id, l.root, desde); avisar(id, 'pidiendo');
       const estaba = sistema.vivo(); let bien = estaba && await hasta(listo, T.abierto);
       if (!bien){
         if (estaba){                                             /* Steam solo lee estos apuntes al arrancar */
           avisar(id, 'reiniciando'); if (sistema.jugando()){ retirar(f, d, id); return { ok: false, error: 'jugando' }; }
           await sistema.correr(cmd, '-shutdown'); if (!await hasta(() => !sistema.vivo(), T.cierre)){ retirar(f, d, id); return { ok: false, error: 'steam' }; }
         } else avisar(id, 'abriendo');
-        await sistema.correr(cmd, '-silent'); bien = await hasta(listo, T.arranque);
+        if (parar) return { ok: false, error: 'cancelado' };
+        await sistema.correr(cmd, '-silent'); bien = await hasta(listo, T.arranque / 2);
+        /* Steam ha leído el apunte pero no arranca la cola: al abrir su lista de descargas la revisa */
+        if (!bien && sistema.vivo()){ anotar(`instalar ${id}: Steam no empieza; se le pide revisar la cola`); await sistema.correr(cmd, 'steam://open/downloads'); }
+        if (!bien) bien = await hasta(listo, T.arranque / 2);
       }
       /* Se comprueba que Steam sigue en pie: con un apunte que no entiende, se cierra a los pocos segundos */
-      if (bien){ const t = Date.now(); while (Date.now() - t < T.firme){ await pausa(Math.min(500, T.firme)); if (!sistema.vivo()){ bien = false; break; } } }
-      if (bien) return { ok: true };
+      if (bien){ const t = Date.now(); while (Date.now() - t < T.firme && !parar){ await pausa(Math.min(500, T.firme)); if (!sistema.vivo()){ bien = false; break; } } }
+      if (parar) return { ok: false, error: 'cancelado' };
+      anotar(`instalar ${id}: ${bien ? 'Steam lo está descargando' : 'Steam no lo aceptó'}`); if (bien) return { ok: true };
       if (!sistema.vivo()){ try { fs.rmSync(path.join(d, 'downloading', id), { recursive: true, force: true }); } catch { /* nada que borrar */ } }
       retirar(f, d, id); return { ok: false, error: 'steam' };
     } finally { ocupado = ''; avisar(id, ''); }
   }
-  return { preparar, instalar, get ocupado(){ return ocupado; } };
+  /* Cancela una primera instalación sin terminar. Nunca toca un juego completo ni borra archivos que no sean de esa descarga */
+  async function cancelar(id){
+    if (ocupado && ocupado !== id) return { ok: false, error: 'ocupado' };
+    if (ocupado === id){ parar = true; if (!await hasta(() => !ocupado, T.cierre + T.firme, 100)) return { ok: false, error: 'ocupado' }; }
+    const l = lib(), g = l.games.find(x => x.id === id), d = g ? g.dir : (carpetas(l.dirs || []).find(c => existe(path.join(c.dir, `appmanifest_${id}.acf`))) || {}).dir; if (!d) return { ok: true };
+    const f = path.join(d, `appmanifest_${id}.acf`), leer = () => { try { return dig(parseVdf(fs.readFileSync(f, 'utf8')), 'appstate') || {}; } catch { return null; } };
+    let a = leer(); if (!a) return { ok: true }; if (+a.stateflags & 4) return { ok: false, error: 'completo' }; if (sistema.jugando()) return { ok: false, error: 'jugandoC' };
+    ocupado = id; const cmd = sistema.orden(l.root), estaba = sistema.vivo(); anotar(`cancelar ${id}: empieza (Steam ${estaba ? 'abierto' : 'cerrado'})`); avisar(id, 'cancelando');
+    try {
+      if (estaba){ await sistema.correr(cmd, '-shutdown'); if (!await hasta(() => !sistema.vivo(), T.cierre)){ anotar(`cancelar ${id}: Steam no se cerró`); return { ok: false, error: 'steamC' }; } }
+      a = leer(); let r = { ok: true };
+      if (a && +a.stateflags & 4) r = { ok: false, error: 'completo' };      /* terminó justo ahora */
+      else {
+        try { if (a) fs.unlinkSync(f); } catch { r = { ok: false, error: 'disco' }; }
+        if (r.ok){
+          const borrar = p => { try { fs.rmSync(p, { recursive: true, force: true }); } catch { /* se queda para Steam */ } }, baja = path.join(d, 'downloading');
+          borrar(path.join(baja, id)); borrar(path.join(d, 'temp', id));
+          try { for (const x of fs.readdirSync(baja)) if (x.startsWith(`state_${id}_`)) borrar(path.join(baja, x)); } catch { /* sin carpeta de descargas */ }
+          const n = a && String(a.installdir || ''); if (n && !/[/\\\0]|^\.+$/.test(n)) quitarVacia(path.join(d, 'common', n));
+        }
+      }
+      if (estaba) await sistema.correr(cmd, '-silent');
+      anotar(`cancelar ${id}: ${r.ok ? 'hecho' : r.error}`); return r;
+    } finally { ocupado = ''; avisar(id, ''); }
+  }
+  return { preparar, instalar, cancelar, get ocupado(){ return ocupado; } };
 }
 module.exports = { crearInstalador, crearAtajos, protonListo, herramienta, orden, vivo, jugando, apunte, nombreAtajo };

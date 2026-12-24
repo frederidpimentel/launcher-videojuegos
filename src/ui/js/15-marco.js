@@ -3,7 +3,9 @@
    que se reiniciaba con cada repetición de tecla). El marco se calcula en coordenadas del contenido de la fila, así que
    viaja pegado al desplazamiento y solo suaviza el salto entre juegos; su retraso máximo está limitado. */
 let snapT = 0, hvs = [];
-let navT = -1e9; document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.top .nav button:not(.stb),.top [data-v]')) navT = performance.now(); }, true);
+/* Al cambiar de pantalla el marco aparece ya colocado en su nuevo sitio, sin cruzar la ventana */
+function soltarMarco(){ cr = null; snapT = performance.now()+320; if (!reduce()) $('cur').animate([{opacity:0},{opacity:0, offset:.5},{opacity:1}], {duration:420, fill:'backwards'}); }
+let navT = -1e9; document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.top .nav button:not(.stb)')) navT = performance.now(); }, true);
 let sndFk = null, sndLv = null, sndChg = 0;
 let cr = null, lastT = 0, sc = null, userT = -1e9, cm = 'row', curFixed = false;
 let indOn = false;
@@ -58,7 +60,7 @@ function chase(t){
   const af = document.activeElement, own = menuOwner(), ae = own || af;
   let ft = null, fmode = 'row';
   const gen = !!own || (ae && ae!==document.body && ae.matches && ae.matches('button,input,[tabindex]') && !ae.classList.contains('tile')
-    && !ae.closest('.optm,.sortm,.notifm,.tro,.cmodal,.boot') && ae.offsetParent!==null);
+    && !ae.closest('.optm,.sortm,.notifm,.cmodal,.boot') && (!ae.closest('.tro') || !!ae.closest('.tf')) && ae.offsetParent!==null);
   { const nh = [own, af].filter((x,i,l) => x && x.matches && x.matches('button:not(.tile)') && l.indexOf(x)===i);
     hvs.forEach(x => { if (!nh.includes(x)) x.classList.remove('hv'); }); nh.forEach(x => { if (!x.classList.contains('hv')) x.classList.add('hv'); }); hvs = nh; }
   if (gen){ ft = ae.closest('.srch') || ae.querySelector('.fimg') || ae; fmode = 'vp'; }
@@ -70,7 +72,7 @@ function chase(t){
   { const fk = ft ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.textContent||'').slice(0,16)) : '';
     if (sndFk!==null && fk && fk!==sndFk) SND.play('nav');
     sndFk = fk || sndFk;
-    const lv = (S.det?1:0)+(S.tro?1:0)+(S.tall?1:0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
+    const lv = (S.det?1:0)+(S.tro?1:0)+(S.tall?1:0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.pmenu?1:0)+(S.tmenu?1:0)+(S.dabout?1:0)+(S.view==='settings'||S.view==='perfil'?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
     if (performance.now()-navT < 500) sndLv = lv;   /* cambiar de pestaña no es abrir ni retroceder */
     if (sndLv!==null && lv!==sndLv){ SND.play(lv>sndLv ? 'open' : 'close'); sndChg = performance.now(); }
     sndLv = lv; }
@@ -80,7 +82,8 @@ function chase(t){
   document.documentElement.classList.toggle('kb', keepBig && !S.det && !S.tro);
   if (ft){
     const r = ft.getBoundingClientRect(), sl = row.scrollLeft, fixed = !!S.det, sy = fixed ? 0 : window.scrollY;
-    if (fixed !== curFixed){ cr = null; curFixed = fixed; c.style.position = fixed ? 'fixed' : 'absolute'; c.style.zIndex = fixed ? 45 : ''; }
+    if (fixed !== curFixed){ cr = null; curFixed = fixed; c.style.position = fixed ? 'fixed' : 'absolute'; }
+    c.style.zIndex = fixed && !S.tro ? 45 : '';
     const nv = false, th = ft.matches('.dgi') ? 1 : 3, px = nv ? 16 : th, py = nv ? 7 : th;
     const g = fmode==='row' ? { x:r.left-rr.left+sl-3, y:r.top+sy-3, w:r.width+6, h:r.height+6 } : { x:r.left-px, y:r.top+sy-py, w:r.width+2*px, h:r.height+2*py };
     if (cr && cm!==fmode){ if (fmode==='vp') cr.x = rr.left + cr.x - sl; else cr.x = cr.x - rr.left + sl; }

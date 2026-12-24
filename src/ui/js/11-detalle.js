@@ -53,12 +53,12 @@ function renderDet0(){
   const rec = (S.rec||{})[g.id], fav = !!(S.favs||{})[g.id], inst = x.status==='installed';
   const play = inst ? `<button class="btn primary" data-dn="play" data-a="play">Jugar</button>`
     : x.status==='available' ? `<button class="btn primary" data-dn="play" data-a="install">Instalar</button>`
-    : `${dlFicha(g.id, x)}<button class="btn" data-dn="play" data-a="cancel">Gestionar en Steam</button>`;
+    : `${dlFicha(g.id, x)}<button class="btn" data-dn="play" data-a="cancel">Cancelar descarga</button>`;
   const rb = (k, l) => `<button class="dchip ${rec===k ? 'on' : ''}" data-dn="${k}" data-a="${k}">${l}</button>`;
   const menuUn = inst ? `<button role="menuitem" data-dn="m2" data-a="uninstall" class="danger">${ICON.trash}Desinstalar</button>` : '';
   const cols = S.cols || {}, cn = Object.keys(cols);
   const menu = !S.dmenu ? '' : !S.dcolv
-    ? `<div class="optm" role="menu"><button role="menuitem" data-dn="m1" data-a="cover">Cambiar portada</button><button role="menuitem" data-dn="m3" data-a="dcolv">Añadir a una colección</button>${menuUn}</div>`
+    ? `<div class="optm" role="menu"><button role="menuitem" data-dn="m1" data-a="cover">Cambiar portada</button><button role="menuitem" data-dn="m4" data-a="banner">Cambiar banner</button><button role="menuitem" data-dn="m5" data-a="cabecera">Cambiar imagen de logros</button><button role="menuitem" data-dn="m3" data-a="dcolv">Añadir a una colección</button>${menuUn}</div>`
     : `<div class="optm" role="menu"><button role="menuitem" data-dn="mb" data-a="dcolb">‹ Volver</button><p class="og">Añadir a una colección</p>`
       + cn.map((n,i) => { const on = (cols[n]||[]).includes(g.id); return `<button role="menuitemcheckbox" aria-checked="${on}" data-dn="c${i}" data-c="${escA(n)}"><span class="ck">${on ? '✓' : ''}</span>${escA(n)}</button>`; }).join('')
       + `<div class="dnew"><input id="dcn" data-dn="dcn" type="text" maxlength="30" placeholder="Nueva colección" aria-label="Nombre de la nueva colección" autocomplete="off" value="${escA(dcv)}"><button data-dn="dcc" data-a="dcolnew">Crear</button></div></div>`;
@@ -71,7 +71,7 @@ function renderDet0(){
     .filter(q => !cf || (cols[cf] || []).includes(q.id));
   const tag = [fam==='fam' ? 'Grupo familiar' : fam==='mine' ? 'Mis juegos' : '', cf].concat(S.onlyfav ? ['Favoritos'] : []).filter(Boolean).join(' · ');
   const side = list.length ? list.map(q => { const y = st(q.id), on = q.id===g.id, fm = FAM.has(q.id) ? 'Grupo familiar' : '', state = y.status==='installed' ? (fm ? `<span>${fm}</span>` : '') : y.status==='installing' ? dlLinea(q.id, y) : (fm ? `<span>${fm}</span>` : '');
-    return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${tsrc(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : '<p class="dnone">Ningún juego coincide.</p>';
+    return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${tsrc(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : sinFamilia() ? `<p class="dnone">${sinFamilia().d}</p>${sinFamilia().x==='familia' ? '<button class="dchip" data-dn="famb" data-v0="familia">Iniciar sesión</button>' : ''}` : '<p class="dnone">Ningún juego coincide.</p>';
   const fchip = (k, l) => `<button class="dchip ${fk===k ? 'on' : ''}" data-dn="f-${k}" data-a="dfil${k}">${l}</button>`;
   const qv = String(S.q || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const art = BANNERS[g.id], bsrc = art || COVERS[g.id] || ''; prep(bsrc); const pi = SM.get(bsrc), banner = (pi && pi.url) || bsrc;
@@ -84,7 +84,7 @@ function renderDet0(){
   const orgBtn = `<div class="optw dsortw"><button class="btn round dsortb ${fam!=='all' || cf || S.onlyfav ? 'on' : ''}" data-dn="dorg" data-a="dorg" aria-label="Organizar juegos" aria-haspopup="menu" aria-expanded="${!!S.dorg}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>${orgm}</div>`;
   const hero = `<div class="dhero ${art ? 'art' : ''}"><img src="${banner}" alt="" decoding="async"><div class="dht"><div class="dev">${g.dev}</div><h1>${g.title}</h1></div></div>`;
   d.innerHTML = `<div class="dbg" aria-hidden="true"${pi && pi.bg ? ` style="background-image:url('${pi.bg}')"` : ''}></div>`
-  + `<aside class="dside"><div class="dsh"><button class="btn" data-dn="back" data-a="detclose">Inicio</button></div>`
+  + `<aside class="dside"><div class="dsh"><button class="btn" data-dn="back" data-a="detclose">Volver</button></div>`
   + `<div class="dsr"><label class="srch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" data-dn="dq" type="text" placeholder="Buscar juegos" aria-label="Buscar juegos" autocomplete="off" value="${qv}"></label>${orgBtn}</div>`
   + `<div class="dfil">${fchip('all','Todos')}${fchip('inst','Instalados')}${fchip('avail','No instalados')}</div>`
   + `<div class="dsc">${fk==='inst' ? 'Instalados' : fk==='avail' ? 'No instalados' : 'Todos'} (${list.length})${tag ? ' · ' + escA(tag) : ''}</div><div class="dsl">${side}</div></aside>`
@@ -99,11 +99,16 @@ function renderDet0(){
   + `<div class="dnote" role="status">${S.dtoast || S.toast || ''}</div>`
   + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard"><h3>Actividad reciente</h3><div class="dact"><div><p class="dsub">Tu partida</p><div class="dsi"><i></i><div><b>Sesión de juego</b><span>Última sesión: ${g.last}</span></div></div><div class="dsi"><i></i><div><b>Tiempo total</b><span>${g.hours} en tu cuenta</span></div></div></div>${ultimosLogros(g.id)}</div></div></div>`
   + columnaReal(g, u, t, pct) + '</div></div>';
-  d.dataset.gid = g.id;
+  d.dataset.gid = g.id; cuadrar(d.querySelector('.dinfo2 .optm'));
   const nl = d.querySelector('.dsl'), nm = d.querySelector('.dmainc');
   if (nl) nl.scrollTop = sT;
   if (nm) nm.scrollTop = same ? mT : 0;
   if (keep){ const el = d.querySelector(`[data-dn="${keep}"]`); if (el){ el.focus({preventScroll:true}); if (caret && (el.id==='dq' || el.id==='dcn')) try{ el.setSelectionRange(caret[0], caret[1]); }catch(e){} } }
+}
+/* Al ir a otra sección desde la ficha (por ejemplo, desde sus logros) la ficha se cierra del todo: antes seguía debajo y volvía a aparecer */
+function soltarDet(){
+  soltarMarco(); if (!S.det) return;
+  S.det = S.dmenu = S.dcolv = S.dorg = S.dabout = false; S.dtoast = ''; clearTimeout(dTo); const d = $('det'); d.hidden = true; d.classList.remove('out'); document.documentElement.classList.remove('det-on');
 }
 function openDet(){
   if (!current().id) return;
@@ -169,6 +174,7 @@ document.addEventListener('click', e => {
   }
   if (S.nmenu && !e.target.closest('.notifw')){ S.nmenu = false; renderNotif(); }
   if (S.fmenu && !e.target.closest('.notifw')){ S.fmenu = false; renderFriends(); }
+  if (S.pmenu && !e.target.closest('.pfw')){ S.pmenu = false; renderPerfil(); }
   const fr = e.target.closest('[data-fr]');
   if (fr){ pedirSteam('chat', fr.dataset.fr, 'Abriendo el chat en Steam…'); return; }
   if (S.lmenu && !e.target.closest('#lmenu')){ S.lmenu = false; renderLm(); }

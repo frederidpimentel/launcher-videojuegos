@@ -11,11 +11,18 @@ function repetir(now){
 }
 /* En una barra de búsqueda, A no abre nada: el cursor se queda ahí para escribir con el teclado */
 const enTexto = e => !!e && e.tagName==='INPUT';
+/* Solo cuentan los cambios: hay mandos con ejes que en reposo ya marcan un valor, y ocultarían el puntero para siempre */
+let botA = [], ejeA = null;
+function usado(p){
+  const b = p.buttons.map(x => !!(x && x.pressed)), e = [0,1,2,3].map(i => p.axes[i]||0), si = b.some((x,i) => x && !botA[i]) || (!!ejeA && e.some((x,i) => Math.abs(x-ejeA[i]) > .5)); botA = b;
+  if (!ejeA || si) ejeA = e; return si;
+}
 function poll(){
   try{
     if (!document.hasFocus()){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1}; bootPadHeld = true; requestAnimationFrame(poll); return; }
     const p = padNow();
     if (p){
+      if (usado(p)) ponerModo('mando', p);
       const now = { l:p.buttons[14]?.pressed || p.axes[0]<-.6, r:p.buttons[15]?.pressed || p.axes[0]>.6, a:p.buttons[0]?.pressed, x:p.buttons[2]?.pressed, y:p.buttons[3]?.pressed, u:p.buttons[12]?.pressed || p.axes[1]<-.6, d:p.buttons[13]?.pressed || p.axes[1]>.6, b:p.buttons[1]?.pressed, o:p.buttons[9]?.pressed };
       if (padTest && !boot){ padShow(p, performance.now()); pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1}; requestAnimationFrame(poll); return; }
       if (boot){
@@ -39,7 +46,7 @@ function poll(){
       }
       if (S.tro){
         const u = p.buttons[12]?.pressed || p.axes[1]<-.6, d = p.buttons[13]?.pressed || p.axes[1]>.6;
-        if (p.buttons[1]?.pressed && !pad.b) act('closetro');
+        if (p.buttons[1]?.pressed && !pad.b){ const o = menuOwner(); if (S.nmenu || S.fmenu || S.pmenu){ S.nmenu = S.fmenu = S.pmenu = false; renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.tmenu){ S.tmenu = false; renderTro(); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); } else act('closetro'); }
         else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); else revelar(); }
         else if (go.l) troNav('ArrowLeft');
         else if (go.r) troNav('ArrowRight');
@@ -60,7 +67,7 @@ function poll(){
         pad = {...now, b:p.buttons[1]?.pressed};
         requestAnimationFrame(poll); return;
       }
-      if (now.b && !pad.b){ const o = menuOwner(); if (S.lmenu){ S.lmenu = false; renderLm(); } else if (S.omenu){ S.omenu = false; renderOpt(); } else if (o){ S.menu = S.omenu = S.nmenu = S.fmenu = false; renderSort(); renderOpt(); renderNotif(); renderFriends(); o.focus({preventScroll:true}); } else if (S.view) viewBack(); }
+      if (now.b && !pad.b){ const o = menuOwner(); if (S.lmenu){ S.lmenu = false; renderLm(); } else if (S.omenu){ S.omenu = false; renderOpt(); } else if (o){ S.menu = S.omenu = S.nmenu = S.fmenu = S.pmenu = false; renderSort(); renderOpt(); renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.view) viewBack(); }
       if (go.l) dpad('ArrowLeft');
       if (go.r) dpad('ArrowRight');
       if (go.u) dpad('ArrowUp');

@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const steam = require('../src/main/steam'), { crear, kv, appinfo } = require('./steam-falso'), K = require('../src/main/kvbin'), { crearMedidor, leerRegistro } = require('../src/main/descargas');
+const steam = require('../src/main/steam'), { crear, kv, appinfo, trozos } = require('./steam-falso'), K = require('../src/main/kvbin'), { crearMedidor, leerRegistro } = require('../src/main/descargas');
 const { crearInstalador, crearAtajos, protonListo } = require('../src/main/instalar'), { elegir } = require('../src/main/ventanas');
 const dep = (size, o = {}) => ({ config: { oslist: 'windows', ...o }, manifests: { public: { gid: '1', size: String(size), download: String(size / 2) } } });
 const HK = { appid: 367521, common: { name: 'Hollow Knight', type: 'Game', oslist: 'windows,macos,linux' }, config: { installdir: 'Hollow Knight' }, depots: { 1: dep(9e9), 2: dep(8e9, { oslist: 'linux' }), 3: { dlcappid: '9', ...dep(5e9, { oslist: 'linux' }) }, 4: dep(1e9, { oslist: 'linux', language: 'french' }), branches: { public: { buildid: '1' } } } };
@@ -61,4 +61,31 @@ test('accesos directos: solo los pedidos y sin pisar otros', () => {
 });
 test('ventana de Steam que se trae al frente', () => {
   const l = [{ id: '1', titulo: 'Lista de amigos' }, { id: '2', titulo: 'Steam' }]; assert.equal(elegir(l, new Set(), false).id, '2'); assert.equal(elegir(l, new Set(['1', '2']), true).id, '2'); assert.equal(elegir([...l, { id: '3', titulo: 'Desinstalar' }], new Set(['1', '2']), true).id, '3');
+});
+
+test('appinfo repartido en 256 archivos, el formato de Steam desde finales de 2026', () => {
+  assert.equal(K.trozo(0), '00'); const f = crear(), d = f.root + '/appcache/appinfo'; fs.mkdirSync(d, { recursive: true });
+  for (const [n, b] of Object.entries(trozos({ 367521: HK, 2114740: B2, 5: L }, K.trozo))) fs.writeFileSync(path.join(d, n), b);
+  const a = K.paraInstalar(K.appinfo(f.root, '367521')); assert.deepEqual([a.dir, a.usa, a.tam, a.bajada], ['Hollow Knight', 'linux', 8e9, 4e9]); assert.equal(K.paraInstalar(K.appinfo(f.root, '2114740')).tam, 4e9); assert.equal(K.paraInstalar(K.appinfo(f.root, '5')).licencia, true);
+  const x = []; assert.equal(K.appinfo(f.root, '424242', m => x.push(m)), null); assert.equal(x.length, 2);
+});
+test('cancelar: borra solo esa descarga y deja Steam como estaba', async () => {
+  let m = montar('marcha'); await m.inst.instalar('367521'); const s = m.f.root + '/steamapps'; m.f.w(s + '/downloading/367521/a/b', 'x'); m.f.w(s + '/downloading/state_367521_367522.patch', 'x'); m.f.w(s + '/downloading/774361/c', 'x'); fs.mkdirSync(s + '/common/Hollow Knight/vacia', { recursive: true });
+  assert.deepEqual(await m.inst.cancelar('367521'), { ok: true }); assert.deepEqual(m.ordenes, ['-shutdown', '-silent']); for (const q of ['/appmanifest_367521.acf', '/downloading/367521', '/downloading/state_367521_367522.patch', '/common/Hollow Knight']) assert.equal(fs.existsSync(s + q), false, q); assert.ok(fs.existsSync(s + '/downloading/774361/c'));
+  m = montar('nunca', { vivo: false }); fs.writeFileSync(m.acf, m.f.acf(367521, 'Hollow Knight', { flags: 1026 }).replace('"SizeOnDisk"', '"installdir"\t\t"Mío"\n\t"SizeOnDisk"')); m.f.w(m.f.root + '/steamapps/common/Mío/mod.txt', 'x'); assert.deepEqual(await m.inst.cancelar('367521'), { ok: true }); assert.deepEqual(m.ordenes, []); assert.ok(fs.existsSync(m.f.root + '/steamapps/common/Mío/mod.txt'), 'nunca borra archivos del juego');
+  m = montar('marcha'); assert.equal((await m.inst.cancelar('1145360')).error, 'completo'); assert.ok(fs.existsSync(m.f.root + '/steamapps/appmanifest_1145360.acf')); assert.deepEqual(m.ordenes, []);
+  m = montar('marcha', { jugando: true }); assert.equal((await m.inst.cancelar('774361')).error, 'jugandoC');
+  m = montar('nunca'); const p = m.inst.instalar('367521'); await new Promise(r => setTimeout(r, 300)); assert.deepEqual(await m.inst.cancelar('367521'), { ok: true }); assert.equal((await p).error, 'cancelado'); assert.equal(fs.existsSync(m.acf), false);
+});
+test('reposo: con descargas espera y se suspende al terminar; si vuelve alguien, no', async () => {
+  const { crearEnergia } = require('../src/main/energia'); let l = [], activo = true, b = 0; const o = [], correr = async (c, a) => { o.push(c + ' ' + a.at(-1)); return { ok: true, t: activo ? '(true,)' : '(false,)' }; }, bloqueo = { poner: () => { b++; }, quitar: () => { b = 0; } }, e = crearEnergia({ descargas: () => l, bloqueo, correr, paso: 20 }), z = ms => new Promise(r => setTimeout(r, ms));
+  assert.deepEqual(await e.reposo(), { ok: true, modo: 'suspender' }); assert.deepEqual(o, ['systemctl suspend']); o.length = 0;
+  l = [{ fase: 'descargando' }]; assert.equal((await e.reposo()).modo, 'descargando'); await z(70); assert.ok(!o.includes('systemctl suspend') && b === 1); l = []; await z(60); assert.equal(o.at(-1), 'systemctl suspend'); assert.deepEqual([e.esperando, b], [false, 0]); o.length = 0;
+  l = [{ fase: 'descargando' }]; await e.reposo(); activo = false; await z(60); assert.equal(e.esperando, false); l = []; await z(60); assert.ok(!o.includes('systemctl suspend'));
+});
+test('imágenes propias y fondos: nombres seguros, vídeo por trozos y Wallpaper Engine', async () => {
+  const { crearFondos } = require('../src/main/fondos'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'fo-')), x = crearFondos({ dir: d }), j = 'data:image/jpeg;base64,' + Buffer.from('hola').toString('base64');
+  assert.ok(x.guardar('7', 'banner', j)); assert.equal(fs.readFileSync(x.ruta('7', 'banner'), 'utf8'), 'hola'); for (const [i, t, q] of [['../7', 'banner', j], ['7', '../x', j], ['7', 'banner', 'data:text/html,x'], ['7', 'constructor', j]]) assert.equal(x.guardar(i, t, q), false); x.quitar('7', 'banner'); assert.equal(x.ruta('7', 'banner'), null);
+  const s = d + '/steamapps', c = s + '/workshop/content/431960/11'; fs.mkdirSync(c, { recursive: true }); fs.writeFileSync(c + '/v.mp4', '0123456789'); fs.writeFileSync(c + '/project.json', JSON.stringify({ type: 'video', file: 'v.mp4', title: 'Lluvia', preview: '../../x.jpg' })); fs.mkdirSync(c + '2'); fs.writeFileSync(c + '2/project.json', JSON.stringify({ type: 'scene', file: 'scene.json' }));
+  assert.deepEqual(x.wallpaperEngine([s]), [{ i: 0, n: 'Lluvia' }]); assert.equal(x.deWe(0).im, null); assert.ok(x.ponerVideo(x.deWe(0).v)); const r = x.servirVideo('bytes=2-4'); assert.equal(r.status, 206); assert.equal(r.headers.get('content-range'), 'bytes 2-4/10'); assert.equal(await r.text(), '234'); assert.equal(x.servirVideo('bytes=99-').status, 416); assert.equal(x.ponerVideo('/etc/passwd'), false); x.ponerVideo(null); assert.equal(x.video(), null);
 });

@@ -27,7 +27,9 @@ function leerKv(b, pos = 0, claves = null){
 }
 const esObj = v => !!v && typeof v === 'object';
 
-/* ===== appinfo.vdf: lo que Steam sabe de cada juego sin preguntar a nadie ===== */
+/* ===== appinfo: lo que Steam sabe de cada juego sin preguntar a nadie =====
+   Hasta finales de 2026 era un solo archivo (appcache/appinfo.vdf, versiones 27 a 29). Desde entonces (versión 42) son 256 archivos en
+   appcache/appinfo/, repartidos por el identificador del juego. Se leen los dos. */
 let indice = { f: '', t: 0, m: null, claves: null, cab: 0 };
 function abrirIndice(f){
   const t = fs.statSync(f).mtimeMs; if (indice.f === f && indice.t === t) return indice;
@@ -43,12 +45,30 @@ function abrirIndice(f){
   while (p + 8 <= fin){ const id = b.readUInt32LE(p); if (!id) break; const tam = b.readUInt32LE(p + 4); m.set(String(id), [p + 8, tam]); p += 8 + tam; }
   return indice = { f, t, m, claves, cab };
 }
-function appinfo(root, id){
-  try {
-    const f = path.join(root, 'appcache/appinfo.vdf'), ix = abrirIndice(f), e = ix.m.get(String(id)); if (!e) return null;
-    const h = fs.openSync(f, 'r'), b = Buffer.alloc(e[1]); try { fs.readSync(h, b, 0, e[1], e[0]); } finally { fs.closeSync(h); }
-    const o = leerKv(b.subarray(ix.cab), 0, ix.claves); return o.appinfo || o;
-  } catch { return null; }
+function deUnArchivo(root, id){
+  const f = path.join(root, 'appcache/appinfo.vdf'), ix = abrirIndice(f), e = ix.m.get(String(id)); if (!e) return null;
+  const h = fs.openSync(f, 'r'), b = Buffer.alloc(e[1]); try { fs.readSync(h, b, 0, e[1], e[0]); } finally { fs.closeSync(h); }
+  return leerKv(b.subarray(ix.cab), 0, ix.claves);
+}
+/* Número de archivo de un juego: el último byte de la mezcla final de MurmurHash3 */
+function trozo(id){
+  let h = id >>> 0; h ^= h >>> 16; h = Math.imul(h, 0x85EBCA6B); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE35); h ^= h >>> 16;
+  return (h & 0xff).toString(16).padStart(2, '0');
+}
+/* Cabecera: once enteros (marca, universo, número de archivo, cuántos hay, juegos, tamaño del índice, textos, tamaño de los textos, tamaño de los datos y dos huellas). Después, el índice, los nombres y los datos de cada juego */
+function deTrozos(root, id){
+  const b = fs.readFileSync(path.join(root, 'appcache/appinfo', `appinfo_${trozo(+id)}.vdf`)), n = i => b.readUInt32LE(i * 4);
+  if (n(0) !== 0x0756442A) throw new Error('formato desconocido');
+  const juegos = n(4), tamIndice = n(5), textos = n(6), tamTextos = n(7), aTextos = 44 + tamIndice, aDatos = aTextos + tamTextos; let p = 44, e = null;
+  for (let i = 0; i < juegos && p + 16 <= aTextos; i++){ if (b.readUInt32LE(p) === +id){ e = [aDatos + b.readUInt32LE(p + 4), b.readUInt32LE(p + 8)]; break; } p += 16 + b.readUInt32LE(p + 12); }
+  if (!e) return null;
+  const claves = []; for (let q = aTextos, i = 0; i < textos && q < aDatos; i++){ const f = b.indexOf(0, q); claves.push(b.toString('utf8', q, f)); q = f + 1; }
+  return leerKv(b.subarray(e[0] + 20, e[0] + e[1]), 0, claves);     /* los datos empiezan con su huella, de 20 bytes */
+}
+/* Devuelve los datos del juego o null. fallo(motivo): para el informe de problemas */
+function appinfo(root, id, fallo = () => {}){
+  for (const [n, f] of [['nuevo', deTrozos], ['antiguo', deUnArchivo]]) try { const o = f(root, id); if (o) return o.appinfo || o; fallo(n + ': el juego no figura'); } catch (e){ fallo(n + ': ' + (e.code || e.message)); }
+  return null;
 }
 
 /* Lo necesario para instalar: carpeta, sistemas, licencia propia y tamaños. windows: usar la versión de Windows (con Proton) */
@@ -73,4 +93,4 @@ function logrosLocales(root, id){
   } catch { /* Steam no lo ha guardado todavía */ }
   return out;
 }
-module.exports = { leerKv, appinfo, paraInstalar, logrosLocales };
+module.exports = { leerKv, appinfo, trozo, paraInstalar, logrosLocales };

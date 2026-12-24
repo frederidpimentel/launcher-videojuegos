@@ -11,12 +11,14 @@ const entidades = t => t.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => { if (e[0] 
 const limpio = t => entidades(String(t || '').replace(/<[^>]*>/g, ' ')).replace(/[<>]/g, '').replace(/"/g, '”').replace(/\s+/g, ' ').replace(/ ([.,;:!?])/g, '$1').trim();
 const esImagen = u => /^https:\/\/[\w.-]+\.(steamstatic\.com|akamaihd\.net|steamcontent\.com)\//.test(u || '') ? u : '';
 
+/* Espacio que pide el juego en sus requisitos, en texto («5 GB») */
+function espacio(d){ const m = JSON.stringify([d.pc_requirements, d.linux_requirements]).match(/(?:Almacenamiento|Storage|Disco duro|Hard (?:Drive|Disk)[^:]{0,12})[^\d]{0,40}(\d+(?:[.,]\d+)?)\s*(GB|MB)/i); return m ? `${m[1].replace('.', ',')} ${m[2].toUpperCase()}` : ''; }
 /* ===== Ficha corta de los juegos de la biblioteca ===== */
 function reducir(d){
   return {
     dev: limpio((d.developers || [])[0]), editor: limpio((d.publishers || [])[0]),
     fecha: limpio(d.release_date && d.release_date.date), generos: (d.genres || []).slice(0, 2).map(g => limpio(g.description)),
-    resumen: limpio(d.short_description), cats: (d.categories || []).map(c => +c.id).filter(Number.isFinite)
+    resumen: limpio(d.short_description), cats: (d.categories || []).map(c => +c.id).filter(Number.isFinite), tam: espacio(d)
   };
 }
 
@@ -58,7 +60,7 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
   let urgente = Promise.resolve();
   const consultar = id => json(`${TIENDA}api/appdetails?appids=${id}&l=spanish`).then(j => { const x = j && j[id]; return x && x.success && x.data ? x.data : null; });
   const traer = async id => {
-    const c = cache[id]; if (c && ahora() - c.t < DIAS) return c.d;
+    const c = cache[id]; if (c && ahora() - c.t < DIAS && (!c.d || 'tam' in c.d)) return c.d;
     try {
       await urgente.catch(() => {});
       const x = await consultar(id), d = x ? reducir(x) : null; cache[id] = { t: ahora(), d }; guardar(file, cache);
@@ -79,6 +81,9 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
     return out;
   }
   const deItem = (id, it) => { const b = it.best_purchase_option || {}, r = (it.reviews || {}).summary_filtered || {}; return { id, t: limpio(it.name), off: +b.discount_pct || 0, p: it.is_free ? 'Gratis' : limpio(b.formatted_final_price), p0: b.discount_pct ? limpio(b.formatted_original_price) : '', date: '', linux: !!(it.platforms || {}).steamos_native, rate: +r.percent_positive || 0, d: limpio((it.basic_info || {}).short_description) }; };
+  const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], fechaDe = s => { const f = new Date(s * 1000); return `${f.getDate()} ${MES[f.getMonth()]} ${f.getFullYear()}`; };
+  /* Nombres de las etiquetas de Steam en español */
+  const nombresEt = () => rato('etiquetas', async () => new Map((await json(TIENDA + 'tagdata/populartags/spanish')).map(t => [+t.tagid, limpio(t.name)])), 864e5).catch(() => new Map(GENEROS));
 
   async function buscar(params, n = 50){
     const u = new URL(TIENDA + 'search/results/'); for (const [k, v] of Object.entries({ query: '', start: 0, count: Math.max(25, n), category1: 998, infinite: 1, l: 'spanish', ...params })) u.searchParams.set(k, v);
@@ -120,19 +125,21 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
     const p = urgente.catch(() => {}).then(() => consultar(id)); urgente = p;
     return p.then(async x => {
       if (!x) return null;
-      const pr = x.price_overview || {}, req = JSON.stringify([x.pc_requirements, x.linux_requirements]), tam = (req.match(/(?:Almacenamiento|Storage|Disco duro)[^\d]{0,40}(\d+(?:[.,]\d+)?)\s*(GB|MB)/i) || []), rec = (x.recommendations || {}).total || 0;
+      const pr = x.price_overview || {}, rec = (x.recommendations || {}).total || 0;
       const g = { id, t: limpio(x.name), dev: limpio((x.developers || [])[0]), editor: limpio((x.publishers || [])[0]), d: limpio(x.short_description), tags: (x.genres || []).slice(0, 5).map(q => limpio(q.description)),
         date: limpio((x.release_date || {}).date), proximo: !!(x.release_date || {}).coming_soon, linux: !!(x.platforms || {}).linux, gratis: !!x.is_free, off: +pr.discount_percent || 0, p: x.is_free ? 'Gratis' : limpio(pr.final_formatted), p0: pr.discount_percent ? limpio(pr.initial_formatted) : '',
-        tam: tam[1] ? `${tam[1].replace('.', ',')} ${tam[2].toUpperCase()}` : '', resenas: rec, rate: 0, caps: Math.min(9, (x.screenshots || []).length), et: (x.genres || []).map(q => ETIQ[q.id]).filter(Boolean).slice(0, 2).join(',') };
+        tam: espacio(x), resenas: rec, rate: 0, caps: Math.min(9, (x.screenshots || []).length), et: (x.genres || []).map(q => ETIQ[q.id]).filter(Boolean).slice(0, 2).join(',') };
       detalles.set(id, { cab: esImagen(x.header_image), caps: (x.screenshots || []).slice(0, 9).map(s => [esImagen(s.path_thumbnail), esImagen(s.path_full)]) });
       try { const q = (await json(`${TIENDA}appreviews/${id}?json=1&language=all&purchase_type=all&num_per_page=0&l=spanish`)).query_summary || {}; if (q.total_reviews){ g.rate = Math.round(q.total_positive / q.total_reviews * 100); g.resenas = q.total_reviews; g.rateT = limpio(q.review_score_desc); } } catch { /* sin reseñas */ }
       return g;
     });
   });
 
-  async function deseos(ids){
+  /* fechas: cuándo se añadió cada juego. Los datos de más son para la vista de lista */
+  async function deseos(ids, fechas = {}){
     if (!ids.length) return [];
-    const m = new Map(); for (let i = 0; i < Math.min(ids.length, 500); i += 100) for (const [k, v] of await enriquecer(ids.slice(i, i + 100), { todo: true })) m.set(k, v); if (m.size) return ids.filter(i => m.has(i)).map(i => deItem(i, m.get(i))).filter(g => g.t);
+    const nom = await nombresEt(), mas = (i, it) => { const r = (it.reviews || {}).summary_filtered || {}, l = it.release || {}, s = +l.steam_release_date || 0; return { ...deItem(i, it), date: l.is_coming_soon ? limpio(l.custom_release_date_message) || (s ? fechaDe(s) : 'Próximamente') : s ? fechaDe(s) : '', sale: s, res: limpio(r.review_score_label), resenas: +r.review_count || 0, cent: it.is_free ? 0 : +(it.best_purchase_option || {}).final_price_in_cents || null, et: (it.tags || []).slice().sort((a, b) => (b.weight || 0) - (a.weight || 0)).map(t => nom.get(+t.tagid)).filter(Boolean).slice(0, 5), anad: +fechas[i] || 0, anadT: fechas[i] ? fechaDe(fechas[i]) : '' }; };
+    const m = new Map(); for (let i = 0; i < Math.min(ids.length, 500); i += 100) for (const [k, v] of await enriquecer(ids.slice(i, i + 100), { todo: true })) m.set(k, v); if (m.size) return ids.filter(i => m.has(i)).map(i => mas(i, m.get(i))).filter(g => g.t);
     const out = []; for (const i of ids.slice(0, 12)){ const g = await juego(i).catch(() => null); if (g) out.push(g); } return out;
   }
 

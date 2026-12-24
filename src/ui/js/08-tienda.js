@@ -20,14 +20,14 @@ function pintarTienda(){
   const v = $('view'), ae = v.contains(document.activeElement) ? document.activeElement : null, k = ae && ae.dataset.k, y = window.scrollY, xs = [...v.querySelectorAll('.vrow')].map(r => r.scrollLeft);
   if (S.sg) v.innerHTML = gameBody(S.sg); else { const b = $('vbody'); if (!b) return; b.innerHTML = storeBody(); }
   v.querySelectorAll('.vrow').forEach((r,i) => { if (xs[i]) r.scrollLeft = xs[i]; });
-  if (k && !v.contains(document.activeElement)){ const e = [...v.querySelectorAll('[data-k]')].find(x => x.dataset.k===k) || (S.sg ? v.querySelector('[data-k="buy"],[data-k="back"]') : v.querySelector('.vbar .on') || $('sq')); if (e) e.focus({preventScroll:true}); }
+  if (k && !v.contains(document.activeElement)){ const e = [...v.querySelectorAll('[data-k]')].find(x => x.dataset.k===k) || (S.sg ? v.querySelector('[data-k="buy"],[data-k="back"]') : v.querySelector('.vbar .on') || $('sq')); if (e){ e.focus({preventScroll:true}); if (e.id==='wq') e.setSelectionRange(e.value.length, e.value.length); } }
   window.scrollTo({top:y, behavior:'instant'}); vfades(); viewGlow();
 }
 /* Color de la luz para un juego de la tienda: se calcula de su imagen la primera vez que el marco pasa por él */
 function luzTienda(id){ if (TGLOW[id]!==undefined) return; TGLOW[id] = ''; colorImg(`tienda/${id}/cabecera`).then(c => { TGLOW[id] = c || AZUL; if (S.view==='store') viewGlow(); }); }
 const mio = id => GAMES.some(g => g.id===id), wish = id => (APIS.deseos || []).includes(id);
 const priceH = g => `<span class="vpr">${g.off ? `<span class="off">−${g.off} %</span><s>${g.p0}</s>` : ''}<b>${g.p || (g.date ? g.date.toLowerCase() : 'Próximamente')}</b></span>`;
-const scard = (g, p) => `<button class="vcard${p ? ' p' : ''}" data-x="game:${g.id}" data-k="${p ? 'p' : 'c'}-${g.id}" data-gid="${g.id}"><span class="fimg"><img src="tienda/${g.id}/${p ? 'portada' : 'cabecera'}" alt="" draggable="false" loading="lazy">${mio(g.id) ? '<span class="own">En tu biblioteca</span>' : wish(g.id) ? '<span class="own">En tu lista</span>' : ''}</span><span class="vct">${g.t}</span>${priceH(g)}</button>`;
+const scard = (g, p) => `<button class="vcard${p ? ' p' : ''}" data-x="game:${g.id}" data-k="${p ? 'p' : 'c'}-${g.id}" data-gid="${g.id}"><span class="fimg"><img src="tienda/${g.id}/${p ? 'portada' : 'cabecera'}" alt="" draggable="false" loading="lazy">${mio(g.id) ? '<span class="own">En tu biblioteca</span>' : wish(g.id) ? '<span class="own">En la lista de deseos</span>' : ''}</span><span class="vct">${g.t}</span>${priceH(g)}</button>`;
 const SF = [['home','Destacados'],['exp','Explorar'],['new','Novedades'],['off','Ofertas'],['rec','Recomendados']];
 const ESQ = p => `<div class="vcard${p ? ' p' : ''} esq" aria-hidden="true"><span class="fimg"></span><span class="vct">&nbsp;</span></div>`;
 const cargando = n => `<div class="vgrid" role="status" aria-label="Cargando">${ESQ().repeat(n)}</div>`;
@@ -57,7 +57,7 @@ function storeBody(){
   if (f==='new') return rejilla('Novedades', pide('new','lista','novedades'), 'No hay novedades.');
   if (f==='off') return rejilla('Ofertas', pide('off','lista','ofertas'), 'No hay ofertas ahora mismo.');
   if (f==='rec') return GAMES.some(g => parseFloat(g.hours)>=1) ? rejilla('Recomendados según lo que más juegas', pide('rec','recomendados'), 'Todavía no hay recomendaciones.') : `<div class="vres"><h2>Recomendados</h2><p class="vempty">${APIS.conectada ? 'Cuando juegues un poco, aquí verás juegos parecidos.' : 'Conecta tu cuenta en Ajustes › Cuenta para recibir recomendaciones según lo que juegas.'}</p></div>`;
-  if (f==='wish') return APIS.conectada ? rejilla('Lista de deseos', pide('wish'+(APIS.deseos||[]).join(), 'deseos'), 'Tu lista de deseos de Steam está vacía o es privada.') : '<div class="vres"><h2>Lista de deseos</h2><p class="vempty">Conecta tu cuenta en Ajustes › Cuenta para ver tu lista de deseos de Steam.</p></div>';
+  if (f==='wish') return wishBody();
   const c = pide('inicio','inicio'); if (c.err) return fallo;
   if (!c.v) return `<div class="vhero esq" aria-hidden="true"><div class="vhb"></div></div><section class="vsec"><h2>Cargando la tienda…</h2><div class="vrow">${ESQ().repeat(5)}</div></section>`;
   const v = c.v, l = HERO(), g = l[heroI = Math.min(heroI, Math.max(0, l.length-1))], sec = (t, x, p) => x && x.length ? `<section class="vsec"><h2>${t}</h2><div class="vrow" data-z="row">${x.slice(0,20).map(y => scard(y, p)).join('')}</div></section>` : '';

@@ -4,7 +4,7 @@ let DISCO = null, VERSION = '', STEAM = false;
 let abierto = false;
 const GAMES = [], COVERS = {}, STEAMCOV = {}, BANNERS = {}, INFO = {}, FICHA = {}, FEATS = {}, AGO = {}, BOUGHT = [], FAM = new Set(), NOTIFS = [], FRIENDS = [];
 /* Azul de Steam: color del launcher cuando no hay ningún juego elegido */
-const AZUL = 'rgba(26,140,222,.42)';
+const AZUL0 = 'rgba(26,140,222,.42)'; let AZUL = AZUL0;                 /* con un fondo de pantalla propio pasa a ser su color */
 /* «Ningún juego»: evita casos especiales cuando la biblioteca está vacía */
 const NULO = {id:'', title:'', dev:'', size:'—', hours:'—', last:'—', glow:AZUL};
 const ICON = {
@@ -16,3 +16,6 @@ const ICON = {
 };
 const TIERS = {plat:['Trofeo','#1a9fff'], dlc:['Trofeo de DLC','#a970ff']};
 const capSrc = id => BANNERS[id] || COVERS[id];
+/* Banner e imagen de logros: los que haya puesto el usuario o, si no, los de Steam */
+const imagenDe = (id, tipo, datos = S) => { const v = ((datos.imgs || {})[id] || {})[tipo]; return v ? `mia/${id}/${tipo}?v=${v}` : `arte/${id}/${tipo}`; };
+const cabDe = id => imagenDe(id, 'cabecera');

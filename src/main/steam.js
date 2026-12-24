@@ -86,7 +86,7 @@ function scan(home){
     for (const f of files){
       const g = readManifest(path.join(d, f)); if (!g || (games.has(g.id) && games.get(g.id).installed)) continue;
       const p = play[g.id] || { min: 0, last: 0 };
-      games.set(g.id, { ...g, dir: d, minutes: p.min, last: Math.max(p.last, g.last), family: !!(acc && g.owner && g.owner !== acc.id64) });
+      games.set(g.id, { ...g, dir: d, minutes: p.min, last: Math.max(p.last, p.min > 0 ? g.last : 0), family: !!(acc && g.owner && g.owner !== acc.id64) });
     }
   }
   return { found: true, root, account: acc, dirs, games: [...games.values()] };

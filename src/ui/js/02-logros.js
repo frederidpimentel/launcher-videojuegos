@@ -43,7 +43,7 @@ function orderedTro(id){
   return l;
 }
 function tsortW(opts, cur, key){
-  return `<div class="sortw tsw"><button class="sortb" data-a="tsortmenu" aria-label="Ordenar logros" aria-haspopup="true" aria-expanded="${!!S.tmenu}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button><div class="sortm" ${S.tmenu?'':'hidden'}>${opts.map(([k,l]) => `<button data-ts="${key}:${k}" class="${cur===k?'on':''}">${l}</button>`).join('')}</div></div>`;
+  return `<div class="sortw tsw"><button class="btn round sortb" data-a="tsortmenu" aria-label="Ordenar logros" aria-haspopup="true" aria-expanded="${!!S.tmenu}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button><div class="sortm" ${S.tmenu?'':'hidden'}>${opts.map(([k,l]) => `<button data-ts="${key}:${k}" class="${cur===k?'on':''}">${l}</button>`).join('')}</div></div>`;
 }
 function troSet(i, still){
   const rows = [...document.querySelectorAll('.trow')];
@@ -82,7 +82,7 @@ function renderAll(){
   const ri = (icon, v, label) => `<span class="ri" title="${label}" aria-label="${v} ${label}">${icon}<b>${v}</b></span>`;
   const rows = orderedGames().map((g,i) => {
     const [n, t] = achOf(g.id), p = pctOf(n, t);
-    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="arte/${g.id}/cabecera" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri"></span>${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
+    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri"></span>${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de todos los juegos">
     <div class="tbeam"></div>
@@ -93,7 +93,7 @@ function renderAll(){
         <div class="tsum"><span class="ttot"><em>Total</em><b>${un + cnt()}</b></span>${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(k), 'Trofeos')).join('')}${tsItem(MD('#fff',40), un, 'Logros')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Juegos con logros">${rows || '<p class="empty">Aquí aparecerán tus juegos cuando los juegues por primera vez.</p>'}</div>
-      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Intro</kbd>Abrir juego</span><span><kbd>Esc</kbd>Volver</span><span class="tnote"></span>${tsortW(TSA, S.tsortA||'recent', 'A')}<button class="btn" data-a="closetro">Volver</button></div>
+      <div class="tf">${pista(['↑','↓'],['dv'],'Navegar')}${pista(['Intro'],['a'],'Abrir juego')}${pista(['Esc'],['b'],'Volver')}<span class="tnote"></span>${tsortW(TSA, S.tsortA||'recent', 'A')}<button class="btn" data-a="closetro">Volver</button></div>
     </div></div>`;
   if (troNavF){ troNavF = false; const nb = document.querySelector('.nav [data-a="tall"]'); if (nb) nb.focus({preventScroll:true}); el.classList.add('away'); }   /* al entrar, el marco se queda en la pestaña */
   else $('tscr').focus();

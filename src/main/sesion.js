@@ -37,17 +37,43 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
       w.loadURL(real(TIENDA + 'login/?redir=&redir_ssl=1')).catch(() => {});
     });
   }
+  const conSesion = () => ({ credentials: 'include', signal: AbortSignal.timeout(15000) });
+  async function sessionid(){
+    let c = await galleta('sessionid');
+    if (!c){ const v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); await ses.cookies.set({ url: real(TIENDA), name: 'sessionid', value: v, secure: !base }); c = { value: v }; }
+    return c.value;
+  }
+  /* Juegos que presta el grupo familiar. Se pide a la tienda una credencial de corta duración; no se guarda ni sale de esta función.
+     Devuelve { ok, grupo, l } */
+  async function familia(yo){
+    const s = await activa(); if (!s) return { ok: false, error: 'sesion' };
+    const pedir = async (u, q) => { const x = new URL(u); for (const [k, v] of Object.entries(q || {})) x.searchParams.set(k, v); const r = await ses.fetch(real(x.toString()), conSesion()); if (!r.ok) throw new Error('respuesta ' + r.status); return r.json(); };
+    try {
+      const t = ((await pedir(TIENDA + 'pointssummary/ajaxgetasyncconfig')).data || {}).webapi_token; if (!t) return { ok: false, error: 'sesion' };
+      const g = (await pedir('https://api.steampowered.com/IFamilyGroupsService/GetFamilyGroupForUser/v1/', { access_token: t })).response || {}; if (!g.family_groupid || g.is_not_member_of_any_group) return { ok: true, grupo: false, l: [] };
+      const l = ((await pedir('https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/', { access_token: t, family_groupid: g.family_groupid, include_own: 'true', include_excluded: 'false', include_free: 'false', language: 'spanish' })).response || {}).apps || [];
+      return { ok: true, grupo: true, l: l.filter(a => /^\d{1,10}$/.test(String(a.appid)) && a.name && !(a.owner_steamids || []).map(String).includes(yo) && !a.exclude_reason && (!a.app_type || a.app_type === 1))
+        .map(a => ({ id: String(a.appid), name: String(a.name).replace(/[<>]/g, '').trim(), minutes: +a.rt_playtime || 0, last: +a.rt_last_played > 86400 ? +a.rt_last_played : 0, added: (+a.rt_time_acquired || 0) * 1000 })) };
+    } catch { return { ok: false, error: 'red' }; }             /* el error original puede llevar la dirección con la credencial: no se conserva */
+  }
+  /* Guarda el orden de la lista de deseos, como al arrastrar un juego en la web de Steam. ids: del primero al último */
+  async function ordenar(ids){
+    const s = await activa(); if (!s) return { ok: false, error: 'sesion' }; await sessionid();
+    let r; try { r = await ses.fetch(real(TIENDA + 'wishlist/action'), { ...conSesion(), method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8', 'x-valve-request-type': 'mutationAction' }, body: JSON.stringify({ m: 'Reorder', mp: [ids.map((id, i) => ({ appid: +id, priority: i + 1 }))] }) }); } catch { return { ok: false, error: 'red' }; }
+    if (r.status === 401 || r.status === 403) return { ok: false, error: 'sesion' };
+    let j = null; try { j = await r.json(); } catch { /* Steam respondió con una página */ }
+    return j && j.data && j.data.result === 1 ? { ok: true } : { ok: false, error: 'rechazo' };
+  }
   /* Añade o quita un juego de la lista de deseos, con la misma petición que hace el botón de la tienda */
   async function deseo(id, poner){
     const s = await activa(); if (!s) return { ok: false, error: 'sesion' };
-    let c = await galleta('sessionid');
-    if (!c){ const v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); await ses.cookies.set({ url: real(TIENDA), name: 'sessionid', value: v, secure: !base }); c = { value: v }; }
-    let r; try { r = await ses.fetch(real(`${TIENDA}api/${poner ? 'addtowishlist' : 'removefromwishlist'}`), { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest' }, body: new URLSearchParams({ sessionid: c.value, appid: String(id) }).toString() }); } catch { return { ok: false, error: 'red' }; }
+    const sid = await sessionid();
+    let r; try { r = await ses.fetch(real(`${TIENDA}api/${poner ? 'addtowishlist' : 'removefromwishlist'}`), { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest' }, body: new URLSearchParams({ sessionid: sid, appid: String(id) }).toString() }); } catch { return { ok: false, error: 'red' }; }
     if (r.status === 401 || r.status === 403) return { ok: false, error: 'sesion' };
     let j = null; try { j = await r.json(); } catch { /* Steam respondió con una página */ }
     return j && (j.success === true || j.success === 1) ? { ok: true } : { ok: false, error: 'rechazo' };
   }
   async function salir(){ await ses.clearStorageData(); await ses.cookies.flushStore(); }
-  return { leer, activa, entrar, deseo, salir };
+  return { leer, activa, entrar, deseo, familia, ordenar, salir };
 }
 module.exports = { crearSesion };

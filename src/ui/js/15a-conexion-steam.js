@@ -1,5 +1,5 @@
 /* Conexión con la API de Steam: logros, amigos, avisos y el panel de Ajustes › Cuenta */
-let APIS = {conectada:false}, claveMsg = '', probando = false;
+let APIS = {conectada:false}, FAMILIA = '', claveMsg = '', probando = false;
 const PRIV = 'En Steam, abre tu perfil › Editar perfil › Privacidad y pon «Detalles de los juegos» en público.';
 const ERR = {
   formato:'La clave tiene 32 caracteres: números y letras de la A a la F.', clave:'Steam rechazó la clave. Comprueba que esté completa y que siga activa.',
@@ -8,7 +8,7 @@ const ERR = {
   cuenta:'No sé qué cuenta de Steam usar. Inicia sesión en Steam en este PC.', disco:'No se pudo guardar la clave en el disco.'
 };
 const hacePoco = t => { const m = Math.floor((Date.now()-t)/6e4); return m<1 ? 'ahora mismo' : m<60 ? `hace ${m} min` : m<1440 ? `hace ${Math.floor(m/60)} h` : haceTxt(t/1000); };
-/* Avisos propios: instalaciones terminadas y logros conseguidos */
+/* Avisos propios: descargas y logros conseguidos */
 function avisar(g, m, datos = S){ const t = Date.now(); (datos.avisos = datos.avisos || []).unshift({id:`${t}-${g}-${datos.avisos.length}`, g, m, ts:t}); datos.avisos.length = Math.min(20, datos.avisos.length); }
 /* Al conectar, el perfil neutro pasa a ser el de Steam: nombre y foto */
 function ponerPerfil(c){
@@ -19,6 +19,7 @@ function ponerPerfil(c){
 }
 function ponerApi(p, datos){
   ponerPerfil(p.cuenta);
+  const orden = ordenAntes && APIS.deseos; FAMILIA = p.familia || '';
   const a = APIS = p.api || {conectada:false}, logros = a.logros || {};
   for (const id of Object.keys(LOG)) if (!logros[id]) delete LOG[id];
   for (const [id, l] of Object.entries(logros)){
@@ -28,6 +29,7 @@ function ponerApi(p, datos){
     if (nuevos.length>3) avisar(id, `${nuevos.length} logros desbloqueados`, datos); else nuevos.forEach(x => avisar(id, 'Logro desbloqueado: ' + x.n, datos));
     if (nuevos.length && l.every(x => x.ok)) avisar(id, 'Trofeo conseguido: Cien por ciento', datos);
   }
+  if (orden) a.deseos = orden;                               /* se está ordenando la lista ahora mismo */
   FRIENDS.length = 0;
   const COL = ['#f6c177','#eb6f92','#9ccfd8','#c4a7e7','#a3d9a5','#f0a58f'];
   [...(a.amigosLista || [])].sort((x,y) => x.s==='off' && y.s==='off' ? y.t-x.t : x.n.localeCompare(y.n,'es')).forEach(f => FRIENDS.push({id:f.id, n:f.n, s:f.s, g:f.jid, gn:f.j || 'un juego', w:f.t ? haceTxt(f.t) : '', c:COL[+f.id.slice(-2) % COL.length], img:f.foto ? 'amigo/'+f.foto : ''}));
@@ -61,7 +63,7 @@ function panelSteam(){
     `<label class="srch skey"><input id="skey" data-k="skey" type="password" maxlength="64" placeholder="Clave de la API de Steam" aria-label="Clave de la API de Steam" autocomplete="off" spellcheck="false"></label>` + vbtn('conectar', probando ? 'Comprobando…' : 'Conectar') + vbtn('clave', 'Obtener clave'));
   const n = Object.values(LOG).filter(l => l.length).length;
   return vrow('Conexión con Steam', a.error ? ERR[a.error] : a.trabajando ? 'Leyendo tu biblioteca y tus logros…' : `${GAMES.length} juegos, ${n} con logros. Última sincronización: ${a.t ? hacePoco(a.t) : 'nunca'}.`, vbtn('sincro', 'Sincronizar') + vbtn('desconectar', 'Desconectar'))
-    + vrow('Sesión de la tienda', sesionT ? 'Iniciada. Puedes cambiar tu lista de deseos desde la Tienda del launcher.' : 'Hace falta para añadir o quitar juegos de tu lista de deseos desde aquí. Steam pide iniciar sesión en su página oficial.', sesionT ? vbtn('salirT', 'Cerrar sesión') : vbtn('entrarT', 'Iniciar sesión'));
+    + vrow('Sesión de la tienda', sesionT ? `Iniciada. ${FAMILIA==='ok' ? `Grupo familiar: ${FAM.size} juegos compartidos.` : FAMILIA==='nogrupo' ? 'Esta cuenta no está en un grupo familiar.' : 'Puedes cambiar tu lista de deseos desde aquí.'}` : 'Hace falta para ver los juegos de tu grupo familiar y para cambiar tu lista de deseos. Se inicia en la página oficial de Steam.', sesionT ? vbtn('salirT', 'Cerrar sesión') : vbtn('entrarT', 'Iniciar sesión'));
 }
 /* Redibuja el panel sin perder lo que se esté escribiendo */
 function panelUsuario(){ const i = $('skey'), v = i ? i.value : ''; renderPanel(); const n = $('skey'); if (n) n.value = v; }

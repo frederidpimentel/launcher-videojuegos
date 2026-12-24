@@ -14,6 +14,8 @@ function panelBody(k){
     + vrow('Preguntar quién juega al abrir','Si lo desactivas, el launcher entra directo a Juegos.', vtog('askp', cfg('askp'))); }
   if (k==='look') return `<h2>Pantalla</h2><p class="lead">Los cambios se ven al momento.</p>`
     + vrow('Animación de entrada','Las estelas que dibujan el mando al abrir.', vbtn('intro','Ver') + vtog('intro', cfg('intro')))
+    + vrow('Fondo de pantalla', S.fondo ? S.fondo.t==='video' ? 'Vídeo. Se detiene solo cuando juegas.' : 'Imagen tuya.' : 'Una imagen o un vídeo de tu PC, detrás de toda la interfaz.', (S.fondo ? `<img class="vfon" src="${fondoImg()}" alt="">` : '') + vbtn('fondo', S.fondo ? 'Cambiar' : 'Elegir') + (S.fondo ? vbtn('sinfondo', 'Quitar') : ''))
+    + (S.fondo ? vrow('Colores del fondo','La interfaz toma sus colores del fondo.', vtog('fondoCol', cfg('fondoCol'))) + vrow('Oscurecer el fondo','Para que los textos se lean bien.', vseg('fondoOsc', cfg('fondoOsc'), [['poco','Poco'],['medio','Medio'],['mucho','Mucho']])) : '')
     + vrow('Color de fondo según el juego','El resplandor toma el tono de la portada.', vtog('glowbg', cfg('glowbg')))
     + vrow('Portadas por fila en Biblioteca','', vseg('cols', cfg('cols'), [[5,'5'],[6,'6'],[7,'7'],[8,'8']]))
     + vrow('Reducir animaciones','Quita transiciones y brillos en movimiento.', vtog('calm', cfg('calm')))
@@ -21,21 +23,21 @@ function panelBody(k){
   if (k==='snd') return `<h2>Sonido</h2><p class="lead">Sonidos al navegar por el launcher.</p>`
     + vrow('Sonidos de la interfaz','También con la tecla M.', vtog('snd', S.snd!==false))
     + vrow('Volumen','', `<button class="vstep" data-x="vol:-10" data-k="vol-" aria-label="Bajar volumen">−</button><div class="vlev"><i style="width:${cfg('vol')}%"></i></div><span class="vval">${cfg('vol')} %</span><button class="vstep" data-x="vol:10" data-k="vol+" aria-label="Subir volumen">+</button>`)
-    + `<div class="vr" data-z="p" style="grid-template-columns:1fr"><div><b>Paquete de sonidos</b><span>Elige uno para oírlo.</span></div><div class="vctl" style="justify-content:flex-start">${vseg('pack', S.pack||'suave', SND.packKeys.map(p => [p, SND.PACKS[p].name.replace(/^\d+ · /,'')]))}</div></div>`
-    + vrow('Escuchar uno a uno','', [['nav','Navegar'],['ok','Confirmar'],['back','Volver'],['open','Abrir'],['play','Jugar'],['done','Instalado']].map(([v,l]) => vbtn('hear:'+v, l)).join(''));
+    + vrow('Escuchar uno a uno','', [['nav','Navegar'],['ok','Confirmar'],['open','Abrir'],['close','Cerrar'],['play','Jugar'],['done','Descargado']].map(([v,l]) => vbtn('hear:'+v, l)).join(''));
   if (k==='pad'){ const p = padNow(); return `<h2>Mando</h2><p class="lead" id="padst">${padText(p)}</p>`
-    + vrow('Nombres de los botones','', vseg('pads', cfg('pads'), [['xbox','A · B · X · Y'],['ps','✕ · ○ · □ · △']]))
+    + vrow('Nombres de los botones','', vseg('pads', cfg('pads'), [['auto','Automático'],['xbox','A · B · X · Y'],['ps','✕ · ○ · □ · △']]))
     + vrow('Probar botones','Mientras dura la prueba, el mando no mueve el launcher. Para salir, mantén pulsado el segundo botón (B u ○) o pulsa Esc.', vbtn('padtest', padTest ? 'Terminar' : 'Empezar'))
-    + `<div class="vpad"><div class="vpb">${PBN[cfg('pads')].map((b,i) => `<span data-pb="${i}">${b}</span>`).join('')}</div><div class="vst"><i data-st="0"></i></div><div class="vst"><i data-st="1"></i></div></div>`
+    + `<div class="vpad"><div class="vpb">${PBN[estiloPad()].map((b,i) => `<span data-pb="${i}">${b}</span>`).join('')}</div><div class="vst"><i data-st="0"></i></div><div class="vst"><i data-st="1"></i></div></div>`
     + vrow('Vibración','', vbtn('rumble','Probar vibración')); }
-  if (k==='disk'){ const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status)).sort((a,b) => sizeOf(b)-sizeOf(a)), av = GAMES.filter(g => st(g.id).status==='available'), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
-    const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id,'Cancelar') : x.status==='available' ? vbtn('inst:'+g.id,'Instalar') : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
+  if (k==='disk'){ const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status)).sort((a,b) => sizeOf(b)-sizeOf(a)), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
+    const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id,'Cancelar descarga') : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
     return `<h2>Almacenamiento</h2><p class="lead">${`${f(tot)} GB en juegos` + (DISCO ? ` · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : '')}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : 0}%"></i></div>`
-    + l.map(it).join('') + av.map(it).join(''); }
+    + (l.map(it).join('') || '<p class="vempty">No hay juegos instalados.</p>'); }
   return `<h2>Sistema</h2><p class="lead">Opciones del launcher en este PC.</p>`
     + vrow('Abrir al encender el PC','Arranca el launcher al iniciar sesión.', vtog('autostart', cfg('autostart')))
     + vrow('Añadir juegos nuevos solos','Vigila la carpeta steamapps y añade lo que instales.', vtog('autodl', cfg('autodl')))
     + vrow('Restablecer ajustes','No afecta a tus juegos, fijados ni colecciones.', vbtn('reset', S.rst ? '¿Seguro? Pulsa otra vez' : 'Restablecer'))
+    + vrow('Informe de problemas','Copia al portapapeles lo último que hizo el launcher con Steam, para poder enviarlo si algo falla. No lleva claves ni contraseñas.', vbtn('informe','Copiar'))
     + vrow('Versión','Beta 2', `<span class="vval">${VERSION}</span>`);
 }
 function renderPanel(){ const p = document.querySelector('.vpan'); if (!p) return; const k = p.contains(document.activeElement) ? document.activeElement.dataset.k : null; p.innerHTML = panelBody(S.sec); if (k){ const e = [...p.querySelectorAll('[data-k]')].find(x => x.dataset.k===k) || vfoc(p)[0]; if (e) e.focus({preventScroll:true}); } }
@@ -43,23 +45,24 @@ function setSec(k){ if (S.sec===k) return; S.sec = k; S.rst = false; padTest = f
 
 /* ===== Marco común de Tienda y Ajustes ===== */
 const vfoc = z => [...z.querySelectorAll('button:not(:disabled),input')].filter(e => e.offsetParent!==null);
-const vtab = () => document.querySelector(`.top [data-v="${S.view}"]`);
+const vtab = () => S.view==='perfil' ? $('avatar') : document.querySelector(`.top [data-v="${S.view}"]`);
 function stackView(l){ if (!reduce()) [...l].forEach((e,i) => e.animate([{opacity:0, translate:'0 22px'},{opacity:1, translate:'0 0'}], {duration:460, delay:Math.min(i,8)*45, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'})); }
 function viewGlow(){ const a = document.activeElement, k = S.view!=='store' ? '' : a && a.dataset && a.dataset.gid && $('view').contains(a) ? a.dataset.gid : S.sg || ''; if (!k){ ponerLuz(AZUL); return; } ponerLuz(TGLOW[k] || AZUL); if (!TGLOW[k]) luzTienda(k); }
 function renderView(anim){
   const v = $('view'), on = !!S.view; v.hidden = !on; document.documentElement.classList.toggle('view-on', on); $('sbtn').setAttribute('aria-expanded', S.view==='settings'); document.documentElement.classList.toggle('vdet', S.view==='store' && !!S.sg);
   if (!on){ v.innerHTML = ''; return; }
   if (S.view==='settings') v.innerHTML = `<div class="vset"><div class="vcol" data-col="1">${SECS.map(([k,l]) => `<button data-x="sec:${k}" data-k="${k}" class="${S.sec===k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="vpan">${panelBody(S.sec)}</div></div>`;
+  else if (S.view==='perfil') v.innerHTML = perfilBody();
   else if (S.sg) v.innerHTML = gameBody(S.sg);
   else v.innerHTML = `<div class="vbar" data-z="bar"><label class="srch"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" placeholder="Buscar en la tienda" aria-label="Buscar en la tienda" autocomplete="off" value="${escA(S.sq||'')}"></label>${SF.map(([k,l]) => `<button class="vchip${(S.sfil||'home')===k ? ' on' : ''}" data-x="fil:${k}" data-k="f-${k}">${l}</button>`).join('')}<span class="vright"><button class="vchip vic${S.sfil==='wish' ? ' on' : ''}" data-x="fil:wish" data-k="f-wish" aria-label="Lista de deseos" title="Lista de deseos">${STAR(false)}</button><button class="vchip vic" data-x="cart" data-k="f-cart" aria-label="Abrir el carrito en Steam" title="Abrir el carrito en Steam">${CARTSVG}</button></span></div><div id="vbody">${storeBody()}</div>`;
-  viewGlow(); vfades(); if (anim) stackView(S.view==='settings' ? v.querySelectorAll('.vcol button,.vpan>*') : S.sg ? v.querySelectorAll('.vinf>*,.vsec') : v.querySelectorAll('.vbar,.vhero,.vsec,.vres'));
+  viewGlow(); vfades(); if (anim) stackView(S.view==='settings' ? v.querySelectorAll('.vcol button,.vpan>*') : S.view==='perfil' ? v.children : S.sg ? v.querySelectorAll('.vinf>*,.vsec') : v.querySelectorAll('.vbar,.vhero,.vsec,.vres'));
 }
 function vfade(r){ const m = r.scrollWidth-r.clientWidth; r.style.setProperty('--fl', Math.min(90, r.scrollLeft)+'px'); r.style.setProperty('--fr', Math.min(90, Math.max(0, m-r.scrollLeft))+'px'); }
 function vfades(){ document.querySelectorAll('.vrow').forEach(vfade); }
 /* Al cerrar Ajustes se vuelve a la sección desde la que se abrió */
 function closeSet(){ if (S.vp==='store') setView('store'); else setFilter(S.vp || 'installed'); }
 function setView(k){
-  if (k==='settings' && S.view!=='settings') S.vp = S.view || S.filter;
+  soltarDet(); if (['settings','perfil'].includes(k) && !['settings','perfil'].includes(S.view)) S.vp = S.view || S.filter;
   if (S.tro){ S.tro = S.tall = S.from = false; troY = 0; renderTro(); }
   S.omenu = false; S.menu = false; S.toast = ''; S.view = k; S.sg = ''; S.sfil = 'home'; S.sq = ''; S.sec = S.sec || 'user'; S.rst = false; padTest = false;
   window.scrollTo({top:0, behavior:'instant'}); renderView(true);
@@ -71,6 +74,7 @@ function viewBack(){
   if (padTest){ padTest = false; renderPanel(); return; }
   if (S.sg){ const k = S.sgb; S.sg = ''; S.sgb = ''; renderView(true); const e = [...document.querySelectorAll('#view [data-k]')].find(x => x.dataset.k===k) || vtab(); e.focus({preventScroll:true}); if ($('view').contains(e)) e.scrollIntoView({block:'center', inline:'center', behavior:'instant'}); cr = null; snapT = performance.now()+520; viewGlow(); return; }
   if (S.view==='settings' && document.activeElement.closest && document.activeElement.closest('.vpan')){ vgo(document.querySelector('.vcol .on')); return; }
+  if (S.view==='perfil'){ closeSet(); const t = S.view ? vtab() : document.querySelector(`.nav [data-f="${S.filter}"]`); if (t) t.focus({preventScroll:true}); return; }
   if (document.activeElement!==vtab()){ vtab().focus({preventScroll:true}); toTop(); viewGlow(); } else if (S.view==='settings'){ closeSet(); const t = S.view ? vtab() : document.querySelector(`.nav [data-f="${S.filter}"]`); if (t) t.focus({preventScroll:true}); } else setFilter('installed'), document.querySelector('.nav [data-f="installed"]').focus({preventScroll:true});
 }
 function viewAct(x, el){
@@ -83,6 +87,16 @@ function viewAct(x, el){
   if (k==='cart'){ pedirSteam('carrito', undefined, 'Abriendo tu carrito en Steam…'); return; }
   if (k==='buy'){ pedirSteam('tienda', S.sg, 'Abriendo la página del juego en Steam…'); return; }
   if (k==='wish'){ cambiarDeseo(S.sg); return; }
+  if (k==='ir' || k==='log'){ setFilter('library'); S.sel = v; render(); openDet(); if (k==='log') act('trophies'); return; }
+  if (k==='chat'){ pedirSteam('chat', v, 'Abriendo el chat en Steam…'); return; }
+  if (k==='pfsteam'){ pedirSteam('perfil', undefined, 'Abriendo tu perfil en Steam…'); return; }
+  if (k==='wv'){ S.wv = v; save(); pintarTienda(); return; }
+  if (k==='ws'){ if ((S.ws||'rank')===v) S.wr = !S.wr; else { S.ws = v; S.wr = false; } save(); pintarTienda(); return; }
+  if (k==='wup' || k==='wdn'){ moverDeseo(v, (APIS.deseos||[]).indexOf(v)+(k==='wup' ? -1 : 1), k+'-'+v); return; }
+  if (k==='wq'){ const r = el.closest('.wr'), n = r.nextElementSibling || r.previousElementSibling, f = n && n.querySelector('.wrx'); if (f) f.focus({preventScroll:true}); cambiarDeseo(v, false); return; }
+  if (k==='fondo'){ openCover('0', 'fondo'); return; }
+  if (k==='sinfondo'){ quitarFondo(); re(); return; }
+  if (k==='informe'){ window.launcher.informe().then(() => vtoast('Informe copiado. Ya puedes pegarlo donde quieras.')); return; }
   if (k==='verbib'){ const id = S.sg; setFilter('library'); S.sel = id; render(); openDet(); return; }
   if (k==='cap'){ verCaptura(+v); return; }
   if (k==='reint'){ olvidarFallo(); pintarTienda(); return; }
@@ -99,13 +113,14 @@ function viewAct(x, el){
   if (k==='intro'){ setFilter('installed'); bootStart('intro'); return; }
   if (k==='tog' && v==='autostart'){ window.launcher.autoinicio(!cfg('autostart')).then(on => { setCfg('autostart', on); re(); }); return; }
   if (k==='tog'){ if (v==='snd'){ S.snd = S.snd===false; save(); if (S.snd) SND.play('ok'); } else setCfg(v, !cfg(v)); el.setAttribute('aria-checked', el.getAttribute('aria-checked')!=='true'); viewGlow(); return; }
-  if (k==='seg'){ const j = v.indexOf(':'), n = v.slice(0,j), q = v.slice(j+1); if (n==='pack'){ S.pack = q; save(); } else setCfg(n, n==='cols' ? +q : n==='h12' ? q==='true' : q); re(); return; }
+  if (k==='seg'){ const j = v.indexOf(':'), n = v.slice(0,j), q = v.slice(j+1); setCfg(n, n==='cols' ? +q : n==='h12' ? q==='true' : q); re(); return; }
   if (k==='vol'){ setCfg('vol', Math.max(0, Math.min(100, cfg('vol') + +v))); re(); return; }
   if (k==='hear'){ SND.play(v); return; }
   if (k==='padtest'){ padTest = !padTest; padHold = 0; re(); if (padTest && !padNow()) vtoast('No detecto ningún mando. Conéctalo y pulsa uno de sus botones.'); return; }
   if (k==='rumble'){ const p = padNow(), a = p && p.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', {duration:450, strongMagnitude:.8, weakMagnitude:.6}).catch(() => vtoast('Este mando o navegador no permite la vibración.')); else vtoast(p ? 'Este mando o navegador no permite la vibración.' : 'No detecto ningún mando.'); return; }
-  if (['un','inst','stop'].includes(k)){ const g = GAMES.find(x => x.id===v); accionReal({un:'uninstall', inst:'install', stop:'cancel'}[k], g, st(v)); return; }
-  if (k==='reset'){ if (!S.rst){ S.rst = true; re(); return; } S.rst = false; S.set = {}; S.snd = true; S.pack = 'suave'; applyCfg(); save(); re(); vtoast('Ajustes restablecidos.'); }
+  if (k==='stop'){ pedirCancelar(v, `#view [data-k="stop:${v}"],.vcol .on`); return; }
+  if (k==='un'){ accionReal('uninstall', GAMES.find(x => x.id===v), st(v)); return; }
+  if (k==='reset'){ if (!S.rst){ S.rst = true; re(); return; } S.rst = false; S.set = {}; S.snd = true; applyCfg(); save(); re(); vtoast('Ajustes restablecidos.'); }
 }
 function vgo(el){
   if (!el) return; el.focus({preventScroll:true}); viewGlow();

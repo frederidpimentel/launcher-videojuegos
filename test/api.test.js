@@ -15,7 +15,7 @@ test('biblioteca, logros y amigos; solo consulta juegos jugados', async () => {
   assert.equal(api.juegos().length, 4); assert.deepEqual(Object.keys(d.logros).sort(), ['1145360', '367520', '774361']);
   const h = d.logros['1145360']; assert.equal(h.length, 3); assert.deepEqual(h.map(a => a.ok), [true, false, false]);
   assert.equal(h[0].p, 90.3); assert.equal(h[2].o, true); assert.deepEqual(h.map(a => a.d), ['Haz la cosa 0', 'Haz la cosa 1', 'Secreto 2'], 'Steam omite la descripción de los ocultos en el esquema'); assert.equal(h[0].i, undefined);
-  assert.ok(api.icono('1145360', 0, false)); assert.ok(!/evil/.test(api.icono('1145360', 0, true)));      /* una dirección ajena a Steam se descarta */
+  const us = api.icono('1145360', 0, false); assert.match(us[0], /^https:\/\/shared\.fastly\.steamstatic\.com\/community_assets\/images\/apps\/1145360\/0\.jpg$/); assert.match(us.at(-1), /akamaihd/); assert.ok(!/evil/.test(api.icono('1145360', 0, true)));      /* una dirección ajena a Steam se descarta */
   assert.equal(d.amigosLista.length, 2); assert.equal(d.amigosLista[1].n, 'Vale b'); assert.equal(d.error, '');
   assert.ok(!fs.readFileSync(path.join(dir, 'steam-api.json'), 'utf8').includes(CLAVE)); assert.ok(!JSON.stringify(d).includes(CLAVE));
   const n = s.pedidas.length; await api.sincronizar([]); assert.ok(s.pedidas.length - n <= 5, 'lo reciente no se vuelve a pedir');
@@ -43,4 +43,14 @@ test('descripciones: ningún logro se queda sin ella si está en alguna parte', 
 test('lista de deseos: un cambio propio no se pierde si Steam todavía devuelve la lista anterior', async () => {
   const { s, api } = await montar(); api.usar(CLAVE, YO); await api.sincronizar(); assert.deepEqual(api.deseos(), ['205', '101']);
   api.ponerDeseo('7', true); api.ponerDeseo('101', false); await api.sincronizar(); assert.deepEqual(api.deseos(), ['7', '205']); api.ponerDeseo('7', false); assert.deepEqual(api.deseos(), ['205']); s.cerrar();
+});
+
+test('imágenes de logros: varias direcciones, nombres sueltos y nada de fuera de Steam', () => {
+  const D = require('../src/main/api').direccionesComunidad;
+  assert.equal(D('https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/9/ab.jpg').length, 5); assert.deepEqual(D(''), []); assert.deepEqual(D('https://evil.example/apps/9/ab.jpg'), []); assert.deepEqual(D('https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/9/'), []);
+});
+test('grupo familiar, orden de la lista de deseos y datos del perfil', async () => {
+  const { s, api } = await montar(); api.usar(CLAVE, YO); await api.sincronizar(); assert.equal(api.datos().ficha.nivel, 23); assert.equal(api.datos().ficha.insignias, 3); assert.match(api.ficha().fondo, /^items\//);
+  assert.equal(api.familia(), null); api.ponerFamilia([{ id: '8001', name: 'X', minutes: 0, last: 0 }]); assert.equal(api.familia().l.length, 1); api.quitarFamilia(); assert.equal(api.familia(), null);
+  api.ordenarDeseos(['101', '205']); assert.deepEqual(api.deseos(), ['101', '205']); await api.sincronizar(); assert.deepEqual(api.deseos(), ['101', '205'], 'Steam tarda en reflejar el orden'); assert.equal(api.deseosF()['101'], 1750000000); s.cerrar();
 });

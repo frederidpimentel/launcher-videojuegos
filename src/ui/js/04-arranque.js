@@ -25,12 +25,13 @@ function bootStart(mode){
   el.setAttribute('role','dialog'); el.setAttribute('aria-label','Inicio del launcher');
   el.innerHTML = `<div class="bbg"></div><div class="bsc"><canvas></canvas></div><svg class="bdraw" aria-hidden="true"></svg>
     <div class="bprof"><h2>¿Quién va a jugar?</h2><div class="bpfs">${PROFILES.map(q => `<button class="bpf"><i>${pface(q)}</i>${q.n}</button>`).join('')}<button class="bpf add"><i>+</i>Añadir perfil</button></div><p class="bnote" role="status"></p></div>
-    <div class="bpress"><span>Pulsa cualquier botón</span></div><span class="clock bclk"></span><div class="keys bkeys"><kbd>←</kbd> <kbd>→</kbd> elegir &nbsp; <kbd>Intro</kbd> entrar &nbsp; <kbd>Esc</kbd> volver</div><div class="bfr"></div>`;
+    <div class="bpress"><span>Pulsa cualquier botón</span></div><span class="clock bclk"></span><div class="keys bkeys">${pista(['←','→'],['dh'],'Elegir')}${pista(['Intro'],['a'],'Entrar')}${pista(['Esc'],['b'],'Volver')}</div><div class="bfr"></div>`;
   document.body.appendChild(el);
   document.documentElement.classList.add('boot-on'); $('app').inert = true;
   boot = {el, st:0, i:0, T:[]}; el.dataset.st = 0; bootPadHeld = true; el.focus({preventScroll:true});
   bootDust();
   if (mode==='who'){ bootPress(); bootProfiles(); return; }
+  if (mode==='salir'){ bootPress(); return; }
   if (reduce() || (!cfg('intro') && mode!=='intro')){ bootPress(); return; }
   /* 1. Dos estelas rectas: la izquierda entra a la altura del borde superior y la derecha a la del inferior; al llegar al centro, cada una traza media silueta del mando */
   const NS = 'http://www.w3.org/2000/svg', sv = el.querySelector('.bdraw'), k = Math.min(.8, bootW()*.5/280), W = bootW()/2/k + 20;
