@@ -149,6 +149,7 @@ function troNav(key){
   else if (key==='ArrowUp'){ if (troI<=0){ const t = navEls.find(b => b.dataset.a==='tall') || navEls[0]; if (t) t.focus(); } else troSet(troI-1); }
 }
 function renderTro(){
+  $('sbtn').setAttribute('aria-expanded', S.view==='settings' && !S.tro);
   renderTro0();
   /* Las filas se apilan de arriba abajo al entrar en cada pantalla de logros o al reordenarla */
   const key = !S.tro ? '' : [S.tall, S.tpick, S.tdlc, S.tall ? '' : S.sel, S.tsortA, S.tsortG].join('|');
@@ -173,13 +174,15 @@ function renderTro0(){
   if (S.tall) return renderAll();
   if (S.tpick) return renderPick();
   if (S.tdlc>=0) return renderDlc();
-  const g = GAMES.find(x => x.id===S.sel) || GAMES[0], n = UNL[g.id]||0, tot = ACH;
+  const g = GAMES.find(x => x.id===S.sel) || GAMES[0], [n, tot] = REAL ? achOf(g.id) : [UNL[g.id]||0, ACH];
   const pct = pctOf(n, tot);
-  const cnt = k => TROPHIES.filter(t => t[2]===k && n>=tot).length;
-  const ordered = orderedTro(n, tot);
-  const rows = ordered.map(([t,idx],i) => {
-    const un = t[2]==='plat' ? n>=tot : idx<n, hid = false, tier = TIERS[t[2]] || ['','#fff'];
-    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${t[2]==='plat' ? TC(tier[1],44) : '<span class="tph" role="img" aria-label="Imagen del logro pendiente"></span>'}</span><span class="tn"><b>${hid?'Logro oculto':t[0]}</b><span>${hid?'Desbloquea el resto para revelarlo.':t[1]}</span></span><span class="trr"><i><b style="width:${Math.max(t[3],3)}%"></b></i>${t[3]} % de jugadores</span><span class="tk">${t[2]==='plat' ? `<b style="color:${tier[1]}">${tier[0]}</b><em>${un?'Desbloqueado':'Bloqueado'}</em>` : `<b>${un?'Desbloqueado':'Bloqueado'}</b>`}</span></div>`;
+  const cnt = () => baseFull(g.id) ? 1 : 0;
+  const ordered = orderedTro(g.id);
+  const rows = ordered.map(([t],i) => {
+    const [nm, ds, tp, pc, un, idx, oc, fe] = t, plat = tp==='plat', tier = TIERS[tp] || ['','#fff'], est = un ? 'Desbloqueado' : 'Bloqueado';
+    const img = plat ? TC(tier[1],44) : REAL ? `<img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy">` : '<span class="tph" role="img" aria-label="Imagen del logro pendiente"></span>';
+    const raro = pc===null ? '' : `<i><b style="width:${Math.max(pc,3)}%"></b></i>${String(pc).replace('.', ',')} % de jugadores`;
+    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b><span>${ds || (oc && !un ? 'Logro oculto: la descripción se revela al conseguirlo.' : '')}</span></span><span class="trr">${raro}</span><span class="tk">${plat ? `<b style="color:${tier[1]}">${tier[0]}</b><em>${est}</em>` : `<b>${est}</b>${fe ? `<em>${new Date(fe*1000).toLocaleDateString('es', {day:'numeric', month:'short', year:'numeric'})}</em>` : ''}`}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
@@ -188,10 +191,10 @@ function renderTro0(){
       <div class="thero">
         <img class="tcov" src="${capSrc(g.id)}" alt="">
         <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i></div><small>${n} de ${tot} logros desbloqueados</small></div>
-        <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(k), 'Trofeos')).join('')}</div>
+        <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(), 'Trofeo')).join('')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>
-      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Esc</kbd>Volver</span><span class="tnote">Datos de ejemplo. El trofeo lo otorga el launcher al completar todos los demás.</span>${tsortW(TSG, S.tsortG||'un', 'G')}<button class="btn" data-a="closetro" id="trox">Volver</button></div>
+      <div class="tf"><span><kbd>↑</kbd><kbd>↓</kbd>Navegar</span><span><kbd>Esc</kbd>Volver</span><span class="tnote">${REAL ? '' : 'Datos de ejemplo. '}El trofeo lo otorga el launcher al completar todos los demás.</span>${tsortW(TSG, S.tsortG||'un', 'G')}<button class="btn" data-a="closetro" id="trox">Volver</button></div>
     </div></div>`;
   $('tscr').focus();
   troSet(troI);

@@ -10,7 +10,7 @@ const PBN = {xbox:['A','B','X','Y','LB','RB','LT','RT','Ver','Menú','L3','R3','
 function panelBody(k){
   if (k==='user'){ const q = PROFILES[0]; return `<h2>Cuenta</h2><p class="lead">Tu perfil y la conexión con Steam.</p>`
     + `<div class="vr" data-z="p"><div class="vusr"><i>${pface(q)}</i><div><b>${q.n}</b><span>${REAL ? 'Cuenta de Steam usada en este PC' : 'Datos de ejemplo'}</span></div></div><div class="vctl">${vbtn('who','Cambiar de perfil')}</div></div>`
-    + vrow('Conexión con Steam',REAL ? 'Tus juegos instalados ya se leen de este PC. La API traerá el resto de la biblioteca, los logros y los amigos.' : 'Traerá tu biblioteca, logros, amigos y foto de perfil.', vbtn('soon:La conexión con la API de Steam es el siguiente paso del desarrollo.','Conectar'))
+    + (REAL ? panelSteam() : vrow('Conexión con Steam','No encuentro juegos de Steam en este PC. Instala uno para conectar tu cuenta.',''))
     + vrow('Preguntar quién juega al abrir','Si lo desactivas, el launcher entra directo a Juegos.', vtog('askp', cfg('askp'))); }
   if (k==='look') return `<h2>Pantalla</h2><p class="lead">Los cambios se ven al momento.</p>`
     + vrow('Animación de entrada','Las estelas que dibujan el mando al abrir.', vbtn('intro','Ver') + vtog('intro', cfg('intro')))
@@ -99,6 +99,10 @@ function viewAct(x, el){
   if (k==='back'){ viewBack(); return; }
   if (k==='sec'){ setSec(v); return; }
   if (k==='soon'){ vtoast(v); return; }
+  if (k==='conectar'){ conectarSteam(); return; }
+  if (k==='clave'){ pedirSteam('clave', undefined, 'Abriendo la página en el navegador…'); return; }
+  if (k==='sincro'){ window.launcher.sincronizar(); return; }
+  if (k==='desconectar'){ desconectarSteam(); return; }
   if (k==='who'){ setFilter('installed'); bootStart('who'); return; }
   if (k==='intro'){ setFilter('installed'); bootStart('intro'); return; }
   if (k==='tog' && v==='autostart'){ window.launcher.autoinicio(!cfg('autostart')).then(on => { setCfg('autostart', on); re(); }); return; }

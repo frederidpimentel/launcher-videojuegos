@@ -12,7 +12,7 @@ function reducir(d){
     resumen: limpio(d.short_description), cats: (d.categories || []).map(c => +c.id).filter(Number.isFinite)
   };
 }
-function crearFichas(dir, pedir, espera = 1500){
+function crearFichas(dir, pedir, espera = 1700){
   const file = path.join(dir, 'fichas.json');
   let cache = {}; try { cache = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* primera vez */ }
   let cola = Promise.resolve();

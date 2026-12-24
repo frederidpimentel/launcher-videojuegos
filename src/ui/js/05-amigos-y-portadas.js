@@ -9,8 +9,8 @@ function renderFriends(){
   const m = $('friendm'), b = $('fbtn'), fi = [...m.querySelectorAll('button')].indexOf(document.activeElement);
   m.hidden = !S.fmenu; b.setAttribute('aria-expanded', !!S.fmenu);
   if (!S.fmenu){ frMsg = ''; if (fi>=0) b.focus({preventScroll:true}); return; }
-  const grp = (k, t) => { const l = FRIENDS.filter(f => f.s===k); return l.length ? `<div class="fgr">${t} (${l.length})</div>` + l.map(f => `<button class="ni ${k==='off' ? 'foff' : k==='p' ? 'fplay' : ''}" data-fr="${f.id}"><span class="fa" style="background:${f.c};--fs:${k==='off' ? '#6d7a96' : k==='p' ? '#4ade80' : '#66c0f4'}">${f.n[0]}</span><div><b>${f.n}</b><span>${k==='p' ? 'Jugando a ' + GAMES.find(g => g.id===f.g).title : k==='on' ? 'En línea' : 'Última conexión: ' + f.w}</span></div></button>`).join('') : ''; };
-  m.innerHTML = `<div class="nh">Amigos</div>` + grp('p','Jugando') + grp('on','En línea') + grp('off','Desconectados') + `<div class="nnote" role="status">${frMsg || (REAL ? 'Tus amigos aparecerán cuando conectemos la API de Steam.' : 'Datos de ejemplo.')}</div>`;
+  const grp = (k, t) => { const l = FRIENDS.filter(f => f.s===k); return l.length ? `<div class="fgr">${t} (${l.length})</div>` + l.map(f => `<button class="ni ${k==='off' ? 'foff' : k==='p' ? 'fplay' : ''}" data-fr="${f.id}"><span class="fa" style="background:${f.c};--fs:${k==='off' ? '#6d7a96' : k==='p' ? '#4ade80' : '#66c0f4'}">${f.img ? `<img src="${f.img}" alt="">` : f.n[0]}</span><div><b>${f.n}</b><span>${k==='p' ? 'Jugando a ' + (f.gn || GAMES.find(g => g.id===f.g).title) : k==='on' ? 'En línea' : (f.w ? 'Última conexión: ' + f.w : 'Desconectado')}</span></div></button>`).join('') : ''; };
+  m.innerHTML = `<div class="nh">Amigos</div>` + grp('p','Jugando') + grp('on','En línea') + grp('off','Desconectados') + `<div class="nnote" role="status">${frMsg || (REAL ? notaAmigos() : 'Datos de ejemplo.')}</div>`;
   if (fi>=0){ const x = m.querySelectorAll('button')[fi]; if (x) x.focus({preventScroll:true}); }
 }
 function renderNotif(){

@@ -125,6 +125,7 @@ document.addEventListener('keydown', e => {
   if (e.target.matches && e.target.matches('input')){
     if (e.target.id==='dcn' && e.key==='Enter'){ e.preventDefault(); act('dcolnew'); return; }
     if (e.target.id==='dcn' && e.key==='Escape'){ e.preventDefault(); S.dmenu = false; S.dcolv = false; renderDet(); const gb = $('det').querySelector('[data-dn="gear"]'); if (gb) gb.focus(); return; }
+    if (e.target.id==='skey' && e.key==='Enter'){ e.preventDefault(); conectarSteam(); return; }
     if (S.view && e.key==='Escape'){ e.preventDefault(); viewBack(); return; }
     if (e.key==='Escape' || e.key==='Enter') e.target.blur();
     else if (e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); if (S.det) dpadDet(e.key); else dpad(e.key); }

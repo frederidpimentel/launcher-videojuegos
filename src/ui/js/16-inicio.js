@@ -12,7 +12,7 @@ function start(data){
   S.filter = 'installed'; S.q = '';
   S.tro = false; S.tall = false; S.from = false; S.tpick = false; S.tdlc = -1; S.menu = false; S.nmenu = false; S.fmenu = false; S.cmodal = false; S.omenu = false; S.det = false; S.dmenu = false; S.dcolv = false; S.dorg = false; S.cols = S.cols || {};
   Object.entries(S.covers || {}).forEach(([id,u]) => { if (STEAMCOV[id]) COVERS[id] = u; });
-  setTimeout(() => { Object.values(COVERS).concat(Object.values(BANNERS)).forEach(prep); }, 600);
+  setTimeout(() => { (REAL ? S.games.filter(x => x.status==='installed').flatMap(x => [COVERS[x.id], BANNERS[x.id]]) : Object.values(COVERS).concat(Object.values(BANNERS))).forEach(prep); }, 600);
   renderNotif(); renderFriends();
   $('q').value = '';
   { const f0 = visible()[0]; if (f0) S.sel = f0.id; }

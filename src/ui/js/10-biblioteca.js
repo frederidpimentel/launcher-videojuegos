@@ -105,7 +105,7 @@ function infoCards(g){
   const c = [['Sobre el juego', `<p>${x[2] || 'Sin descripción todavía.'}</p>`],
     ['Logros', `<p class="big">${n} de ${tot}</p><div class="bar ${n>=tot ? 'full' : ''}"><i style="width:${p}%"></i></div>`],
     ['Ficha', `<dl><dt>Género</dt><dd>${x[0]}</dd><dt>Lanzamiento</dt><dd>${x[1]}</dd><dt>Desarrollador</dt><dd class="dv">${g.dev.toLowerCase()}</dd></dl>`]];
-  if (REAL) c.splice(1, 1);   /* sin logros hasta conectar la API */
+  if (REAL && !tot) c.splice(1, 1);   /* sin logros o sin conectar */
   if (hasDlc(g)) c.push(['Contenido adicional', `<p class="big">${DLCS[g.id].join(', ')}</p>`]);
   box.innerHTML = `<div class="gstack">${c.map((q,i) => `<div class="gcard ${i ? '' : 'on'}"><h2>${q[0]}</h2>${q[1]}</div>`).join('')}</div><div class="gdots" aria-hidden="true">${c.map((q,i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>`;
 }
@@ -121,6 +121,7 @@ function render(){
   const n = S.games.filter(x => x.status==='installed').length;
   if (!S.view) document.documentElement.style.setProperty('--glow', sel.glow);
 
+  if (REAL) colorDe(sel.id);
   renderSort();
   document.querySelectorAll('.nav [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f===S.filter));
   $('filters').style.display = S.filter==='library' ? '' : 'none';
@@ -133,11 +134,11 @@ function render(){
     let badge = '';
     if (x.status!=='installing' && S.filter==='library') badge = '';   /* el estado solo se indica en el botón Instalar de la ficha */
     
-    const isNew = S.filter==='library' && g.last==='nunca' && !(S.played||{})[g.id] && x.status!=='installing';
+    const isNew = S.filter==='library' && (!REAL || NUEVOS.has(g.id)) && g.last==='nunca' && !(S.played||{})[g.id] && x.status!=='installing';
     if (isNew && badge) badge = badge.replace('class="badge"','class="badge stk"');
     if (isNew) badge = '<span class="newb">Recién agregado</span>' + badge;
     if (x.status==='installing') badge = `<span class="prog">Instalando ${x.progress}%<b><i style="width:${x.progress}%"></i></b></span>`;
-    return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':''}" data-id="${g.id}" ${S.filter!=='library' && (S.pins||[]).includes(g.id) ? 'draggable="true"' : ''} role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt="" draggable="false"><span class="scrim"></span><span class="tname">${g.title}</span>${badge}</button>`;
+    return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':''}" data-id="${g.id}" ${S.filter!=='library' && (S.pins||[]).includes(g.id) ? 'draggable="true"' : ''} role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt="" draggable="false" loading="lazy"><span class="scrim"></span><span class="tname">${g.title}</span>${badge}</button>`;
   });
   if (same){
     list.forEach((g,i) => {
@@ -309,7 +310,7 @@ function act(a){
   if (a==='drec1' || a==='drec2' || a==='drec3'){ S.rec = S.rec || {}; S.rec[current().id] = a; renderDet(); save(); return; }
   if (a==='optmenu'){ S.omenu = !S.omenu; renderOpt(); return; }
   if (S.omenu){ S.omenu = false; renderOpt(); }
-  if (a==='friends'){ S.fmenu = !S.fmenu; if (S.nmenu){ S.nmenu = false; renderNotif(); } renderFriends(); return; }
+  if (a==='friends'){ S.fmenu = !S.fmenu; if (S.fmenu && REAL) window.launcher.amigos(); if (S.nmenu){ S.nmenu = false; renderNotif(); } renderFriends(); return; }
   if (S.fmenu){ S.fmenu = false; renderFriends(); }
   if (a==='notif'){ S.nmenu = !S.nmenu; renderNotif(); return; }
   if (a==='nreadall'){ S.nread = NOTIFS.map(x => x.id); renderNotif(); save(); return; }
@@ -317,7 +318,7 @@ function act(a){
   if (a==='coverpick'){ const f = $('cfile'); if (f) f.click(); return; }
   if (a==='coverreset'){ resetCover(); return; }
   if (a==='coverclose'){ closeCover(); return; }
-  if (REAL && (a==='trophies' || a==='tall')){ vtoast('Los logros aparecerán cuando conectemos la API de Steam.'); return; }
+  if (REAL && (a==='trophies' || a==='tall')){ const m = sinLogros(a==='tall' ? null : current()); if (m){ vtoast(m); return; } }
   if (a==='trophies'){ S.tmenu=false; S.tro=true; S.tall=false; S.from=false; S.tdlc=-1; S.tpick=hasDlc(current()); troI=0; renderTro(); return; }
   if (a==='tall'){ if (S.tro && S.tall) return; if (!S.tro) selBk = S.sel; troNavF = true; S.tmenu=false; S.tro=true; S.tall=true; S.from=false; S.tpick=false; S.tdlc=-1; troI=0; renderTro(); return; }
   if (a==='opengame'){ const g = orderedGames()[troI]; if (!g) return; S.back=troI; S.sel=g.id; S.tall=false; S.from=true; S.tdlc=-1; S.tpick=hasDlc(g); troI=0; render(); renderTro(); return; }

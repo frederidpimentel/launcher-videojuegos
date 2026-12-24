@@ -9,7 +9,7 @@ function haceTxt(seg){
   return d===0 ? 'hoy' : d===1 ? 'ayer' : d<7 ? p(d,'día','días') : d<30 ? p(Math.floor(d/7),'semana','semanas') : d<365 ? p(Math.floor(d/30),'mes','meses') : p(Math.floor(d/365),'año','años');
 }
 const vaciar = o => { for (const k of Object.keys(o)) delete o[k]; };
-const FICHA_DEV = {}, GLOWS = {}, PEDIDAS = new Set();
+const NUEVOS = new Set(), FICHA_DEV = {}, GLOWS = {}, PEDIDAS = new Set();
 /* Color del resplandor: media de la portada, dando más peso a lo más vivo */
 function colorDe(id){
   if (GLOWS[id]) return; GLOWS[id] = 'rgba(120,134,156,.38)';
@@ -36,18 +36,26 @@ function ponerFicha(id, f){
   FEATS[id] = CATS.filter(c => c[0].some(k => f.cats.includes(k))).map(c => [c[1], c[2]]);
   FICHA_DEV[id] = limpio(f.dev).toUpperCase(); if (g) g.dev = FICHA_DEV[id];
 }
-/* Las fichas llegan de una en una; la del juego elegido se redibuja en cuanto llega */
+/* Las fichas llegan de una en una: primero la del juego elegido, luego los instalados y después el resto */
+let fichando = false;
 async function pedirFichas(){
-  const l = [current(), ...GAMES].filter(g => !PEDIDAS.has(g.id)); l.forEach(g => PEDIDAS.add(g.id));
-  for (const g of new Set(l)){
-    ponerFicha(g.id, await window.launcher.ficha(g.id));
-    if (current().id===g.id && !pinMv && !S.omenu && !S.dmenu && !S.dorg){ cardId = ''; S.keepY = true; render(); S.keepY = false; }
+  if (fichando) return; fichando = true;
+  for (;;){
+    const falta = g => g && !PEDIDAS.has(g.id), g = [current()].find(falta) || GAMES.find(x => falta(x) && st(x.id).status==='installed') || GAMES.find(falta);
+    if (!g) break;
+    PEDIDAS.add(g.id); ponerFicha(g.id, await window.launcher.ficha(g.id));
+    if (current().id===g.id && !ocupado()){ cardId = ''; S.keepY = true; render(); S.keepY = false; }
   }
+  fichando = false;
 }
 /* juegos: los instalados según Steam. Los que se desinstalan siguen en la Biblioteca (S.conocidos). */
 function ponerBiblioteca(p, datos){
-  const con = datos.conocidos = datos.conocidos || {}, hay = new Set(p.juegos.map(g => g.id));
-  p.juegos.forEach(g => { con[g.id] = {id:g.id, name:g.name, size:g.size || (con[g.id]||{}).size || 0, minutes:g.minutes, last:g.last, family:g.family, added:g.added}; });
+  const con = datos.conocidos = datos.conocidos || {}, primera = !datos.visto, visto = datos.visto = datos.visto || {}, hay = new Set(p.juegos.map(g => g.id));
+  /* «Recién agregado»: los que aparecen después de la primera lectura, durante dos semanas */
+  const conApi = !!p.api.conectada && !datos.vistoApi && p.juegos.some(g => g.fuera);
+  NUEVOS.clear(); p.juegos.forEach(g => { if (visto[g.id]===undefined) visto[g.id] = primera || conApi ? 0 : Date.now(); if (Date.now()-visto[g.id] < 14*864e5) NUEVOS.add(g.id); });
+  if (conApi) datos.vistoApi = true;
+  p.juegos.filter(g => !g.fuera).forEach(g => { con[g.id] = {id:g.id, name:g.name, size:g.size || (con[g.id]||{}).size || 0, minutes:g.minutes, last:g.last, family:g.family, added:g.added}; });
   const todos = p.juegos.concat(Object.values(con).filter(g => !hay.has(g.id)).map(g => ({...g, installed:false, fuera:true})));
   GAMES.length = 0; vaciar(AGO); FAM.clear();
   todos.forEach(g => {
@@ -60,8 +68,8 @@ function ponerBiblioteca(p, datos){
   });
   BOUGHT.length = 0; BOUGHT.push(...[...todos].sort((a,b) => (b.added||0)-(a.added||0)).map(g => g.id));
   datos.games = todos.map(g => ({id:g.id, status: g.installed ? 'installed' : g.fuera ? 'available' : 'installing', progress:g.progress||0}));
-  DISCO = p.disco; GAMES.forEach(g => colorDe(g.id));
-  $('sync').textContent = `${p.juegos.filter(g => g.installed).length} juegos en este PC`;
+  DISCO = p.disco; p.juegos.filter(g => !g.fuera).forEach(g => colorDe(g.id));
+  ponerApi(p, datos);
 }
 function accionReal(a, g, x){
   if (a==='play' && x.status==='installed'){ (S.played = S.played || {})[g.id] = 1; save(); pedirSteam('jugar', g.id, `Iniciando ${g.title} con Steam…`); }
@@ -70,15 +78,23 @@ function accionReal(a, g, x){
   else if (a==='uninstall' && x.status==='installed') pedirSteam('desinstalar', g.id, 'Steam te pedirá confirmación.');
 }
 /* Cambios en las carpetas de Steam mientras el launcher está abierto */
-let pendiente = null;
+let pendiente = null, previa = '';
+const ocupado = () => !!(boot || pinMv || S.cmodal || S.omenu || S.dmenu || S.dorg || S.menu);   /* no se redibuja en mitad de una acción */
 function alCambiar(p){
-  if (!REAL || !cfg('autodl')) return;
-  if (boot || pinMv || S.cmodal || S.omenu || S.dmenu || S.dorg){ pendiente = p; return; }   /* no se redibuja en mitad de una acción */
+  if (!REAL) return;
+  if (ocupado()){ pendiente = p; return; }
   pendiente = null;
-  const antes = new Map(S.games.map(g => [g.id, g.status])); ponerBiblioteca(p, S);
-  const listo = S.games.find(g => g.status==='installed' && antes.get(g.id)==='installing');
-  if (listo){ SND.play('done'); vtoast(`${GAMES.find(g => g.id===listo.id).title} está listo para jugar.`); }
-  S.keepY = true; render(); S.keepY = false; pedirFichas();
+  if (!cfg('autodl')) p = {...p, juegos:p.juegos.filter(g => g.fuera || STEAMCOV[g.id])};
+  const firma = JSON.stringify([p.juegos, p.api.logros]), igual = firma===previa; previa = firma;
+  if (igual) ponerApi(p, S);
+  else {
+    const antes = new Map(S.games.map(g => [g.id, g.status])); ponerBiblioteca(p, S);
+    S.games.filter(g => g.status==='installed' && antes.get(g.id)==='installing').forEach(g => { SND.play('done'); avisar(g.id, 'Instalación completada'); vtoast(`${GAMES.find(x => x.id===g.id).title} está listo para jugar.`); });
+    cardId = ''; S.keepY = true; render(); S.keepY = false; pedirFichas();
+    if (S.tro){ if (document.activeElement.closest('.nav') && S.tall) troNavF = true; renderTro(); }
+  }
+  renderNotif(); if (S.fmenu) renderFriends();
+  if (S.view==='settings' && S.sec==='user') panelUsuario();
 }
 setInterval(() => { if (pendiente) alCambiar(pendiente); }, 1000);
 async function abrir(){
@@ -86,7 +102,7 @@ async function abrir(){
   REAL = p.real; VERSION = p.version;
   if (REAL){
     [COVERS, STEAMCOV, BANNERS, INFO, FICHA, DLCS, DUNL, UNL].forEach(vaciar); DTRO.clear(); EPIC.clear(); NOTIFS.length = 0; FRIENDS.length = 0;
-    d = {...d, v:2, demo2:true, demo3:true, sel:'', toast:''}; ponerBiblioteca(p, d);
+    d.avisos = d.avisos || []; d = {...d, v:2, demo2:true, demo3:true, sel:'', toast:''}; ponerBiblioteca(p, d);
     if (p.cuenta) PROFILES[0] = {n:limpio(p.cuenta.nombre), img:p.cuenta.foto};
     $('avatar').innerHTML = pface(PROFILES[0]);
   } else $('sync').textContent = 'Datos de ejemplo';

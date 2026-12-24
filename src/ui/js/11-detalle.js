@@ -12,6 +12,7 @@ function renderDet(){
 }
 /* Imágenes ligeras para el detalle: miniaturas, fondo ya desenfocado en pequeño (el navegador lo amplía, sin filtros costosos) y URL en caché del banner */
 const SM = new Map();
+let prepT = 0;
 function prep(src){
   if (!src || SM.has(src)) return;
   SM.set(src, null);
@@ -30,7 +31,7 @@ function prep(src){
     }catch(e){}
     SM.set(src, o);
     if (src.startsWith('data:')) fetch(src).then(r => r.blob()).then(b => { o.url = URL.createObjectURL(b); }).catch(() => {});
-    if (S.det) renderDet();
+    if (S.det){ clearTimeout(prepT); prepT = setTimeout(() => { if (S.det) renderDet(); }, 120); }   /* varias imágenes seguidas, un solo redibujado */
   };
   im.src = src;
 }
@@ -103,8 +104,8 @@ function renderDet0(){
   + (S.dabout ? aboutCard(g) : '')
   + `<div class="dchips">${DTABS.map((l,i) => `<button class="dchip" data-dn="tab${i}" data-a="dtab">${l}</button>`).join('')}</div>`
   + `<div class="dnote" role="status">${S.dtoast || S.toast || ''}</div>`
-  + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard"><h3>Actividad reciente</h3><div class="dact"><div><p class="dsub">${REAL ? 'Tu partida' : 'Hoy'}</p><div class="dsi"><i></i><div><b>Sesión de juego</b><span>Última sesión: ${g.last}</span></div></div><div class="dsi"><i></i><div><b>Tiempo total</b><span>${g.hours} en tu cuenta</span></div></div></div><div ${REAL ? 'hidden' : ''}><p class="dsub">Ayer</p><div class="dsi"><i></i><div><b>Logro desbloqueado</b><span>Primeros pasos</span></div></div><div class="dsi"><i></i><div><b>Logro desbloqueado</b><span>Explorador</span></div></div></div></div></div></div>`
-  + (REAL ? '</div></div>' : `<div class="dcol"><button class="dcard" data-dn="logros" data-a="trophies"><h3>Logros</h3><p>${u} de ${t} desbloqueados (${pct} %)</p><div class="dbarm ${u>=t ? 'full' : ''}"><i style="width:${pct}%"></i></div></button><div class="dcard"><h3>Amigos</h3><p>2 amigos han jugado a este juego</p><div class="dfr">${fr.map((n,i) => `<span class="dav" style="background:${AV[(h+i)%AV.length]}" title="${n}">${n[0]}</span>`).join('')}</div></div><p class="dcn">Tiempos, logros, amigos, actividad y grupo familiar son datos de ejemplo.</p></div></div></div>`);
+  + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard"><h3>Actividad reciente</h3><div class="dact"><div><p class="dsub">${REAL ? 'Tu partida' : 'Hoy'}</p><div class="dsi"><i></i><div><b>Sesión de juego</b><span>Última sesión: ${g.last}</span></div></div><div class="dsi"><i></i><div><b>Tiempo total</b><span>${g.hours} en tu cuenta</span></div></div></div>${REAL ? ultimosLogros(g.id) : `<div><p class="dsub">Ayer</p><div class="dsi"><i></i><div><b>Logro desbloqueado</b><span>Primeros pasos</span></div></div><div class="dsi"><i></i><div><b>Logro desbloqueado</b><span>Explorador</span></div></div></div>`}</div></div></div>`
+  + (REAL ? columnaReal(g, u, t, pct) + '</div></div>' : `<div class="dcol"><button class="dcard" data-dn="logros" data-a="trophies"><h3>Logros</h3><p>${u} de ${t} desbloqueados (${pct} %)</p><div class="dbarm ${u>=t ? 'full' : ''}"><i style="width:${pct}%"></i></div></button><div class="dcard"><h3>Amigos</h3><p>2 amigos han jugado a este juego</p><div class="dfr">${fr.map((n,i) => `<span class="dav" style="background:${AV[(h+i)%AV.length]}" title="${n}">${n[0]}</span>`).join('')}</div></div><p class="dcn">Tiempos, logros, amigos, actividad y grupo familiar son datos de ejemplo.</p></div></div></div>`);
   d.dataset.gid = g.id;
   const nl = d.querySelector('.dsl'), nm = d.querySelector('.dmainc');
   if (nl) nl.scrollTop = sT;
@@ -168,6 +169,7 @@ document.addEventListener('click', e => {
   if (S.nmenu && !e.target.closest('.notifw')){ S.nmenu = false; renderNotif(); }
   if (S.fmenu && !e.target.closest('.notifw')){ S.fmenu = false; renderFriends(); }
   const fr = e.target.closest('[data-fr]');
+  if (fr && REAL){ pedirSteam('chat', fr.dataset.fr, 'Abriendo el chat en Steam…'); return; }
   if (fr){ frMsg = `El chat con ${FRIENDS.find(f => f.id===fr.dataset.fr).n} se abrirá cuando se conecte Steam.`; renderFriends(); return; }
   if (S.omenu && !e.target.closest('.optw')){ S.omenu = false; renderOpt(); }
   const vx = e.target.closest('#view [data-x]'); if (vx){ viewAct(vx.dataset.x, vx); return; }

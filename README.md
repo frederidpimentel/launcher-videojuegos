@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.2.0: **Beta 2, en desarrollo**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.3.0: **Beta 2, en desarrollo**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
@@ -16,6 +16,7 @@ Aplicación para Linux (Electron). Versión 0.2.0: **Beta 2, en desarrollo**. La
 |---|---|
 | `src/main/main.js` | Ventana, acceso a archivos, imágenes y acciones sobre Steam |
 | `src/main/steam.js`, `vdf.js` | Lectura de las bibliotecas, la cuenta y las horas de juego (solo lectura) |
+| `src/main/api.js` | API web de Steam: biblioteca, logros y amigos, con copia en disco |
 | `src/main/tienda.js` | Ficha pública de cada juego en la tienda de Steam, con copia en disco |
 | `src/main/estado.js` | Guardado de preferencias, fijados, favoritos y colecciones |
 | `src/preload.js` | Único puente entre la interfaz y el sistema |
@@ -24,8 +25,10 @@ Aplicación para Linux (Electron). Versión 0.2.0: **Beta 2, en desarrollo**. La
 
 Los datos del usuario se guardan en `~/.config/Launcher de videojuegos/`.
 
+La clave de la API se guarda en esa misma carpeta (`clave.json`), cifrada con el llavero del sistema si está disponible y legible solo por el usuario.
+
 ## Estado
 
-Hecho: ventana, juegos instalados, horas, última sesión, juegos prestados por el grupo familiar, espacio en disco, y jugar, instalar y desinstalar a través de Steam.
+Hecho: ventana, juegos instalados, biblioteca completa, logros, trofeo azul, amigos, avisos, y jugar, instalar y desinstalar a través de Steam.
 
-Pendiente: API de Steam (biblioteca completa, logros y amigos), prueba con mando físico, juegos de Epic y tienda real.
+Pendiente: trofeos morados (los métodos documentados de la API no indican qué logros son de cada DLC), juegos del grupo familiar sin instalar, prueba con mando físico, juegos de Epic y tienda real.
