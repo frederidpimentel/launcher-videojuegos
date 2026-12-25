@@ -1,4 +1,4 @@
-/* Mando: cruceta o stick para moverse, A para la acción principal, X para desinstalar, Y para el filtro, Options/Menú para las opciones del juego */
+/* Mando: cruceta o stick para moverse, L1 y R1 para saltar entre secciones, A para la acción principal, X para desinstalar, Y para el filtro, Options/Menú para las opciones del juego */
 let pad = {}, rafaga = false;   /* rafaga: el movimiento viene de mantener una dirección, no de una pulsación nueva */
 /* Mantener la cruceta o el stick repite el movimiento, cada vez más deprisa en las listas largas */
 let repD = '', repT = 0, repN = 0;
@@ -19,12 +19,13 @@ function usado(p){
 }
 function poll(){
   try{
-    if (!document.hasFocus()){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1}; bootPadHeld = true; requestAnimationFrame(poll); return; }
+    if (!document.hasFocus()){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1}; bootPadHeld = true; requestAnimationFrame(poll); return; }
     const p = padNow();
     if (p){
       if (usado(p)) ponerModo('mando', p);
-      const now = { l:p.buttons[14]?.pressed || p.axes[0]<-.6, r:p.buttons[15]?.pressed || p.axes[0]>.6, a:p.buttons[0]?.pressed, x:p.buttons[2]?.pressed, y:p.buttons[3]?.pressed, u:p.buttons[12]?.pressed || p.axes[1]<-.6, d:p.buttons[13]?.pressed || p.axes[1]>.6, b:p.buttons[1]?.pressed, o:p.buttons[9]?.pressed };
-      if (padTest && !boot){ padShow(p, performance.now()); pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1}; requestAnimationFrame(poll); return; }
+      const now = { l:p.buttons[14]?.pressed || p.axes[0]<-.6, r:p.buttons[15]?.pressed || p.axes[0]>.6, a:p.buttons[0]?.pressed, x:p.buttons[2]?.pressed, y:p.buttons[3]?.pressed, u:p.buttons[12]?.pressed || p.axes[1]<-.6, d:p.buttons[13]?.pressed || p.axes[1]>.6, b:p.buttons[1]?.pressed, o:p.buttons[9]?.pressed, L:p.buttons[4]?.pressed, R:p.buttons[5]?.pressed };
+      if (lanz){ if (Object.keys(now).some(k => now[k] && !pad[k])) saltarLanzamiento(); pad = {...now}; requestAnimationFrame(poll); return; }
+      if (padTest && !boot){ padShow(p, performance.now()); pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1}; requestAnimationFrame(poll); return; }
       if (boot){
         const any = p.buttons.some(b => b && b.pressed) || now.l || now.r || now.u || now.d;
         if (any && !bootPadHeld) bootKey(boot.st<2 ? 'Enter' : now.l ? 'ArrowLeft' : now.r ? 'ArrowRight' : now.a || p.buttons[9]?.pressed ? 'Enter' : now.b ? 'Escape' : '');
@@ -37,6 +38,11 @@ function poll(){
         if (now.b && !pad.b) closeCover(); else if (now.a && !pad.a){ const fa = document.activeElement; if (fa && $('cmodal').contains(fa)) fa.click(); } else if (k) covNav(k);
         pad = {...now}; requestAnimationFrame(poll); return;
       }
+      if (!pinMv && ((now.L && !pad.L) || (now.R && !pad.R))){ const d = now.R && !pad.R ? 1 : -1; pad = {...now}; saltoNav(d); requestAnimationFrame(poll); return; }
+      if (navR && enTop() && !menuOwner()){
+        const k = go.l ? 'ArrowLeft' : go.r ? 'ArrowRight' : go.d ? 'ArrowDown' : go.u ? 'ArrowUp' : now.b && !pad.b ? 'Escape' : '', a = now.a && !pad.a;
+        if (k || a){ pad = {...now}; if (k) navRapida(k); else document.activeElement.click(); requestAnimationFrame(poll); return; }
+      }
       if (now.o && !pad.o && !pinMv && !S.tro && !S.view){ pad = {...now}; opciones(); requestAnimationFrame(poll); return; }
       if (pinMv){
         if (now.l && !pad.l) pinStep(-1);
@@ -45,14 +51,13 @@ function poll(){
         pad = {...now}; requestAnimationFrame(poll); return;
       }
       if (S.tro){
-        const u = p.buttons[12]?.pressed || p.axes[1]<-.6, d = p.buttons[13]?.pressed || p.axes[1]>.6;
-        if (p.buttons[1]?.pressed && !pad.b){ const o = menuOwner(); if (S.nmenu || S.fmenu || S.pmenu){ S.nmenu = S.fmenu = S.pmenu = false; renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.tmenu){ S.tmenu = false; renderTro(); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); } else act('closetro'); }
+        if (p.buttons[1]?.pressed && !pad.b){ const o = menuOwner(); if (S.nmenu || S.fmenu || S.pmenu){ S.nmenu = S.fmenu = S.pmenu = false; renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.tmenu){ menuTro(false); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); } else act('closetro'); }
         else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); else revelar(); }
         else if (go.l) troNav('ArrowLeft');
         else if (go.r) troNav('ArrowRight');
         else if (go.u) troNav('ArrowUp');
         else if (go.d) troNav('ArrowDown');
-        pad = {b:p.buttons[1]?.pressed, u, d, l:now.l, r:now.r, a:now.a, x:now.x, y:now.y, o:now.o};
+        pad = {...now};
         requestAnimationFrame(poll); return;
       }
       if (S.det){

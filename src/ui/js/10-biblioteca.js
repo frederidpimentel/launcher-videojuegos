@@ -80,7 +80,7 @@ function render(){
   const hadFocus = $('row').contains(document.activeElement);
   if (sel.id) colorDe(sel.id);
   luzK = '';
-  renderSort(); pintarPistas();
+  renderSort(); if (abierto) pintarAyudas();
   document.querySelectorAll('.nav [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f===S.filter));
   $('filters').style.display = S.filter==='library' ? '' : 'none';
 
@@ -152,7 +152,7 @@ function render(){
     ? `<button class="btn primary" data-a="play">Jugar</button><button class="btn" data-a="trophies">Logros</button>${MORE}`
     : s.status==='available'
     ? `<button class="btn primary" data-a="install">Instalar</button><button class="btn" data-a="trophies">Logros</button>${MORE}`
-    : `${dlFicha(sel.id, s)}<button class="btn" data-a="cancel">Cancelar descarga</button><button class="btn" data-a="trophies">Logros</button>${MORE}`;
+    : `${dlFicha(sel.id, s)}<button class="btn" data-a="cancel">${txtCancelar(sel.id)}</button><button class="btn" data-a="trophies">Logros</button>${MORE}`;
   if (af!==null){ const inm = $('optm') && $('optm').querySelector(`[data-a="${af}"]`), b = (inm && S.omenu ? inm : null) || [...$('actions').querySelectorAll('button')].find(x => x.dataset.a===af && !x.closest('.optm')) || (af==='play' || af==='install' || af==='cancel' ? $('actions').querySelector('button') : $('actions').querySelector('[data-a="optmenu"]')); if (b) b.focus({preventScroll:true}); }
   $('toast').textContent = S.toast;
 
@@ -178,7 +178,7 @@ function filaVacia(){
   if (APIS.conectada) return v(APIS.trabajando ? 'Leyendo tu biblioteca…' : 'Tu biblioteca está vacía', APIS.trabajando ? 'Tus juegos de Steam aparecerán aquí en un momento.' : APIS.error ? ERR[APIS.error] : 'Los juegos que consigas en Steam aparecerán aquí.', 'store', APIS.trabajando ? '' : 'Ir a la Tienda');
   return v('Todavía no hay juegos', STEAM ? 'Conecta tu cuenta de Steam para ver tu biblioteca, o instala un juego.' : 'No encuentro Steam en este PC. Instálalo e inicia sesión para ver aquí tus juegos.', 'cuenta', 'Conectar con Steam');
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-v0]'); if (!b) return; const k = b.dataset.v0; if (k==='library'){ setFilter('library'); const t = $('row').querySelector('.tile.sel'); if (t) t.focus({preventScroll:true}); } else if (k==='store') setView('store'); else if (k==='familia') abrirVentana({tipo:'sesion', motivo:'familia', volver:'#row .vacio button,#det [data-dn="famb"]'}); else { S.sec = 'user'; setView('settings'); const i = $('skey'); if (i) i.focus({preventScroll:true}); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-v0]'); if (!b) return; const k = b.dataset.v0; if (k==='library'){ setFilter('library'); const t = $('row').querySelector('.tile.sel'); if (t) t.focus({preventScroll:true}); } else if (k==='store') setView('store'); else if (k==='famre') reintentarFamilia(); else if (k==='famses') window.launcher.salir().then(() => { sesionT = false; abrirVentana({tipo:'sesion', motivo:'familia', volver:'#row .vacio button,#det [data-dn="famb"]'}); }); else if (k==='familia') abrirVentana({tipo:'sesion', motivo:'familia', volver:'#row .vacio button,#det [data-dn="famb"]'}); else { S.sec = 'user'; setView('settings'); const i = $('skey'); if (i) i.focus({preventScroll:true}); } });
 /* Primer elemento con el marco al entrar: el juego elegido o, si no hay, el botón del mensaje */
 function enfocarInicio(){ const t = $('row').querySelector('.tile.sel') || $('row').querySelector('.vacio button') || document.querySelector('.nav .on'); if (t) t.focus({preventScroll:true}); }
 let optDesde = '';
@@ -226,7 +226,7 @@ function renderLm(){
   if (!S.lmenu || !t){ S.lmenu = false; if (m){ const f = m.contains(document.activeElement); m.remove(); if (f && t) t.focus({preventScroll:true}); } return; }
   if (!m){ m = document.createElement('div'); m.id = 'lmenu'; m.className = 'optm'; m.setAttribute('role','menu'); $('app').appendChild(m); }
   const g = current(), x = st(g.id), o = (a, l, c) => `<button role="menuitem" data-a="${a}"${c ? ` class="${c}"` : ''}>${l}</button>`;
-  m.innerHTML = o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play','Jugar') + o('uninstall', ICON.trash+'Desinstalar', 'danger') : x.status==='installing' ? o('cancel','Cancelar descarga','danger') : '');
+  m.innerHTML = o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play','Jugar') + o('uninstall', ICON.trash+'Desinstalar', 'danger') : x.status==='installing' ? o('cancel', txtCancelar(g.id), 'danger') : '');
   const r = t.getBoundingClientRect(), w = 268, dcha = r.right+14+w < innerWidth-16;
   Object.assign(m.style, {left:(dcha ? r.right+14 : r.left-14-w)+'px', top:Math.max(window.scrollY+12, Math.min(window.scrollY+innerHeight-m.offsetHeight-16, r.top+window.scrollY))+'px', bottom:'auto'});
   m.querySelector('button').focus({preventScroll:true});
@@ -260,14 +260,24 @@ $('stb').innerHTML = `<img src="${STEAM_LOGO}" alt="">`;
 }
 /* Pide algo a Steam; si no responde, se avisa */
 async function pedirSteam(accion, id, msg){ const ok = await window.launcher.steam(accion, id); vtoast(ok ? msg : 'No se pudo abrir Steam. Comprueba que esté instalado.'); return ok; }
-/* Filtro «Grupo familiar» sin juegos: se explica por qué y cómo arreglarlo */
+/* Filtro «Grupo familiar» sin juegos: se explica por qué y se puede arreglar ahí mismo */
+let famVa = false;
 function sinFamilia(){
   const fm = ({in:'fam', out:'mine'})[S.dfam] || S.dfam || 'all'; if (fm!=='fam' || (S.q||'').trim() || S.onlyfav || FAM.size) return null;
   if (!APIS.conectada) return {t:'Tu grupo familiar', d:'Conecta tu cuenta de Steam para ver los juegos que comparte tu familia.', x:'cuenta', b:'Conectar con Steam'};
+  if (famVa) return {t:'Leyendo los juegos de tu familia…', d:'Aparecerán aquí en un momento.', x:'', b:''};
+  const re = (t, d) => ({t, d, x:'famre', b:'Reintentar'});
   if (FAMILIA==='sesion' || !FAMILIA) return {t:'Falta un paso para ver los juegos de tu familia', d:'Steam solo entrega los juegos del grupo familiar con la sesión de tu cuenta: la clave de la API no basta. Inicia sesión una vez en su página oficial y aparecerán aquí.', x:'familia', b:'Iniciar sesión en Steam'};
-  if (FAMILIA==='nogrupo') return {t:'No estás en un grupo familiar', d:'Steam dice que esta cuenta no pertenece a ninguno. Si acabas de unirte, pulsa Sincronizar en Ajustes › Cuenta.', x:'', b:''};
-  if (FAMILIA==='red') return {t:'No se pudieron leer los juegos de tu familia', d:'Steam no respondió. Pulsa Sincronizar en Ajustes › Cuenta para volver a intentarlo.', x:'', b:''};
-  return {t:'Tu familia no comparte otros juegos', d:'Todos los juegos que se pueden compartir ya están en tu propia biblioteca.', x:'', b:''};
+  if (FAMILIA==='permiso') return {t:'Steam no aceptó la sesión guardada', d:'Hay que iniciar sesión otra vez en la página oficial de Steam para leer los juegos de tu grupo familiar.', x:'famses', b:'Iniciar sesión en Steam'};
+  if (FAMILIA==='nogrupo') return re('No estás en un grupo familiar', 'Steam dice que esta cuenta no pertenece a ninguno. Si acabas de unirte, vuelve a intentarlo.');
+  if (FAMILIA==='red') return re('No se pudieron leer los juegos de tu familia', 'Steam no respondió como se esperaba. Si sigue igual, copia el informe de problemas en Ajustes › Sistema: ahí queda el motivo.');
+  return re('Tu familia no comparte otros juegos', 'Todos los juegos que se pueden compartir ya están en tu propia biblioteca.');
+}
+/* Vuelve a pedir los juegos de la familia sin salir de la pantalla */
+async function reintentarFamilia(){
+  if (famVa) return; famVa = true; const pinta = () => { S.keepY = true; render(); S.keepY = false; }, donde = S.det; pinta();
+  const r = await window.launcher.familia().catch(() => 'red'); famVa = false; FAMILIA = r || FAMILIA; if (S.view) return; pinta();
+  const b = document.querySelector(donde ? '#det [data-dn="famb"],#det .dgi.on' : '#row .vacio button,#row .tile.sel'); if (b && !S.tro && (document.activeElement===document.body || donde)) b.focus({preventScroll:true});
 }
 function openSteam(){ pedirSteam('abrir', undefined, 'Abriendo Steam…'); }
 function act(a){
@@ -275,8 +285,8 @@ function act(a){
   if (a==='steam'){ openSteam(); return; }
   if (a==='detclose'){ closeDet(); return; }
   if (a==='dabout'){ S.dabout = !S.dabout; S.dmenu = false; S.dorg = false; renderDet(); const b = $('det').querySelector('[data-dn="about"]'); if (b) b.focus({preventScroll:true}); return; }
-  if (a==='dmenu'){ S.dmenu = !S.dmenu; S.dcolv = false; S.dorg = false; renderDet(); return; }
-  if (a==='dorg'){ S.dorg = !S.dorg; S.dmenu = false; S.dcolv = false; renderDet(); return; }
+  if (a==='dmenu'){ S.dmenu = !S.dmenu; S.dcolv = false; S.dorg = false; renderDet(); if (S.dmenu) enMenu($('det').querySelector('.dinfo2 .optm')); return; }
+  if (a==='dorg'){ S.dorg = !S.dorg; S.dmenu = false; S.dcolv = false; renderDet(); if (S.dorg) enMenu($('det').querySelector('.dorgm')); return; }
   if (a==='dcolv' || a==='dcolb'){
     S.dcolv = a==='dcolv'; renderDet();
     const f = $('det').querySelector(a==='dcolv' ? '.optm [data-dn]' : '.optm [data-dn="m3"]'); if (f) f.focus({preventScroll:true});

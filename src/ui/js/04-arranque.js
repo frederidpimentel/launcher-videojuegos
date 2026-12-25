@@ -110,6 +110,7 @@ function bootPick(i, quiet){
   const b = [...boot.el.querySelectorAll('.bpf')]; i = Math.max(0, Math.min(b.length-1, i));
   if (!quiet && i!==boot.i) SND.play('nav');
   boot.i = i; b.forEach((x,k) => x.classList.toggle('on', k===i)); b[i].focus({preventScroll:true}); bootPlace();
+  boot.el.querySelector('.bkeys .pi:nth-child(2) em').textContent = i>=PROFILES.length ? 'Añadir' : 'Entrar';
 }
 function bootEnter(){
   if (boot.i>=PROFILES.length){ SND.play('ok'); boot.el.querySelector('.bnote').textContent = 'Por ahora el launcher usa una sola cuenta de Steam.'; return; }

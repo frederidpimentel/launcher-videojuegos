@@ -60,7 +60,7 @@ function chase(t){
   const af = document.activeElement, own = menuOwner(), ae = own || af;
   let ft = null, fmode = 'row';
   const gen = !!own || (ae && ae!==document.body && ae.matches && ae.matches('button,input,[tabindex]') && !ae.classList.contains('tile')
-    && !ae.closest('.optm,.sortm,.notifm,.cmodal,.boot') && (!ae.closest('.tro') || !!ae.closest('.tf')) && ae.offsetParent!==null);
+    && !ae.closest('.optm,.sortm,.notifm,.cmodal,.boot') && (!ae.closest('.tro') || !!ae.closest('.tsw')) && ae.offsetParent!==null);
   { const nh = [own, af].filter((x,i,l) => x && x.matches && x.matches('button:not(.tile)') && l.indexOf(x)===i);
     hvs.forEach(x => { if (!nh.includes(x)) x.classList.remove('hv'); }); nh.forEach(x => { if (!x.classList.contains('hv')) x.classList.add('hv'); }); hvs = nh; }
   if (gen){ ft = ae.closest('.srch') || ae.querySelector('.fimg') || ae; fmode = 'vp'; }
@@ -101,7 +101,7 @@ function chase(t){
     const rad = ft===tile ? 22*(r.width/tile.offsetWidth) : Math.min(parseFloat(getComputedStyle(ft).borderTopLeftRadius) || 0, r.height/2, r.width/2);
     c.style.setProperty('--cr', (nv ? (r.height+2*py)/2 : rad+3)+'px');
     c.style.opacity = 1;
-  } else c.style.opacity = 0;
+  } else { c.style.opacity = 0; cr = null; }     /* sin sitio propio (en la lista de logros cada fila lleva el suyo), al volver aparece ya colocado */
   lastT = t;
   requestAnimationFrame(chase);
 }

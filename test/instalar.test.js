@@ -83,6 +83,12 @@ test('reposo: con descargas espera y se suspende al terminar; si vuelve alguien,
   l = [{ fase: 'descargando' }]; assert.equal((await e.reposo()).modo, 'descargando'); await z(70); assert.ok(!o.includes('systemctl suspend') && b === 1); l = []; await z(60); assert.equal(o.at(-1), 'systemctl suspend'); assert.deepEqual([e.esperando, b], [false, 0]); o.length = 0;
   l = [{ fase: 'descargando' }]; await e.reposo(); activo = false; await z(60); assert.equal(e.esperando, false); l = []; await z(60); assert.ok(!o.includes('systemctl suspend'));
 });
+test('juego abierto: avisa cuando arranca de verdad, no antes, y cuando se cierra', async () => {
+  const { crearVigia, abierto } = require('../src/main/juego'); let on = false; const o = [], z = ms => new Promise(r => setTimeout(r, ms)), v = crearVigia({ avisar: (i, e) => o.push(i + e), mirar: () => on, paso: 10 });
+  v.seguir('5'); await z(40); assert.deepEqual(o, []); on = true; await z(30); assert.deepEqual(o, ['5abierto']); on = false; await z(60); assert.deepEqual(o, ['5abierto', '5cerrado']);
+  on = true; o.length = 0; await v.seguir('5'); assert.deepEqual(o, [], 'si ya estaba abierto no hay animación');
+  const { spawn } = require('node:child_process'), c = spawn('sh', ['-c', 'sleep 2; true', 'SteamLaunch', 'AppId=987654', '--', 'juego']), d = spawn('sh', ['-c', 'sleep 2; true', 'SteamLaunch', 'AppId=987655', '--', 'iscriptevaluator.exe']); await z(150); assert.equal(abierto('987654'), true); assert.equal(abierto('98765'), false); assert.equal(abierto('987655'), false); c.kill(); d.kill();
+});
 test('imágenes propias y fondos: nombres seguros, vídeo por trozos y Wallpaper Engine', async () => {
   const { crearFondos } = require('../src/main/fondos'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'fo-')), x = crearFondos({ dir: d }), j = 'data:image/jpeg;base64,' + Buffer.from('hola').toString('base64');
   assert.ok(x.guardar('7', 'banner', j)); assert.equal(fs.readFileSync(x.ruta('7', 'banner'), 'utf8'), 'hola'); for (const [i, t, q] of [['../7', 'banner', j], ['7', '../x', j], ['7', 'banner', 'data:text/html,x'], ['7', 'constructor', j]]) assert.equal(x.guardar(i, t, q), false); x.quitar('7', 'banner'); assert.equal(x.ruta('7', 'banner'), null);

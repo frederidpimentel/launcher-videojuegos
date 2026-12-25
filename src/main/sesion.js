@@ -43,18 +43,31 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
     if (!c){ const v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); await ses.cookies.set({ url: real(TIENDA), name: 'sessionid', value: v, secure: !base }); c = { value: v }; }
     return c.value;
   }
-  /* Juegos que presta el grupo familiar. Se pide a la tienda una credencial de corta duración; no se guarda ni sale de esta función.
-     Devuelve { ok, grupo, l } */
-  async function familia(yo){
-    const s = await activa(); if (!s) return { ok: false, error: 'sesion' };
-    const pedir = async (u, q) => { const x = new URL(u); for (const [k, v] of Object.entries(q || {})) x.searchParams.set(k, v); const r = await ses.fetch(real(x.toString()), conSesion()); if (!r.ok) throw new Error('respuesta ' + r.status); return r.json(); };
-    try {
-      const t = ((await pedir(TIENDA + 'pointssummary/ajaxgetasyncconfig')).data || {}).webapi_token; if (!t) return { ok: false, error: 'sesion' };
-      const g = (await pedir('https://api.steampowered.com/IFamilyGroupsService/GetFamilyGroupForUser/v1/', { access_token: t })).response || {}; if (!g.family_groupid || g.is_not_member_of_any_group) return { ok: true, grupo: false, l: [] };
-      const l = ((await pedir('https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/', { access_token: t, family_groupid: g.family_groupid, include_own: 'true', include_excluded: 'false', include_free: 'false', language: 'spanish' })).response || {}).apps || [];
-      return { ok: true, grupo: true, l: l.filter(a => /^\d{1,10}$/.test(String(a.appid)) && a.name && !(a.owner_steamids || []).map(String).includes(yo) && !a.exclude_reason && (!a.app_type || a.app_type === 1))
-        .map(a => ({ id: String(a.appid), name: String(a.name).replace(/[<>]/g, '').trim(), minutes: +a.rt_playtime || 0, last: +a.rt_last_played > 86400 ? +a.rt_last_played : 0, added: (+a.rt_time_acquired || 0) * 1000 })) };
-    } catch { return { ok: false, error: 'red' }; }             /* el error original puede llevar la dirección con la credencial: no se conserva */
+  /* Credenciales de corta duración que acepta la API para la cuenta de la sesión. La primera es la de la propia sesión; Steam también las
+     daba en una dirección de la tienda, que desde diciembre de 2026 responde a veces con una página en vez de con datos */
+  const CREDENCIALES = [
+    async () => { const c = await galleta('steamLoginSecure'); return c ? decodeURIComponent(c.value).split('||')[1] || '' : ''; },
+    async () => { const r = await ses.fetch(real(TIENDA + 'pointssummary/ajaxgetasyncconfig'), conSesion()); return ((await r.json()).data || {}).webapi_token || ''; }
+  ];
+  /* Juegos que presta el grupo familiar. Las credenciales no se guardan ni salen de esta función, tampoco en los errores.
+     anotar(texto) recibe solo el paso que falló y su código. Devuelve { ok, grupo, l } */
+  async function familia(yo, anotar = () => {}){
+    if (!await activa()) return { ok: false, error: 'sesion' };
+    let fallo = '';
+    for (const [n, dar] of CREDENCIALES.entries()){
+      let t = '', donde = 'credencial'; try { t = await dar(); } catch { /* la siguiente */ } if (!t){ anotar(`credencial ${n + 1}: no disponible`); continue; }
+      const pedir = async (paso, q) => {
+        donde = paso; const x = new URL(`https://api.steampowered.com/IFamilyGroupsService/${paso}/v1/`); for (const [k, v] of Object.entries({ access_token: t, ...q })) x.searchParams.set(k, v);
+        const r = await ses.fetch(real(x.toString()), conSesion()); if (!r.ok) throw new Error(String(r.status)); return (await r.json()).response || {};
+      };
+      try {
+        const g = await pedir('GetFamilyGroupForUser', { steamid: yo }); if (!g.family_groupid || g.family_groupid === '0' || g.is_not_member_of_any_group) return { ok: true, grupo: false, l: [] };
+        const l = (await pedir('GetSharedLibraryApps', { family_groupid: g.family_groupid, include_own: 'true', include_excluded: 'false', include_free: 'false', language: 'spanish' })).apps || [];
+        return { ok: true, grupo: true, l: l.filter(a => /^\d{1,10}$/.test(String(a.appid)) && a.name && !(a.owner_steamids || []).map(String).includes(yo) && !a.exclude_reason && (!a.app_type || a.app_type === 1))
+          .map(a => ({ id: String(a.appid), name: String(a.name).replace(/[<>]/g, '').trim(), minutes: +a.rt_playtime || 0, last: +a.rt_last_played > 86400 ? +a.rt_last_played : 0, added: (+a.rt_time_acquired || 0) * 1000 })) };
+      } catch (e){ const c = /^\d{3}$/.test(e.message) ? e.message : e.name === 'TimeoutError' ? 'sin respuesta' : e instanceof SyntaxError ? 'respuesta no válida' : 'sin conexión'; anotar(`credencial ${n + 1}: ${donde}: ${c}`); fallo = /^40[13]$/.test(c) ? 'permiso' : 'red'; }
+    }
+    return { ok: false, error: fallo || 'red' };
   }
   /* Guarda el orden de la lista de deseos, como al arrastrar un juego en la web de Steam. ids: del primero al último */
   async function ordenar(ids){

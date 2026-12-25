@@ -1,12 +1,8 @@
-const CUP = (c) => `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg>`;
-/* Iconos de logros, vectorizados a partir de las imágenes de Steam: trofeo (equivalente al platino) y logro (insignia). */
+/* Icono de logro (insignia), vectorizado a partir de la imagen de Steam */
 const SVGI = (d,w,h,c,s) => `<svg aria-hidden="true" width="${(s*w/h).toFixed(1)}" height="${s}" viewBox="0 0 ${w} ${h}" fill="${c}"><path fill-rule="evenodd" d="${d}"/></svg>`;
-const TC = (c,s) => SVGI('M3.00 22.64L15.18 22.64L15.18 24.00L3.00 24.00ZM3.48 16.98L5.66 21.51L7.58 21.51L7.58 18.16L5.66 16.98ZM14.70 16.98L12.52 21.51L10.60 21.51L10.60 18.16L12.52 16.98ZM17.33 8.24L14.92 10.65L14.92 14.07L11.50 14.07L9.09 16.48L6.68 14.07L3.26 14.07L3.26 10.65L0.85 8.24L3.26 5.83L3.26 2.41L6.68 2.41L9.09 0.00L11.50 2.41L14.92 2.41L14.92 5.83ZM5.69 8.24a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0Z', 18.18, 24, c, s);
 const MD = (c,s) => SVGI('M4.95 16.94L2.30 16.94L0.00 20.90L2.76 20.90L4.40 24.00L7.20 19.20ZM13.23 16.94L15.88 16.94L18.18 20.90L15.42 20.90L13.78 24.00L10.98 19.20ZM17.33 8.24L14.92 10.65L14.92 14.07L11.50 14.07L9.09 16.48L6.68 14.07L3.26 14.07L3.26 10.65L0.85 8.24L3.26 5.83L3.26 2.41L6.68 2.41L9.09 0.00L11.50 2.41L14.92 2.41L14.92 5.83ZM5.69 8.24a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0Z', 18.18, 24, c, s);
 /* Con currentColor el mismo icono sirve en positivo (sobre botón negro) y en negativo (sobre botón blanco) */
 const MDL = s => MD('currentColor', s);
-/* Trofeo y logro con la estrella del mismo tamaño: el trofeo es más estrecho, así que se dibuja algo más alto */
-const TCS = TC;  /* trofeo y logro comparten caja y estrella: misma altura y mismo tamaño de estrella */
 const tsItem = (icon, val, label, ord) => `<span${ord ? ` style="order:${ord}"` : ''}><span class="tsr">${icon}<b>${val}</b></span><em>${label}</em></span>`;
 let troI = 0;
 const TSA = [['recent','Recién jugados'],['bought','Recién agregados'],['az','Nombre (A–Z)'],['za','Nombre (Z–A)'],['most','Más completado'],['least','Menos completado']];
@@ -20,7 +16,12 @@ const full = id => { const [n, t] = achOf(id); return t>0 && n>=t; };
 /* Un juego entra en el registro de logros cuando se juega por primera vez */
 const isPlayed = g => !!(LOG[g.id] && LOG[g.id].length) && (g.last!=='nunca' || g.hours!=='—');
 /* Lista de una pantalla de logros: [nombre, descripción, tipo, % de jugadores, conseguido, posición, oculto, fecha] */
-const troList = id => (LOG[id]||[]).map((a,i) => [a.n, a.d, '', a.p, a.ok, i, a.o, a.u]).concat([['Cien por ciento','Consigue todos los logros del juego.','plat',null,full(id),-1]]);
+const troList = id => (LOG[id]||[]).map((a,i) => [a.n, a.d, '', a.p, a.ok, i, a.o, a.u]);
+/* Rareza: gema y porcentaje de jugadores que lo tienen. Por debajo del 10 % es raro, el mismo límite que usa Steam, y va en dorado */
+const esRaro = p => p!==null && p!==undefined && p < 10;
+const GEMA = '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path class="gm0" d="M7 4h10l4.5 5.6L12 20.5 2.5 9.6z"/><path class="gm1" d="M2.5 9.6h19M7 4l1.6 5.6L12 20.5l3.4-10.9L17 4M8.6 9.6L12 4l3.4 5.6"/></svg>';
+const rareza = p => p===null || p===undefined ? '' : `<span class="rz${esRaro(p) ? ' oro' : ''}" title="Lo tiene el ${String(p).replace('.', ',')} % de los jugadores">${GEMA}<b>${String(p).replace('.', ',')} %</b></span>`;
+const fechaN = s => { const d = new Date(s*1000), z = n => String(n).padStart(2,'0'); return `${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()}`; };
 function orderedGames(){
   const l = GAMES.filter(isPlayed), m = S.tsortA||'recent', n = g => { const [a,t] = achOf(g.id); return a/t; };
   if (m==='recent') l.sort((a,b) => (AGO[a.id]??1e9)-(AGO[b.id]??1e9));
@@ -39,7 +40,6 @@ function orderedTro(id){
   else if (m==='rare') l.sort((a,b) => pc(a)-pc(b));
   else if (m==='common') l.sort((a,b) => pc(b)-pc(a));
   else if (m==='az') l.sort((a,b) => a[0][0].localeCompare(b[0][0],'es'));
-  l.sort((a,b) => (b[0][2]==='plat') - (a[0][2]==='plat'));   /* el trofeo siempre va primero, sea cual sea el orden elegido */
   return l;
 }
 function tsortW(opts, cur, key){
@@ -77,28 +77,40 @@ const SIN_D = 'Steam no publica la descripción de este logro.';
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);
   const [un, all] = reg.reduce((s,g) => { const [a,t] = achOf(g.id); return [s[0]+a, s[1]+t]; }, [0,0]), pct = pctOf(un, all);
-  const blue = g => full(g.id) ? 1 : 0;
-  const cnt = () => reg.reduce((s,g) => s + blue(g), 0);
-  const ri = (icon, v, label) => `<span class="ri" title="${label}" aria-label="${v} ${label}">${icon}<b>${v}</b></span>`;
   const rows = orderedGames().map((g,i) => {
     const [n, t] = achOf(g.id), p = pctOf(n, t);
-    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri"></span>${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
+    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri" title="Logros desbloqueados" aria-label="${n} logros">${MD('#fff',30)}<b>${n}</b></span></span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de todos los juegos">
     <div class="tbeam"></div>
     <div class="tin">
       
       <div class="thero">
-        <div class="tgame"><h2>Todos los juegos</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar"><b style="width:${pct}%"></b></i></div><small>${un} de ${all} logros desbloqueados en ${reg.length} juegos</small></div>
-        <div class="tsum"><span class="ttot"><em>Total</em><b>${un + cnt()}</b></span>${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(k), 'Trofeos')).join('')}${tsItem(MD('#fff',40), un, 'Logros')}</div>
+        <div class="tgame"><h2>Todos los juegos</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar"><b style="width:${pct}%"></b></i>${tsortW(TSA, S.tsortA||'recent', 'A')}</div><small>${un} de ${all} logros desbloqueados en ${reg.length} juegos</small></div>
+        <div class="tsum">${tsItem(MD('#fff',40), un, 'Logros')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Juegos con logros">${rows || '<p class="empty">Aquí aparecerán tus juegos cuando los juegues por primera vez.</p>'}</div>
-      <div class="tf">${pista(['↑','↓'],['dv'],'Navegar')}${pista(['Intro'],['a'],'Abrir juego')}${pista(['Esc'],['b'],'Volver')}<span class="tnote"></span>${tsortW(TSA, S.tsortA||'recent', 'A')}<button class="btn" data-a="closetro">Volver</button></div>
+      <div class="tf"></div>
     </div></div>`;
-  if (troNavF){ troNavF = false; const nb = document.querySelector('.nav [data-a="tall"]'); if (nb) nb.focus({preventScroll:true}); el.classList.add('away'); }   /* al entrar, el marco se queda en la pestaña */
-  else $('tscr').focus();
-  troSet(troI); bordesLista();
+  if (troNavF){ troNavF = false; const nb = document.querySelector('.nav [data-a="tall"]'); if (nb) nb.focus({preventScroll:true}); }   /* al entrar, el marco se queda en la pestaña */
+  troListo();
 }
+/* Tras dibujar una pantalla de logros. Si es la misma que ya estaba (llegan datos de Steam), nada se mueve: ni la lista ni el selector */
+let troQ = null;
+function troListo(){
+  const q = troQ, s = q && q.sort && document.querySelector('.tsw .sortb'); troQ = null;
+  if (s) s.focus({preventScroll:true}); else if (!enTop()) $('tscr').focus({preventScroll:true});
+  $('tro').classList.toggle('away', !!s || enTop());
+  if (q){ $('tl').scrollTop = q.y; troSet(troI, true); } else troSet(troI);
+  bordesLista(); pintarAyudas();
+}
+/* El menú de orden se abre y se cierra en su sitio, sin redibujar la lista */
+function menuTro(on){
+  S.tmenu = on; const m = document.querySelector('.tsw .sortm'), b = document.querySelector('.tsw .sortb'); if (!m) return;
+  const f = m.contains(document.activeElement); m.hidden = !on; b.setAttribute('aria-expanded', on); if (f && !on) b.focus({preventScroll:true});
+}
+/* Al abrir un menú de orden sin ratón, el selector entra en la opción en uso */
+function enMenu(m){ if (modo==='raton' || !m || m.hidden) return; const o = m.querySelector('button.on') || m.querySelector('button'); if (o) o.focus({preventScroll:true}); }
 /* Con la pantalla de logros abierta, la página de detrás no puede desplazarse: si lo hacía, la cabecera subía y por la franja
    superior asomaba la biblioteca. Se guarda la posición y se restaura al cerrar. */
 let troY = 0, troNavF = false, troKey = '', troTo = 0, selBk = '';

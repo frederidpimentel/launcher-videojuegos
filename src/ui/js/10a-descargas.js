@@ -10,8 +10,12 @@ function dlDatos(x){
 const dlPortada = (g, x) => { const d = dlDatos(x); return `<span class="dlc" data-dl="${g.id}" data-fase="${d.f}" style="--p:${d.p}%"><img src="${COVERS[g.id]}" alt=""><span class="dli"><span class="dl-pc">${d.pc}</span><span class="dl-n">${d.nom}</span><i class="dlb"><b></b></i><span class="dl-gb">${d.gb}</span></span></span>`; };
 const dlFicha = (id, x) => { const d = dlDatos(x); return `<div class="dlf" data-dl="${id}" data-fase="${d.f}" style="--p:${d.p}%" role="status"><div><span class="dl-n">${d.nom}</span><span class="dl-pc">${d.pc}</span></div><i class="dlb"><b></b></i><div><span class="dl-gb">${d.gb}</span><span class="dl-mas">${d.mas}</span></div></div>`; };
 const dlLinea = (id, x) => { const d = dlDatos(x); return `<span data-dl="${id}" class="dl-t">${d.nom} ${d.pc}</span>`; };
+/* Descargas que se están cancelando: desde que se confirma hasta que Steam ha terminado, nada cambia en pantalla */
+const cancelando = new Set();
+const enCancelacion = id => cancelando.has(id) || st(id).fase==='cancelando';
+const txtCancelar = id => enCancelacion(id) ? 'Cancelando…' : 'Cancelar descarga';
 function pintarDescargas(){
-  document.querySelectorAll('[data-a="cancel"]').forEach(b => { const x = st(current().id), t = x.fase==='cancelando' ? 'Cancelando…' : 'Cancelar descarga'; if (b.textContent!==t) b.textContent = t; });
+  document.querySelectorAll('[data-a="cancel"]').forEach(b => { const t = txtCancelar(current().id); if (b.textContent!==t) b.textContent = t; });
   document.querySelectorAll('[data-dl]').forEach(e => {
     const x = st(e.dataset.dl); if (x.status!=='installing') return; const d = dlDatos(x), pon = (c, t) => { const q = e.querySelector(c); if (q && q.textContent!==t) q.textContent = t; };
     if (e.classList.contains('dl-t')){ e.textContent = `${d.nom} ${d.pc}`; return; }
@@ -82,7 +86,7 @@ async function empezarInstalacion(){
 
 /* Cancelar una descarga: siempre con confirmación, porque se borra lo ya descargado */
 function pedirCancelar(id, volver){
-  const x = st(id); if (x.status!=='installing' || x.fase==='cancelando') return; if (x.fase==='instalando'){ vtoast('Ya se ha descargado y se está instalando: termina en un momento.'); return; }
+  const x = st(id); if (x.status!=='installing' || enCancelacion(id)) return; if (x.fase==='instalando'){ vtoast('Ya se ha descargado y se está instalando: termina en un momento.'); return; }
   abrirVentana({tipo:'cancelar', id, volver});
 }
 function vCancelar(){
@@ -92,8 +96,9 @@ function vCancelar(){
     <div class="wb"><button class="btn primary" data-w="no">Seguir descargando</button><button class="btn" data-w="cancelar">Cancelar descarga</button></div>`;
 }
 async function cancelarDescarga(){
-  const id = vent.id, g = GAMES.find(x => x.id===id) || NULO; cerrarVentana(); vtoast(`Cancelando la descarga de ${g.title}…`);
+  const id = vent.id, g = GAMES.find(x => x.id===id) || NULO; cancelando.add(id); Object.assign(st(id), {fase:'cancelando', vel:0}); cerrarVentana(); render(); vtoast(`Cancelando la descarga de ${g.title}…`);
   const r = await window.launcher.cancelar(id).catch(() => ({ok:false, error:'steamC'}));
+  cancelando.delete(id); terminarCancelacion(id, r.ok);
   if (r.ok){ if (S.bajando) delete S.bajando[id]; vtoast(`Descarga de ${g.title} cancelada.`); save(); } else vtoast(FALLOC[r.error] || FALLOC.steamC);
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-nc]'); if (!b) return; S.nmenu = false; renderNotif(); pedirCancelar(b.dataset.nc, '#nbtn'); });
@@ -118,9 +123,9 @@ const MALS = {otra:'Has entrado con una cuenta distinta de la que usa este launc
 async function iniciarSesion(){
   const v = vent; v.va = true; v.error = ''; pintarVentana();
   const r = await window.launcher.entrar().catch(() => ({ok:false, error:'red'})); v.va = false; sesionT = r.ok || sesionT;
-  if (vent!==v){ if (r.ok) vtoast('Sesión iniciada en la tienda de Steam.'); if (S.view==='settings') panelUsuario(); return; }
-  if (r.ok) FAMILIA = '';
+  if (vent!==v){ if (r.ok && !FAM.size) reintentarFamilia(); if (r.ok) vtoast('Sesión iniciada en la tienda de Steam.'); if (S.view==='settings') panelUsuario(); return; }
   if (!r.ok){ v.error = MALS[r.error] ?? MALS.red; pintarVentana(); const b = $('cmodal').querySelector('[data-w="entrar"]'); if (b) b.focus({preventScroll:true}); return; }
+  if (!FAM.size) reintentarFamilia();                           /* los juegos de la familia se están leyendo: se dice en pantalla */
   cerrarVentana(); vtoast('Sesión iniciada en la tienda de Steam.'); if (S.view==='settings') panelUsuario(); if (v.id) cambiarDeseo(v.id, v.poner); if (v.orden) guardarOrden(v.orden);
   if (v.motivo==='familia') vtoast('Leyendo los juegos de tu grupo familiar…');
 }

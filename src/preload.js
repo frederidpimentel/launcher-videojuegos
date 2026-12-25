@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('launcher', {
   deseo: (id, poner) => ipcRenderer.invoke('deseo', id, poner),
   sesion: () => ipcRenderer.invoke('sesion'),
   entrar: () => ipcRenderer.invoke('entrar'),
+  familia: () => ipcRenderer.invoke('familia'),
   salir: () => ipcRenderer.invoke('salir'),
   ficha: id => ipcRenderer.invoke('ficha', id),
   conectar: clave => ipcRenderer.invoke('conectar', clave),
@@ -28,5 +29,6 @@ contextBridge.exposeInMainWorld('launcher', {
   lista: () => ipcRenderer.send('lista'),
   autoinicio: on => ipcRenderer.invoke('autoinicio', on),
   guardar: texto => ipcRenderer.send('guardar', texto),
+  alJugar: f => { ipcRenderer.on('juego', (_, x) => f(x)); },
   alCambiar: f => { ipcRenderer.on('biblioteca', (_, p) => f(p)); }
 });

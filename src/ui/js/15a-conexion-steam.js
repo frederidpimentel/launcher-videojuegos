@@ -27,7 +27,6 @@ function ponerApi(p, datos){
     if (!antes || !antes.length || !GAMES.some(g => g.id===id)) continue;
     const tenia = new Set(antes.filter(x => x.ok).map(x => x.k)), nuevos = l.filter(x => x.ok && !tenia.has(x.k));
     if (nuevos.length>3) avisar(id, `${nuevos.length} logros desbloqueados`, datos); else nuevos.forEach(x => avisar(id, 'Logro desbloqueado: ' + x.n, datos));
-    if (nuevos.length && l.every(x => x.ok)) avisar(id, 'Trofeo conseguido: Cien por ciento', datos);
   }
   if (orden) a.deseos = orden;                               /* se está ordenando la lista ahora mismo */
   FRIENDS.length = 0;

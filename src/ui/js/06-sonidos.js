@@ -68,28 +68,30 @@ function troNav(key){
   }
   if (S.nmenu || S.fmenu || S.pmenu){ dpad(key); return; }
   const navEls = [...document.querySelectorAll('.nav button'), $('fbtn'), $('nbtn'), $('sbtn'), $('avatar')].filter(ok);
-  const foot = [...document.querySelectorAll('.tro .tf .sortb, .tro .tf [data-a="closetro"]')].filter(ok);
+  const orden = document.querySelector('.tro .tsw .sortb');
   const rows = document.querySelectorAll('.trow').length;
-  const zone = navEls.includes(ae) ? 'nav' : foot.includes(ae) ? 'foot' : 'list';
+  const zone = navEls.includes(ae) ? 'nav' : ae===orden ? 'orden' : 'list';
   const h = key==='ArrowRight' ? 1 : key==='ArrowLeft' ? -1 : 0;
   if (zone==='nav'){
     if (h){ const i = navEls.indexOf(ae); navEls[Math.max(0, Math.min(navEls.length-1, i+h))].focus(); }
-    else if (key==='ArrowDown'){ $('tscr').focus(); troSet(troI); }
+    else if (key==='ArrowDown'){ deNav(ae); if (ok(orden)) orden.focus({preventScroll:true}); else { $('tscr').focus({preventScroll:true}); troSet(troI); } }
     return;
   }
-  if (zone==='foot'){
-    if (h){ const i = foot.indexOf(ae); foot[Math.max(0, Math.min(foot.length-1, i+h))].focus(); }
-    else if (key==='ArrowUp'){ $('tscr').focus(); troSet(rows-1); }
+  if (zone==='orden'){
+    if (key==='ArrowDown' && rows){ $('tscr').focus({preventScroll:true}); troSet(troI); }
+    else if (key==='ArrowUp') aNav(document.querySelector('.nav .on') || navEls[0]);     /* al botón del que se bajó */
     return;
   }
-  if (key==='ArrowDown'){ if (troI>=rows-1 && foot.length){ if (!rafaga) foot[0].focus(); } else troSet(troI+1); }
-  else if (key==='ArrowUp'){ if (troI<=0){ if (rafaga) return; const t = navEls.find(b => b.dataset.a==='tall') || navEls[0]; if (t) t.focus(); } else troSet(troI-1); }
+  if (key==='ArrowDown'){ troSet(troI+1); }
+  else if (key==='ArrowUp'){ if (troI<=0){ if (!rafaga && ok(orden)) orden.focus({preventScroll:true}); } else troSet(troI-1); }
 }
 function renderTro(){
   $('sbtn').setAttribute('aria-expanded', S.view==='settings' && !S.tro);
-  renderTro0();
+  const key0 = !S.tro ? '' : [S.tall, S.tall ? '' : S.sel, S.tsortA, S.tsortG].join('|'), l0 = document.getElementById('tl');
+  troQ = key0 && key0===troKey && l0 ? {y:l0._y ?? l0.scrollTop, sort:!!(document.activeElement.closest && document.activeElement.closest('.tsw'))} : null;
+  renderTro0(); troQ = null;
   /* Las filas se apilan de arriba abajo al entrar en cada pantalla de logros o al reordenarla */
-  const key = !S.tro ? '' : [S.tall, S.tall ? '' : S.sel, S.tsortA, S.tsortG].join('|');
+  const key = key0;
   if (key && key!==troKey && !reduce()) [...document.querySelectorAll('#tro .trow')].forEach((r,i) => {
     if (r.animate) r.animate([{opacity:0, translate:'0 -26px'},{opacity:1, translate:'0 0'}], {duration:480, delay:Math.min(i,12)*45, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'});
   });
@@ -111,13 +113,11 @@ function renderTro0(){
   if (S.tall) return renderAll();
   const g = GAMES.find(x => x.id===S.sel) || NULO, [n, tot] = achOf(g.id);
   const pct = pctOf(n, tot);
-  const cnt = () => full(g.id) ? 1 : 0;
   const ordered = orderedTro(g.id);
   const rows = ordered.map(([t],i) => {
-    const [nm, ds, tp, pc, un, idx, oc, fe] = t, plat = tp==='plat', tier = TIERS[tp] || ['','#fff'], est = un ? 'Desbloqueado' : 'Bloqueado';
-    const img = plat ? `<span class="tph tpl">${TC(tier[1],42)}</span>` : `<img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy">`;
-    const raro = pc===null ? '' : `<i><b style="width:${Math.max(pc,3)}%"></b></i>${String(pc).replace('.', ',')} % de jugadores`;
-    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b>${!plat && oc && !un && !REVELADOS.has(g.id+'/'+LOG[g.id][idx].k) ? `<span data-oc="${idx}">Logro oculto. ${pista(['Intro'],['a'],'Ver la descripción')}</span>` : `<span>${ds || SIN_D}</span>`}</span><span class="trr">${raro}</span><span class="tk">${plat ? `<b style="color:${tier[1]}">${tier[0]}</b><em>${est}</em>` : `<b>${est}</b>${fe ? `<em>${new Date(fe*1000).toLocaleDateString('es', {day:'numeric', month:'short', year:'numeric'})}</em>` : ''}`}</span></div>`;
+    const [nm, ds, , pc, un, idx, oc, fe] = t, est = un ? 'Desbloqueado' : 'Bloqueado';
+    const img = `<span class="tim${esRaro(pc) ? ' oro' : ''}"><img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy"></span>`;
+    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b>${oc && !un && !REVELADOS.has(g.id+'/'+LOG[g.id][idx].k) ? `<span data-oc="${idx}">Logro oculto. ${pista(['Intro'],['a'],'Ver la descripción')}</span>` : `<span>${ds || SIN_D}</span>`}</span><span class="trr">${rareza(pc)}</span><span class="tk"><b>${est}</b>${fe ? `<em>${fechaN(fe)}</em>` : ''}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
@@ -125,12 +125,11 @@ function renderTro0(){
       
       <div class="thero">
         <img class="tcov" src="${cabDe(g.id)}" alt="">
-        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i></div><small>${n} de ${tot} logros desbloqueados</small></div>
-        <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(), 'Trofeo')).join('')}</div>
+        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${n} de ${tot} logros desbloqueados</small></div>
+        <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>
-      <div class="tf">${pista(['↑','↓'],['dv'],'Navegar')}${pista(['Esc'],['b'],'Volver')}<span class="tnote">«Cien por ciento» lo otorga el launcher al completar todos los demás.</span>${tsortW(TSG, S.tsortG||'un', 'G')}<button class="btn" data-a="closetro" id="trox">Volver</button></div>
+      <div class="tf"></div>
     </div></div>`;
-  $('tscr').focus();
-  troSet(troI); bordesLista();
+  troListo();
 }

@@ -53,7 +53,7 @@ async function pedirFichas(){
 }
 /* juegos: los instalados según Steam. Los que se desinstalan siguen en la Biblioteca (S.conocidos). */
 function ponerBiblioteca(p, datos){
-  const con = datos.conocidos = datos.conocidos || {}, hay = new Set(p.juegos.map(g => g.id)); delete datos.visto; delete datos.vistoApi;
+  const antes = datos.games || [], con = datos.conocidos = datos.conocidos || {}, hay = new Set(p.juegos.map(g => g.id)); delete datos.visto; delete datos.vistoApi;
   p.juegos.filter(g => !g.fuera).forEach(g => { con[g.id] = {id:g.id, name:g.name, size:g.size || (con[g.id]||{}).size || 0, minutes:g.minutes, last:g.last, family:g.family, added:g.added}; });
   const todos = p.juegos.concat(Object.values(con).filter(g => !hay.has(g.id)).map(g => ({...g, installed:false, fuera:true})));
   GAMES.length = 0; vaciar(AGO); FAM.clear();
@@ -67,22 +67,28 @@ function ponerBiblioteca(p, datos){
   });
   BOUGHT.length = 0; BOUGHT.push(...[...todos].sort((a,b) => (b.added||0)-(a.added||0)).map(g => g.id));
   datos.games = todos.map(g => ({id:g.id, status: g.installed ? 'installed' : g.fuera ? 'available' : 'installing', progress:g.progress||0, fase:g.fase, bajado:g.bajado, total:g.total, vel:g.vel}));
+  if (S.games.length) datos.games = datos.games.map(x => cancelando.has(x.id) ? {...(antes.find(y => y.id===x.id) || x), status:'installing', fase:'cancelando', vel:0} : x);
   DISCO = p.disco; STEAM = p.steam; p.juegos.filter(g => !g.fuera).forEach(g => colorDe(g.id));
   ponerApi(p, datos);
 }
 function accionReal(a, g, x){
-  if (a==='play' && x.status==='installed'){ (S.played = S.played || {})[g.id] = 1; save(); pedirSteam('jugar', g.id, `Iniciando ${g.title} con Steam…`); }
+  if (a==='play' && x.status==='installed'){ if (lanz || performance.now()-lanzT < 2500) return; lanzT = performance.now(); prepararLanzamiento(g.id); (S.played = S.played || {})[g.id] = 1; save(); pedirSteam('jugar', g.id, `Iniciando ${g.title} con Steam…`); }
   else if (a==='install' && x.status==='available') abrirInstalar(g);
   else if (a==='cancel') pedirCancelar(g.id, S.det ? '#det [data-dn="play"]' : S.filter==='library' ? '#row .tile.sel' : '#actions [data-a="cancel"],#actions .btn');
   else if (a==='uninstall' && x.status==='installed') pedirSteam('desinstalar', g.id, 'Steam te pedirá confirmación.');
 }
 /* Cambios en las carpetas de Steam mientras el launcher está abierto */
-let pendiente = null, previa = '';
+let pendiente = null, previa = '', ultimoP = null;
+/* Al acabar de cancelar se pasa de una vez al estado real. Si salió bien, un paquete anterior al borrado no puede devolver la descarga */
+function terminarCancelacion(id, ok){
+  previa = ''; if (ultimoP) alCambiar(ok ? {...ultimoP, juegos:ultimoP.juegos.filter(g => g.id!==id || g.installed || g.fuera)} : ultimoP); else { if (ok) Object.assign(st(id), {status:'available', fase:''}); S.keepY = true; render(); S.keepY = false; }
+}
 const ocupado = () => !!(boot || pinMv || S.cmodal || S.omenu || S.dmenu || S.dorg || S.menu || S.lmenu || S.pmenu);   /* no se redibuja en mitad de una acción */
 function alCambiar(p){
+  ultimoP = p;
   avisosDescarga(p.juegos, S);
   /* El avance de una descarga se pinta siempre, aunque haya un menú abierto, y no obliga a redibujar */
-  p.juegos.forEach(g => { const x = S.games.find(y => y.id===g.id); if (x && x.status==='installing' && !g.installed) Object.assign(x, {progress:g.progress||0, fase:g.fase, bajado:g.bajado, total:g.total, vel:g.vel}); }); pintarDescargas();
+  p.juegos.forEach(g => { const x = S.games.find(y => y.id===g.id); if (x && x.status==='installing' && !g.installed && !cancelando.has(g.id)) Object.assign(x, {progress:g.progress||0, fase:g.fase, bajado:g.bajado, total:g.total, vel:g.vel}); }); pintarDescargas();
   if (ocupado()){ pendiente = p; return; }
   pendiente = null;
   if (!cfg('autodl')) p = {...p, juegos:p.juegos.filter(g => g.fuera || STEAMCOV[g.id])};
@@ -103,7 +109,7 @@ function alCambiar(p){
 setInterval(() => { if (pendiente) alCambiar(pendiente); }, 1000);
 async function abrir(){
   const p = await window.launcher.inicio(), d = {...(p.estado || {}), v:2, sel:'', toast:''}; VERSION = p.version;
-  d.avisos = d.avisos || []; d.pins = d.pins || []; delete d.pack; avisosDescarga(p.juegos, d, true); ponerBiblioteca(p, d);
+  d.avisos = (d.avisos || []).filter(x => !/^Trofeo conseguido/.test(x.m)); d.pins = d.pins || []; delete d.pack; avisosDescarga(p.juegos, d, true); ponerBiblioteca(p, d);
   d.set = {...d.set, autostart:p.autoinicio};
   start(d); abierto = true;
   window.launcher.alCambiar(alCambiar); pedirFichas(); window.launcher.sesion().then(on => { sesionT = on; }).catch(() => {});

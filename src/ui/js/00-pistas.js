@@ -1,5 +1,5 @@
 /* Ayudas en pantalla según lo que se esté usando: teclas con teclado y ratón, botones con el mando. Se cambian solas (estilos.css) */
-/* teclas: textos de teclado · botones: a b x y, m (menú), dh y dv (cruceta) */
+/* teclas: textos de teclado · botones: a b x y, m (menú), l y r (L1 y R1), dh y dv (cruceta). Los textos de cada pantalla los decide 12b-ayudas.js */
 const pista = (teclas, botones, texto) => `<span class="pi"><span class="kt">${teclas.map(k => `<kbd>${k}</kbd>`).join('')}</span><span class="kp">${botones.map(b => `<kbd class="gb g-${b}"></kbd>`).join('')}</span><em>${texto}</em></span>`;
 let modo = 'raton', padVisto = '';
 /* modo: raton, teclado o mando. Con el mando se oculta el puntero; al mover el ratón vuelve */
@@ -18,14 +18,3 @@ window.addEventListener('pointerdown', e => { if (e.pointerType!=='touch') poner
 window.addEventListener('keydown', () => { if (modo==='mando') ponerModo('teclado'); }, true);
 window.addEventListener('gamepadconnected', e => ponerModo('mando', e.gamepad));
 window.addEventListener('gamepaddisconnected', () => { padVisto = ''; ponerModo('raton'); });
-/* Con el mando, una línea fija abajo a la derecha dice qué hace cada botón en la pantalla actual */
-setInterval(() => {
-  const e = document.getElementById('pist'); if (!e || modo!=='mando' || !abierto) return;
-  const b = S.view || S.det || S.cmodal ? [['a','Elegir'],['b','Volver']] : S.filter==='library' ? [['a','Abrir'],['m','Opciones'],['y','Cambiar de pestaña']] : [['a','Elegir'],['m','Opciones'],['y','Cambiar de pestaña']], k = b.join(); if (e.dataset.k===k) return;
-  e.dataset.k = k; e.innerHTML = b.map(([g,t]) => pista([], [g], t)).join('');
-}, 150);
-/* Pie de Juegos y Biblioteca */
-function pintarPistas(){
-  const e = document.querySelector('.keys:not(.bkeys)'); if (!e) return; const lib = S.filter==='library', k = lib ? 'l' : 'j'; if (e.dataset.k===k) return; e.dataset.k = k;
-  e.innerHTML = pista(['Intro'],['a'], lib ? 'Abrir' : 'Jugar') + pista(['O'],['m'],'Opciones') + pista(['F'],['y'],'Cambiar de pestaña') + pista(['Supr'],['x'],'Desinstalar') + (lib ? '' : `<span class="pi kt"><kbd>P</kbd><em>Fijar</em></span>`) + `<span class="pi kt"><kbd>M</kbd><em>Silenciar</em></span>`;
-}

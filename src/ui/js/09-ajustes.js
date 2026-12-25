@@ -6,7 +6,7 @@ const vtog = (k, on) => `<button class="vtog" role="switch" aria-checked="${!!on
 const vseg = (k, cur, o) => o.map(([v,l]) => `<button class="vchip${String(cur)===String(v) ? ' on' : ''}" aria-pressed="${String(cur)===String(v)}" data-x="seg:${k}:${v}" data-k="${k}-${v}">${l}</button>`).join('');
 const vbtn = (x, l) => `<button class="vchip" data-x="${x}" data-k="${x}">${l}</button>`;
 const sizeOf = g => parseFloat(g.size.replace(',','.')) || 0;
-const PBN = {xbox:['A','B','X','Y','LB','RB','LT','RT','Ver','Menú','L3','R3','↑','↓','←','→'], ps:['✕','○','□','△','L1','R1','L2','R2','Crear','Opc.','L3','R3','↑','↓','←','→']};
+const PBN = {xbox:['A','B','X','Y','LB','RB','LT','RT','Ver','Menú','L3','R3','du','dd','dl','dr'], ps:['✕','○','□','△','L1','R1','L2','R2','Crear','Opc.','L3','R3','du','dd','dl','dr']};
 function panelBody(k){
   if (k==='user'){ const q = PROFILES[0]; return `<h2>Cuenta</h2><p class="lead">Tu perfil y la conexión con Steam.</p>`
     + `<div class="vr" data-z="p"><div class="vusr"><i>${pface(q)}</i><div><b>${q.n}</b><span>${q.anon ? 'Sin cuenta conectada' : 'Conectado a Steam'}</span></div></div><div class="vctl">${vbtn('who','Cambiar de perfil')}</div></div>`
@@ -27,10 +27,10 @@ function panelBody(k){
   if (k==='pad'){ const p = padNow(); return `<h2>Mando</h2><p class="lead" id="padst">${padText(p)}</p>`
     + vrow('Nombres de los botones','', vseg('pads', cfg('pads'), [['auto','Automático'],['xbox','A · B · X · Y'],['ps','✕ · ○ · □ · △']]))
     + vrow('Probar botones','Mientras dura la prueba, el mando no mueve el launcher. Para salir, mantén pulsado el segundo botón (B u ○) o pulsa Esc.', vbtn('padtest', padTest ? 'Terminar' : 'Empezar'))
-    + `<div class="vpad"><div class="vpb">${PBN[estiloPad()].map((b,i) => `<span data-pb="${i}">${b}</span>`).join('')}</div><div class="vst"><i data-st="0"></i></div><div class="vst"><i data-st="1"></i></div></div>`
+    + `<div class="vpad"><div class="vpb">${PBN[estiloPad()].map((b,i) => `<span data-pb="${i}">${/^d[udlr]$/.test(b) ? `<i class="cz ${b}"></i>` : b}</span>`).join('')}</div><div class="vst"><i data-st="0"></i></div><div class="vst"><i data-st="1"></i></div></div>`
     + vrow('Vibración','', vbtn('rumble','Probar vibración')); }
   if (k==='disk'){ const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status)).sort((a,b) => sizeOf(b)-sizeOf(a)), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
-    const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id,'Cancelar descarga') : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
+    const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id, txtCancelar(g.id)) : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
     return `<h2>Almacenamiento</h2><p class="lead">${`${f(tot)} GB en juegos` + (DISCO ? ` · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : '')}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : 0}%"></i></div>`
     + (l.map(it).join('') || '<p class="vempty">No hay juegos instalados.</p>'); }
   return `<h2>Sistema</h2><p class="lead">Opciones del launcher en este PC.</p>`
@@ -131,10 +131,10 @@ function vgo(el){
 function dpadView(key){
   const v = $('view'), ae = document.activeElement, h = key==='ArrowRight' ? 1 : key==='ArrowLeft' ? -1 : 0, d = key==='ArrowDown' ? 1 : -1;
   if (capI>=0){ const n = (ITEMS[S.sg] || {}).caps || 1; if (h && n>1) verCaptura((capI+h+n)%n); return; }
-  const nav = [...document.querySelectorAll('.nav button'), $('fbtn'), $('nbtn'), $('sbtn'), $('avatar')].filter(e => e.offsetParent!==null), toTab = () => { vtab().focus({preventScroll:true}); toTop(); viewGlow(); };
+  const nav = [...document.querySelectorAll('.nav button'), $('fbtn'), $('nbtn'), $('sbtn'), $('avatar')].filter(e => e.offsetParent!==null), toTab = () => { aNav(vtab()); toTop(); viewGlow(); };
   if (!v.contains(ae)){
     if (h){ const i = nav.indexOf(ae); nav[Math.max(0, Math.min(nav.length-1, (i<0 ? nav.indexOf(vtab()) : i)+h))].focus({preventScroll:true}); }
-    else if (d>0) vgo(S.view==='settings' ? v.querySelector('.vcol .on') : v.querySelector('.vbar .on,[data-k="buy"]') || vfoc(v)[0]);
+    else if (d>0) deNav(ae), vgo(S.view==='settings' ? v.querySelector('.vcol .on') : v.querySelector('.vbar .on,[data-k="buy"]') || vfoc(v)[0]);
     return;
   }
   const near = (l, x) => l.reduce((b,e) => { const r = e.getBoundingClientRect(), q = Math.abs(r.left+r.width/2-x); return !b || q<b[1] ? [e,q] : b; }, null)[0];

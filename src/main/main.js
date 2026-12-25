@@ -10,7 +10,7 @@ const { leer, guardar } = require('./estado');
 const { crearTienda, GENEROS, LISTAS } = require('./tienda');
 const imagenes = require('./imagenes');
 const { crearApi, direccionesComunidad } = require('./api');
-const { logrosLocales } = require('./kvbin');
+const { logrosLocales, appinfo } = require('./kvbin');
 const { crearMedidor } = require('./descargas');
 const { crearInstalador, crearAtajos, orden } = require('./instalar');
 const { crearSesion } = require('./sesion');
@@ -19,9 +19,10 @@ const { crearTamanos } = require('./tamanos');
 const { crearFondos } = require('./fondos');
 const { crearEnergia } = require('./energia');
 const registro = require('./registro');
+const { crearVigia } = require('./juego');
 
 const UI = path.join(__dirname, '../ui');
-const ARTE = { portada: ['library_600x900.jpg', 'library_capsule.jpg'], banner: ['library_hero.jpg'], cabecera: ['header.jpg', 'library_header.jpg'] };
+const ARTE = { portada: ['library_600x900.jpg', 'library_capsule.jpg'], banner: ['library_hero.jpg'], cabecera: ['header.jpg', 'library_header.jpg'], logo: ['logo.png'] };
 const APPID = /^\d{1,10}$/;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -112,9 +113,15 @@ async function primera(id, tipo, carpeta){
   for (const f of await tienda.direcciones(id, tipo)){ const u = await f(); if (!u || ya.has(u)) continue; ya.add(u); const r = await copiada(nombre, u, carpeta); if (r) return r; }
   return null;
 }
+/* Logotipo del juego: su dirección está en los datos que Steam guarda en este PC */
+function logos(id){
+  const IMG = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/', c = ((lib.root && appinfo(lib.root, id)) || {}).common || {}, im = ((c.library_assets_full || {}).library_logo || {}).image || {};
+  return [...['spanish', 'latam', 'english'].map(k => im[k]).filter(f => /^[\w./-]+\.png$/.test(f || '') && !f.includes('..')).map(f => `${IMG}${id}/${f}`), `${IMG}${id}/logo.png`];
+}
 async function arte(id, tipo){
   if (!APPID.test(id) || !ARTE[tipo]) return new Response(null, { status: 404 });
   for (const n of ARTE[tipo]){ const local = lib.root && steam.cachedArt(lib.root, id, n); if (local) return archivo(local); }
+  if (tipo === 'logo') return await unaDe(`${id}_logo.png`, logos(id)) || new Response(null, { status: 404 });   /* sin logotipo, la interfaz escribe el nombre */
   const r = await primera(id, tipo, 'imagenes'); if (r) return r;
   if (tipo === 'banner') return arte(id, 'portada');
   const g = lib.games.find(x => x.id === id) || api.juegos().find(x => x.id === id);
@@ -129,7 +136,7 @@ function limpiarTienda(){
 }
 function atender(req){
   const u = new URL(req.url); if (u.host !== 'launcher') return new Response(null, { status: 404 });
-  const p = decodeURIComponent(u.pathname), m = p.match(/^\/arte\/(\d+)\/(portada|banner|cabecera)$/);
+  const p = decodeURIComponent(u.pathname), m = p.match(/^\/arte\/(\d+)\/(portada|banner|cabecera|logo)$/);
   if (m) return arte(m[1], m[2]);
   const no = () => new Response(null, { status: 404 }), l = p.match(/^\/logro\/(\d+)\/(\d+)\/([01])$/), fa = p.match(/^\/amigo\/([0-9a-f]{40})$/);
   if (l){ const us = api.icono(l[1], +l[2], l[3] === '0'); return us.length ? unaDe('logro_' + l[1] + '_' + path.basename(new URL(us[0]).pathname).replace(/[^\w.]/g, ''), us).then(r => r || logroPropio()) : logroPropio(); }
@@ -166,11 +173,11 @@ function guardarClave(k, id){
 }
 const sincronizar = forzar => { traerFamilia(forzar); return api.sincronizar(lib.games.concat(((api.familia() || {}).l || []).filter(g => g.minutes > 0 && !lib.games.some(x => x.id === g.id))), forzar); };
 /* Grupo familiar: con la sesión de la tienda, cada seis horas o al pedirlo */
-let conFamilia = false;
-async function traerFamilia(forzar){
-  if (!api.conectada || conFamilia) return; const f = api.familia(); if (!forzar && f && Date.now() - f.t < 6 * 36e5){ familiaE = 'ok'; return; }
-  conFamilia = true;
-  try { const r = await sesion.familia(miId()); familiaE = r.ok ? r.grupo ? 'ok' : 'nogrupo' : r.error; registro.anotar(`grupo familiar: ${r.ok ? r.grupo ? r.l.length + ' juegos' : 'la cuenta no está en ninguno' : r.error}`); if (r.ok) api.ponerFamilia(r.l); else enviar(); } finally { conFamilia = false; }
+let conFamilia = null;
+const traerFamilia = forzar => conFamilia = conFamilia || leerFamilia(forzar).finally(() => { conFamilia = null; });
+async function leerFamilia(forzar){
+  if (!api.conectada) return; const f = api.familia(); if (!forzar && f && Date.now() - f.t < 6 * 36e5){ familiaE = 'ok'; return; }
+  const r = await sesion.familia(miId(), t => registro.anotar('grupo familiar: ' + t)); familiaE = r.ok ? r.grupo ? 'ok' : 'nogrupo' : r.error; registro.anotar(`grupo familiar: ${r.ok ? r.grupo ? r.l.length + ' juegos' : 'la cuenta no está en ninguno' : r.error}`); if (r.ok) api.ponerFamilia(r.l); else enviar();
 }
 async function conectar(k){
   k = String(k || '').trim();
@@ -222,8 +229,18 @@ async function accion(nombre, id){
   if (!Object.hasOwn(ACCIONES, nombre)) return false;
   if (ACCIONES[nombre].length && !APPID.test(String(id))) return false;
   if (nombre === 'desinstalar') porQuitar.add(String(id));
-  const url = ACCIONES[nombre](id); return nombre === 'jugar' || nombre === 'clave' ? lanzar(url) : alSteam(url, nombre === 'instalar' || nombre === 'desinstalar');
+  const url = ACCIONES[nombre](id); if (nombre === 'jugar') alAbrir(String(id));
+  return nombre === 'jugar' || nombre === 'clave' ? lanzar(url) : alSteam(url, nombre === 'instalar' || nombre === 'desinstalar');
 }
+/* Animación al abrir un juego: empieza cuando el juego arranca, después de lo que Steam haya preguntado. Si un aviso de Steam dejó el
+   launcher detrás, se trae al frente, salvo que el juego ya tenga su ventana */
+let ventanasA = new Set();
+const vigia = crearVigia({ avisar: async (id, estado) => {
+  if (!win || win.isDestroyed()) return; registro.anotar(`juego ${id}: ${estado}`);
+  if (estado === 'abierto' && !win.isFocused()){ const l = await ventanas.todas(); if (win.isMinimized() || (l && l.some(v => !v.steam && !ventanasA.has(v.id)))) return; await ventanas.propia(win.getTitle()); }
+  if (!win.isDestroyed()) win.webContents.send('juego', { id, estado });
+} });
+async function alAbrir(id){ vigia.seguir(id); ventanasA = new Set(((await ventanas.todas()) || []).map(v => v.id)); }
 /* Abre algo en Steam y trae su ventana al frente, esté cerrada, minimizada o detrás */
 let turnoV = 0;
 async function alSteam(url, dialogo){
@@ -369,6 +386,7 @@ app.whenReady().then(() => {
   canal('notificar', (titulo, texto) => { if (win && !win.isDestroyed() && !win.isFocused() && Notification.isSupported()){ const n = new Notification({ title: String(titulo).slice(0, 80), body: String(texto).slice(0, 200), silent: true, icon: path.join(UI, 'img/icono.png') }); n.on('click', () => { if (win.isMinimized()) win.restore(); win.focus(); }); n.show(); } return true; });
   canal('sesion', async () => !!await sesion.activa());
   canal('entrar', async () => { const r = await sesion.entrar(miId()); if (r.ok) traerFamilia(true).then(() => enviar()); if (win && !win.isDestroyed()) win.focus(); return r; });
+  canal('familia', async () => { await traerFamilia(true); enviar(); return familiaE; });
   canal('salir', () => sesion.salir().then(() => { familiaE = 'sesion'; api.quitarFamilia(); return true; }));
   canal('ficha', id => APPID.test(String(id)) ? tienda.ficha(String(id)) : null);
   canal('autoinicio', on => autoinicio(!!on));

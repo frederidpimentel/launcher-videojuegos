@@ -53,7 +53,7 @@ function renderDet0(){
   const rec = (S.rec||{})[g.id], fav = !!(S.favs||{})[g.id], inst = x.status==='installed';
   const play = inst ? `<button class="btn primary" data-dn="play" data-a="play">Jugar</button>`
     : x.status==='available' ? `<button class="btn primary" data-dn="play" data-a="install">Instalar</button>`
-    : `${dlFicha(g.id, x)}<button class="btn" data-dn="play" data-a="cancel">Cancelar descarga</button>`;
+    : `${dlFicha(g.id, x)}<button class="btn" data-dn="play" data-a="cancel">${txtCancelar(g.id)}</button>`;
   const rb = (k, l) => `<button class="dchip ${rec===k ? 'on' : ''}" data-dn="${k}" data-a="${k}">${l}</button>`;
   const menuUn = inst ? `<button role="menuitem" data-dn="m2" data-a="uninstall" class="danger">${ICON.trash}Desinstalar</button>` : '';
   const cols = S.cols || {}, cn = Object.keys(cols);
@@ -71,7 +71,7 @@ function renderDet0(){
     .filter(q => !cf || (cols[cf] || []).includes(q.id));
   const tag = [fam==='fam' ? 'Grupo familiar' : fam==='mine' ? 'Mis juegos' : '', cf].concat(S.onlyfav ? ['Favoritos'] : []).filter(Boolean).join(' · ');
   const side = list.length ? list.map(q => { const y = st(q.id), on = q.id===g.id, fm = FAM.has(q.id) ? 'Grupo familiar' : '', state = y.status==='installed' ? (fm ? `<span>${fm}</span>` : '') : y.status==='installing' ? dlLinea(q.id, y) : (fm ? `<span>${fm}</span>` : '');
-    return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${tsrc(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : sinFamilia() ? `<p class="dnone">${sinFamilia().d}</p>${sinFamilia().x==='familia' ? '<button class="dchip" data-dn="famb" data-v0="familia">Iniciar sesión</button>' : ''}` : '<p class="dnone">Ningún juego coincide.</p>';
+    return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${tsrc(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : sinFamilia() ? `<p class="dnone">${sinFamilia().d}</p>${sinFamilia().b ? `<button class="dchip" data-dn="famb" data-v0="${sinFamilia().x}">${sinFamilia().b}</button>` : ''}` : '<p class="dnone">Ningún juego coincide.</p>';
   const fchip = (k, l) => `<button class="dchip ${fk===k ? 'on' : ''}" data-dn="f-${k}" data-a="dfil${k}">${l}</button>`;
   const qv = String(S.q || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const art = BANNERS[g.id], bsrc = art || COVERS[g.id] || ''; prep(bsrc); const pi = SM.get(bsrc), banner = (pi && pi.url) || bsrc;
@@ -102,6 +102,7 @@ function renderDet0(){
   d.dataset.gid = g.id; cuadrar(d.querySelector('.dinfo2 .optm'));
   const nl = d.querySelector('.dsl'), nm = d.querySelector('.dmainc');
   if (nl) nl.scrollTop = sT;
+  { const k = [fk, fam, cf, S.onlyfav, sk, JSON.stringify(S.rev||{})].join('|'); if (k!==ladoK){ if (ladoK) ladoT = performance.now(); ladoK = k; } escalonar(); }
   if (nm) nm.scrollTop = same ? mT : 0;
   if (keep){ const el = d.querySelector(`[data-dn="${keep}"]`); if (el){ el.focus({preventScroll:true}); if (caret && (el.id==='dq' || el.id==='dcn')) try{ el.setSelectionRange(caret[0], caret[1]); }catch(e){} } }
 }
@@ -110,11 +111,19 @@ function soltarDet(){
   soltarMarco(); if (!S.det) return;
   S.det = S.dmenu = S.dcolv = S.dorg = S.dabout = false; S.dtoast = ''; clearTimeout(dTo); const d = $('det'); d.hidden = true; d.classList.remove('out'); document.documentElement.classList.remove('det-on');
 }
+/* Los juegos del panel lateral aparecen escalonados, igual que en Juegos y Biblioteca 1 (stackTiles). La ficha se redibuja al poco de
+   abrirse, cuando llegan sus imágenes: la animación sigue entonces por donde iba en vez de cortarse */
+let ladoK = '', ladoT = -1e9;
+function escalonar(){
+  const l = $('det').querySelector('.dsl'), ya = performance.now()-ladoT; if (!l || reduce() || ya > 900) return; const y0 = l.scrollTop, y1 = y0+l.clientHeight, t = l.offsetTop;
+  [...l.children].filter(e => { const y = e.offsetTop-t; return y+e.offsetHeight > y0 && y < y1; }).forEach((e,i) => { e.getAnimations().forEach(a => a.id==='esc' && a.cancel()); const a = e.animate([{opacity:0, translate:'0 22px'},{opacity:1, translate:'0 0'}], {duration:480, delay:Math.min(i,12)*35, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'}); a.id = 'esc'; a.currentTime = Math.max(0, ya); });
+}
 function openDet(){
   if (!current().id) return;
+  ladoK = ''; ladoT = performance.now();
   S.det = true; S.dabout = false; S.dmenu = false; S.dcolv = false; S.dorg = false; S.dtoast = ''; S.omenu = false; S.nmenu = false; S.fmenu = false;
   $('det').dataset.gid = ''; renderDet(); const d = $('det');
-  const on = d.querySelector('.dgi.on'); if (on) on.scrollIntoView({block:'center'});
+  const on = d.querySelector('.dgi.on'); if (on) on.scrollIntoView({block:'center'}); escalonar();
   const p = d.querySelector('[data-dn="play"]'); if (p) p.focus({preventScroll:true});
   /* el marco aparece ya colocado en Jugar, sin viajar hasta él */
   cr = null; snapT = performance.now()+480;
@@ -183,9 +192,9 @@ document.addEventListener('click', e => {
   const nv = e.target.closest('.top [data-v]'); if (nv){ if (S.view!==nv.dataset.v || S.tro || S.sg) setView(nv.dataset.v); else if (nv.id==='sbtn'){ closeSet(); nv.focus({preventScroll:true}); } return; }
   const nn = e.target.closest('[data-n]');
   if (nn){ S.nread = [...new Set([...(S.nread||[]), nn.dataset.n])]; renderNotif(); save(); return; }
-  const ts = e.target.closest('[data-ts]'); if (ts){ const [k,v] = ts.dataset.ts.split(':'); if (k==='A') S.tsortA = v; else S.tsortG = v; S.tmenu = false; troI = 0; renderTro(); return; }
-  if (e.target.closest('[data-a="tsortmenu"]')){ S.tmenu = !S.tmenu; renderTro(); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); return; }
-  if (S.tmenu && !e.target.closest('.tsw')){ S.tmenu = false; renderTro(); }
+  const ts = e.target.closest('[data-ts]'); if (ts){ const [k,v] = ts.dataset.ts.split(':'); const igual = v===(k==='A' ? S.tsortA||'recent' : S.tsortG||'un'); menuTro(false); if (!igual){ if (k==='A') S.tsortA = v; else S.tsortG = v; troI = 0; renderTro(); save(); } document.querySelector('.tsw .sortb').focus({preventScroll:true}); return; }
+  if (e.target.closest('[data-a="tsortmenu"]')){ menuTro(!S.tmenu); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); if (S.tmenu) enMenu(document.querySelector('.tsw .sortm')); return; }
+  if (S.tmenu && !e.target.closest('.tsw')) menuTro(false);
   const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall){ troI=+tr.dataset.t; act('opengame'); } else { const ya = +tr.dataset.t===troI; troSet(+tr.dataset.t); if (ya) revelar(); } return; }
   const dcc = e.target.closest('#det [data-c]'); if (dcc){ toggleCol(dcc.dataset.c); return; }
   const dcf = e.target.closest('#det [data-cf]'); if (dcf){ S.dcolf = dcf.dataset.cf; S.dorg = false; renderDet(); save(); const b = $('det').querySelector('[data-dn="dorg"]'); if (b) b.focus({preventScroll:true}); return; }
@@ -193,7 +202,7 @@ document.addEventListener('click', e => {
   const sf = e.target.closest('#sortm [data-sf]'); if (sf){ S.dfam = sf.dataset.sf; S.menu = false; cr = null; S.keepY = true; render(); S.keepY = false; save(); const sb = $('sortb'); if (sb) sb.focus({preventScroll:true}); return; }
   const rvb = e.target.closest('[data-rv]'); if (rvb){ const k = rvb.dataset.rv; S.rev = S.rev || {}; S.rev[k] = !S.rev[k]; S.sort = k; cr = null; S.keepY = true; render(); S.keepY = false; if (S.det) renderDet(); save(); const nb = (S.det ? $('det') : document).querySelector(`[data-rv="${k}"]`); if (nb) nb.focus({preventScroll:true}); return; }
   const so = e.target.closest('[data-s]'); if (so){ S.sort = so.dataset.s; S.menu = false; cr = null; S.keepY = true; if (S.det){ S.dorg = false; } render(); S.keepY = false; if (S.det){ renderDet(); save(); const b = $('det').querySelector('[data-dn="dorg"]'); if (b) b.focus({preventScroll:true}); } return; }
-  if (e.target.closest('[data-a="sortmenu"]')){ S.menu = !S.menu; renderSort(); return; }
+  if (e.target.closest('[data-a="sortmenu"]')){ S.menu = !S.menu; renderSort(); if (S.menu) enMenu($('sortm')); return; }
   if (S.menu && !e.target.closest('.sortw')){ S.menu = false; renderSort(); }
   const gg = e.target.closest('[data-g]'); if (gg){ select(gg.dataset.g); return; }
   const t = e.target.closest('[data-id]'), f = e.target.closest('[data-f]'), a = e.target.closest('[data-a]');

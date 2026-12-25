@@ -10,6 +10,10 @@ async function lista(){
   const t = await correr('-l', '-x'); if (t === null) return null;
   return t.split('\n').map(x => x.match(/^(0x[0-9a-f]+)\s+(-?\d+)\s+(\S+)\s+\S+\s?(.*)$/i)).filter(m => m && /^(steam|steamwebhelper)\./i.test(m[3])).map(m => ({ id: m[1], titulo: m[4] }));
 }
+/* Todas las ventanas abiertas: [{id, steam}] o null */
+async function todas(){ const t = await correr('-l', '-x'); return t === null ? null : t.split('\n').map(x => x.match(/^(0x[0-9a-f]+)\s+-?\d+\s+(\S+)/i)).filter(Boolean).map(m => ({ id: m[1], steam: /^(steam|steamwebhelper)\./i.test(m[2]) })); }
+/* Trae al frente la ventana del launcher */
+const propia = titulo => correr('-F', '-a', titulo);
 const activar = id => correr('-i', '-a', id);
 /* La ventana que interesa: un diálogo o un chat recién abierto, si se espera uno, o la principal */
 const elegir = (l, antes, dialogo) => (dialogo && l.filter(v => !antes.has(v.id)).pop()) || l.find(v => /^Steam$/i.test(v.titulo)) || l.find(v => !/^(Friends List|Lista de amigos)/i.test(v.titulo)) || l[0];
@@ -27,4 +31,4 @@ async function alFrente({ antes, abrir, seguir, tope = 60000, dialogo = false })
   }
   return false;
 }
-module.exports = { lista, activar, alFrente, elegir };
+module.exports = { lista, todas, propia, activar, alFrente, elegir };
