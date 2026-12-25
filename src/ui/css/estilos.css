@@ -753,7 +753,11 @@ kbd.gb:is(.g-l,.g-r){width:34px;border-radius:9px;font-size:12px}
 .tsw{position:relative;flex:none}.tsw .sortb.btn{width:44px;height:44px;min-height:44px;margin-left:6px}
 .tsw .sortm{top:52px;left:6px}
 .tprog{max-width:580px}.tgame small{margin-top:4px}
-.trow.gm{grid-template-columns:200px 1fr 230px 100px}.tk.rk{display:flex;justify-content:flex-end}
+.tk.rk{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;align-items:end}
+.tsum .ttot{display:flex;flex-direction:column;align-items:center;justify-content:space-between;align-self:stretch;gap:8px}
+.tsum .ttot em{font-style:normal;font-size:13px;color:#d9d0e8;order:2}
+.tsum .ttot b{font-size:26px;line-height:40px}
+.pft{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(7,11,22,.85)}
 .tf{min-height:41px}
 /* Rareza: gema y porcentaje juntos; en dorado cuando es raro */
 :root{--oro:#edd28e}

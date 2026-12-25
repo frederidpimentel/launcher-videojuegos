@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.7.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.7.1: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
@@ -58,8 +58,8 @@ Solo para juegos que nunca llegaron a instalarse, y siempre con confirmación. C
 
 ## Estado
 
-Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, reposo y apagado, jugar (con animación de apertura) y desinstalar a través de Steam.
+Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, reposo y apagado, jugar (con animación de apertura) y desinstalar a través de Steam.
 
-El launcher no otorga logros propios: solo muestra los de Steam.
+El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios a la lista de cada juego.
 
-Pendiente: aviso al completar el 100 % de un juego (sin que sea un logro), más paquetes de sonidos, carrito propio, juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).
+Pendiente: aviso al completar el 100 % de un juego (sin que sea un logro), más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), carrito propio, juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).

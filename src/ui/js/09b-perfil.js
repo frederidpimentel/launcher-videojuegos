@@ -33,7 +33,7 @@ async function energia(k){
 /* ===== Perfil de Steam ===== */
 function perfilBody(){
   const q = PROFILES[0], f = APIS.ficha || {}, propios = GAMES.filter(g => !FAM.has(g.id)), jug = GAMES.filter(g => g.min>0), horas = Math.floor(jug.reduce((a,g) => a+g.min, 0)/60);
-  const tot = Object.values(LOG).reduce((a,l) => a+l.filter(x => x.ok).length, 0), num = n => n.toLocaleString('es');
+  const tot = Object.values(LOG).reduce((a,l) => a+l.filter(x => x.ok).length, 0), cien = GAMES.filter(g => full(g.id)), num = n => n.toLocaleString('es');
   const rec = GAMES.filter(g => AGO[g.id]!==undefined).sort((a,b) => AGO[a.id]-AGO[b.id]).slice(0,12), mas = [...jug].sort((a,b) => b.min-a.min).slice(0,12);
   const logros = GAMES.flatMap(g => (LOG[g.id]||[]).map((a,i) => ({a, i, g})).filter(x => x.a.ok)), ult = logros.filter(x => x.a.u).sort((x,y) => y.a.u-x.a.u).slice(0,9), raros = logros.filter(x => x.a.p!==null && x.a.p>0).sort((x,y) => x.a.p-y.a.p).slice(0,9);
   const sec = (t, l) => l.length ? `<section class="vsec"><h2>${t}</h2><div class="vrow" data-z="row">${l.join('')}</div></section>` : '';
@@ -43,8 +43,8 @@ function perfilBody(){
   return `<div class="pfban ${f.fondo ? 'st' : ''}">${fondo ? `<img src="${fondo}" alt="">` : ''}</div>
     <div class="pfcab"><div class="pfav"><i>${pface(q)}</i>${f.marco ? '<img class="marco" src="perfil/marco" alt="">' : ''}</div><div class="pfn"><h1>${q.n}</h1><p><i class="${f.juego ? 'j' : f.estado ? 'on' : ''}"></i>${estadoTxt(f)}${f.creada ? ` · En Steam desde ${new Date(f.creada*1000).getFullYear()}` : ''}</p></div>${f.nivel ? `<div class="pfniv" title="Nivel de Steam"><b>${f.nivel}</b><span>Nivel</span></div>` : ''}</div>
     <div class="actions" data-z="act"><button class="btn primary" data-x="pfsteam" data-k="pfsteam">Abrir en Steam</button><button class="btn" data-x="back" data-k="back">Volver</button></div>
-    <div class="pfd">${dato(num(propios.length), 'Juegos')}${dato(num(horas), 'Horas jugadas')}${dato(num(tot), 'Logros', MD('#fff',30))}${f.insignias ? dato(num(f.insignias), 'Insignias') : ''}${dato(num(FRIENDS.length), 'Amigos')}</div>`
-    + sec('Jugado recientemente', rec.map(g => juego(g,'r')))
+    <div class="pfd">${dato(num(propios.length), 'Juegos')}${dato(num(horas), 'Horas jugadas')}${dato(num(tot), 'Logros', MD('#fff',30))}${dato(num(cien.length), 'Trofeos', TC(TIERS.plat[1],30))}${f.insignias ? dato(num(f.insignias), 'Insignias') : ''}${dato(num(FRIENDS.length), 'Amigos')}</div>`
+    + sec('Jugado recientemente', rec.map(g => juego(g,'r'))) + sec('Vitrina de trofeos', cien.map(g => `<button class="vcard p" data-x="log:${g.id}" data-k="t-${g.id}"><span class="fimg"><img src="${COVERS[g.id]}" alt="" loading="lazy"><span class="pft">${TC(TIERS.plat[1],24)}</span></span><span class="vct">${g.title}</span></button>`))
     + sec('Últimos logros', ult.map(x => logro(x, 'u', a => haceTxt(a.u)))) + sec('Tus logros más raros', raros.map(x => logro(x, 'x', a => `Lo tiene el ${String(a.p).replace('.', ',')} %`))) + sec('Más jugados', mas.map(g => juego(g,'m')))
     + sec('Amigos', FRIENDS.slice(0,24).map(a => `<button class="pfa ${a.s}" data-x="chat:${a.id}" data-k="a-${a.id}"><span class="fa" style="background:${a.c};--fs:${a.s==='off' ? '#6d7a96' : a.s==='p' ? '#4ade80' : '#66c0f4'}">${a.img ? `<img src="${a.img}" alt="">` : a.n[0]}</span><b>${a.n}</b><em>${a.s==='p' ? a.gn : a.s==='on' ? 'En línea' : 'Desconectado'}</em></button>`));
 }

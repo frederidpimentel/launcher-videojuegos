@@ -1,8 +1,11 @@
-/* Icono de logro (insignia), vectorizado a partir de la imagen de Steam */
+/* Iconos de logros, vectorizados a partir de las imágenes de Steam: trofeo (equivalente al platino) y logro (insignia). */
 const SVGI = (d,w,h,c,s) => `<svg aria-hidden="true" width="${(s*w/h).toFixed(1)}" height="${s}" viewBox="0 0 ${w} ${h}" fill="${c}"><path fill-rule="evenodd" d="${d}"/></svg>`;
+const TC = (c,s) => SVGI('M3.00 22.64L15.18 22.64L15.18 24.00L3.00 24.00ZM3.48 16.98L5.66 21.51L7.58 21.51L7.58 18.16L5.66 16.98ZM14.70 16.98L12.52 21.51L10.60 21.51L10.60 18.16L12.52 16.98ZM17.33 8.24L14.92 10.65L14.92 14.07L11.50 14.07L9.09 16.48L6.68 14.07L3.26 14.07L3.26 10.65L0.85 8.24L3.26 5.83L3.26 2.41L6.68 2.41L9.09 0.00L11.50 2.41L14.92 2.41L14.92 5.83ZM5.69 8.24a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0Z', 18.18, 24, c, s);
 const MD = (c,s) => SVGI('M4.95 16.94L2.30 16.94L0.00 20.90L2.76 20.90L4.40 24.00L7.20 19.20ZM13.23 16.94L15.88 16.94L18.18 20.90L15.42 20.90L13.78 24.00L10.98 19.20ZM17.33 8.24L14.92 10.65L14.92 14.07L11.50 14.07L9.09 16.48L6.68 14.07L3.26 14.07L3.26 10.65L0.85 8.24L3.26 5.83L3.26 2.41L6.68 2.41L9.09 0.00L11.50 2.41L14.92 2.41L14.92 5.83ZM5.69 8.24a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0Z', 18.18, 24, c, s);
 /* Con currentColor el mismo icono sirve en positivo (sobre botón negro) y en negativo (sobre botón blanco) */
 const MDL = s => MD('currentColor', s);
+/* Trofeo y logro con la estrella del mismo tamaño: el trofeo es más estrecho, así que se dibuja algo más alto */
+const TCS = TC;  /* trofeo y logro comparten caja y estrella: misma altura y mismo tamaño de estrella */
 const tsItem = (icon, val, label, ord) => `<span${ord ? ` style="order:${ord}"` : ''}><span class="tsr">${icon}<b>${val}</b></span><em>${label}</em></span>`;
 let troI = 0;
 const TSA = [['recent','Recién jugados'],['bought','Recién agregados'],['az','Nombre (A–Z)'],['za','Nombre (Z–A)'],['most','Más completado'],['least','Menos completado']];
@@ -77,9 +80,12 @@ const SIN_D = 'Steam no publica la descripción de este logro.';
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);
   const [un, all] = reg.reduce((s,g) => { const [a,t] = achOf(g.id); return [s[0]+a, s[1]+t]; }, [0,0]), pct = pctOf(un, all);
+  const blue = g => full(g.id) ? 1 : 0;
+  const cnt = () => reg.reduce((s,g) => s + blue(g), 0);
+  const ri = (icon, v, label) => `<span class="ri" title="${label}" aria-label="${v} ${label}">${icon}<b>${v}</b></span>`;
   const rows = orderedGames().map((g,i) => {
     const [n, t] = achOf(g.id), p = pctOf(n, t);
-    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri" title="Logros desbloqueados" aria-label="${n} logros">${MD('#fff',30)}<b>${n}</b></span></span></div>`;
+    return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${g.title}</b><span>${n} de ${t} logros desbloqueados</span></span><span class="trr"><i class="${n>=t ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span><span class="tk rk"><span class="ri"></span>${ri(TC(TIERS.plat[1],30), blue(g), 'trofeo azul')}${ri(MD('#fff',30), n, 'logros')}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de todos los juegos">
     <div class="tbeam"></div>
@@ -87,7 +93,7 @@ function renderAll(){
       
       <div class="thero">
         <div class="tgame"><h2>Todos los juegos</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar"><b style="width:${pct}%"></b></i>${tsortW(TSA, S.tsortA||'recent', 'A')}</div><small>${un} de ${all} logros desbloqueados en ${reg.length} juegos</small></div>
-        <div class="tsum">${tsItem(MD('#fff',40), un, 'Logros')}</div>
+        <div class="tsum"><span class="ttot"><em>Total</em><b>${un + cnt()}</b></span>${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(k), 'Trofeos')).join('')}${tsItem(MD('#fff',40), un, 'Logros')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Juegos con logros">${rows || '<p class="empty">Aquí aparecerán tus juegos cuando los juegues por primera vez.</p>'}</div>
       <div class="tf"></div>

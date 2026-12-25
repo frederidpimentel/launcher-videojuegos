@@ -113,6 +113,7 @@ function renderTro0(){
   if (S.tall) return renderAll();
   const g = GAMES.find(x => x.id===S.sel) || NULO, [n, tot] = achOf(g.id);
   const pct = pctOf(n, tot);
+  const cnt = () => full(g.id) ? 1 : 0;
   const ordered = orderedTro(g.id);
   const rows = ordered.map(([t],i) => {
     const [nm, ds, , pc, un, idx, oc, fe] = t, est = un ? 'Desbloqueado' : 'Bloqueado';
@@ -126,7 +127,7 @@ function renderTro0(){
       <div class="thero">
         <img class="tcov" src="${cabDe(g.id)}" alt="">
         <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${n} de ${tot} logros desbloqueados</small></div>
-        <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}</div>
+        <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(), 'Trofeo')).join('')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>
       <div class="tf"></div>
