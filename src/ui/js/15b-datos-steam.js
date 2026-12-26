@@ -72,7 +72,7 @@ function ponerBiblioteca(p, datos){
   ponerApi(p, datos);
 }
 function accionReal(a, g, x){
-  if (a==='play' && x.status==='installed'){ if (lanz || performance.now()-lanzT < 2500) return; lanzT = performance.now(); prepararLanzamiento(g.id); (S.played = S.played || {})[g.id] = 1; save(); pedirSteam('jugar', g.id, `Iniciando ${g.title} con Steam…`); }
+  if (a==='play' && x.status==='installed'){ if (lanz || abriendo===g.id || performance.now()-lanzT < 2500) return; lanzT = performance.now(); prepararLanzamiento(g.id); (S.played = S.played || {})[g.id] = 1; save(); abriendo = g.id; decirLanz(`Iniciando ${g.title} con Steam…`); window.launcher.steam('jugar', g.id).then(ok => { if (!ok){ abriendo = ''; decirLanz(''); vtoast('No se pudo abrir Steam. Comprueba que esté instalado.'); } }); }
   else if (a==='install' && x.status==='available') abrirInstalar(g);
   else if (a==='cancel') pedirCancelar(g.id, S.det ? '#det [data-dn="play"]' : S.filter==='library' ? '#row .tile.sel' : '#actions [data-a="cancel"],#actions .btn');
   else if (a==='uninstall' && x.status==='installed') pedirSteam('desinstalar', g.id, 'Steam te pedirá confirmación.');

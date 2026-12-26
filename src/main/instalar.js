@@ -153,4 +153,4 @@ function crearInstalador({ lib, avisar = () => {}, anotar = () => {}, tiempos = 
   }
   return { preparar, instalar, cancelar, get ocupado(){ return ocupado; } };
 }
-module.exports = { crearInstalador, crearAtajos, protonListo, herramienta, orden, vivo, jugando, apunte, nombreAtajo };
+module.exports = { vivo, correr, crearInstalador, crearAtajos, protonListo, herramienta, orden, jugando, apunte, nombreAtajo };

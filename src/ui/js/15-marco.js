@@ -65,11 +65,14 @@ function chase(t){
     hvs.forEach(x => { if (!nh.includes(x)) x.classList.remove('hv'); }); nh.forEach(x => { if (!x.classList.contains('hv')) x.classList.add('hv'); }); hvs = nh; }
   if (gen){ ft = ae.closest('.srch') || ae.querySelector('.fimg') || ae; fmode = 'vp'; }
   else if (tile && !S.det && !S.tro && !S.view) ft = tile;
+  /* Listas de logros: el marco es uno solo y pasa de fila en fila. Mientras la lista se desplaza se queda dentro de ella, sin perderse por el borde */
+  let fila = null; const tl = S.tro && !own && af && af.id==='tscr' && document.getElementById('tl');
+  if (tl){ const f = tl.querySelector('.trow.on'); if (f){ const a = tl.getBoundingClientRect(), b = f.getBoundingClientRect(), fuera = Math.max(a.top-b.top, b.bottom-a.bottom); if (b.height && (tl._y!==undefined || fuera < b.height/2)){ ft = f; fmode = 'vp'; fila = {left:b.left, width:b.width, height:b.height, top:Math.max(a.top+2, Math.min(a.bottom-b.height-2, b.top))}; } } }
   document.documentElement.classList.toggle('fr', !!ft);
-  $('cur').classList.toggle('thin', !!ft && ft.matches('.dgi'));   /* borde fino en la lista de Biblioteca 2 */
+  $('cur').classList.toggle('fila', !!fila); $('cur').classList.toggle('thin', !!ft && ft.matches('.dgi'));   /* borde fino en la lista de Biblioteca 2 */
   document.documentElement.classList.toggle('nb', !!ft && (ft===$('nbtn') || ft===$('fbtn')));
   /* Sonidos: foco que se mueve, y pantallas o menús que se abren o se cierran */
-  { const fk = ft ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.textContent||'').slice(0,16)) : '';
+  { const fk = ft && !fila ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.textContent||'').slice(0,16)) : '';
     if (sndFk!==null && fk && fk!==sndFk) SND.play('nav');
     sndFk = fk || sndFk;
     const lv = (S.det?1:0)+(S.tro?1:0)+(S.tall?1:0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.pmenu?1:0)+(S.tmenu?1:0)+(S.dabout?1:0)+(S.view==='settings'||S.view==='perfil'?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
@@ -81,7 +84,7 @@ function chase(t){
   document.documentElement.classList.toggle('offt', !!gen && !S.det && !keepBig);
   document.documentElement.classList.toggle('kb', keepBig && !S.det && !S.tro);
   if (ft){
-    const r = ft.getBoundingClientRect(), sl = row.scrollLeft, fixed = !!S.det, sy = fixed ? 0 : window.scrollY;
+    const r = fila || ft.getBoundingClientRect(), sl = row.scrollLeft, fixed = !!S.det, sy = fixed ? 0 : window.scrollY;
     if (fixed !== curFixed){ cr = null; curFixed = fixed; c.style.position = fixed ? 'fixed' : 'absolute'; }
     c.style.zIndex = fixed && !S.tro ? 45 : '';
     const nv = false, th = ft.matches('.dgi') ? 1 : 3, px = nv ? 16 : th, py = nv ? 7 : th;
@@ -101,7 +104,7 @@ function chase(t){
     const rad = ft===tile ? 22*(r.width/tile.offsetWidth) : Math.min(parseFloat(getComputedStyle(ft).borderTopLeftRadius) || 0, r.height/2, r.width/2);
     c.style.setProperty('--cr', (nv ? (r.height+2*py)/2 : rad+3)+'px');
     c.style.opacity = 1;
-  } else { c.style.opacity = 0; cr = null; }     /* sin sitio propio (en la lista de logros cada fila lleva el suyo), al volver aparece ya colocado */
+  } else { c.style.opacity = 0; cr = null; }     /* sin sitio propio; al volver aparece ya colocado */
   lastT = t;
   requestAnimationFrame(chase);
 }

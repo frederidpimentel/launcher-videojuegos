@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.7.1: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.8.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
@@ -21,9 +21,9 @@ Aplicación para Linux (Electron). Versión 0.7.1: **Beta 2**. La Beta 1 es el p
 | `src/main/tamanos.js` | Tamaño de los juegos sin instalar |
 | `src/main/energia.js` | Reposo (también con descargas en marcha) y apagado |
 | `src/main/fondos.js` | Banner, imagen de logros y fondo de pantalla del usuario; vídeos de Wallpaper Engine |
-| `src/main/juego.js` | Avisa cuando un juego arranca de verdad, para la animación de apertura |
+| `src/main/juego.js` | Sigue un juego desde que se pulsa Jugar hasta que se cierra (registro de Steam, `/proc` y lista de ventanas) |
 | `src/main/registro.js` | Anotaciones para el informe de problemas |
-| `src/main/ventanas.js` | Trae la ventana de Steam al frente (usa `wmctrl`) |
+| `src/main/ventanas.js` | Trae ventanas al frente (`wmctrl`), detecta las nuevas (`xprop`) y oculta las informativas de Steam (`xdotool`) |
 | `src/main/sesion.js` | Sesión de la tienda: lista de deseos y grupo familiar |
 | `src/main/api.js` | API web de Steam: biblioteca, logros y amigos, con copia en disco |
 | `src/main/tienda.js` | Tienda de Steam: listas, precios, búsqueda, fichas e imágenes |
@@ -31,7 +31,7 @@ Aplicación para Linux (Electron). Versión 0.7.1: **Beta 2**. La Beta 1 es el p
 | `src/main/estado.js` | Guardado de preferencias, fijados, favoritos y colecciones |
 | `src/preload.js` | Único puente entre la interfaz y el sistema |
 | `src/ui/` | Interfaz. Los scripts se cargan en el orden de su número |
-| `src/ui/js/10b-lanzamiento.js` | Animación al abrir un juego |
+| `src/ui/js/10b-lanzamiento.js` | Abrir y cerrar un juego: mensajes, animaciones y avisos propios |
 | `src/ui/js/12a-secciones.js` | L1 y R1: salto entre secciones sin perder el sitio |
 | `src/ui/js/12b-ayudas.js` | Textos de ayuda: qué hace cada botón sobre lo que está elegido |
 | `src/ui/js/15b-datos-steam.js` | Llena la biblioteca con lo que hay en Steam |
@@ -56,10 +56,14 @@ Los datos de cada juego salen de `appcache/appinfo/` (256 archivos, formato 42, 
 
 Solo para juegos que nunca llegaron a instalarse, y siempre con confirmación. Con Steam cerrado se borran su apunte, `downloading/<id>`, `downloading/state_<id>_*` y `temp/<id>`; en `common/` solo se quitan carpetas vacías. Después Steam se vuelve a abrir en segundo plano.
 
+## Abrir un juego
+
+Mientras Steam prepara un juego, sus ventanas nuevas se ocultan sin cerrarse y el launcher muestra un mensaje propio. El registro de Steam (`logs/console_log.txt` o `console-linux.txt`, solo lectura) indica en qué paso va y si espera una respuesta: en ese caso sale un aviso del launcher y, si el usuario continúa, la ventana de Steam, que es donde se registra la respuesta. Con el juego en marcha, un fondo negro queda detrás hasta que se cierra; mantener Atrás devuelve el menú.
+
 ## Estado
 
-Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, reposo y apagado, jugar (con animación de apertura) y desinstalar a través de Steam.
+Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, reposo y apagado, jugar (con animación de apertura y de cierre) y desinstalar a través de Steam.
 
-El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios a la lista de cada juego.
+El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios: un círculo junto al botón de orden se llena de azul al completar el juego.
 
-Pendiente: aviso al completar el 100 % de un juego (sin que sea un logro), más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), carrito propio, juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).
+Pendiente: botón «home» para volver al menú con un juego abierto, icono definitivo de la rareza, más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), carrito propio, juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).

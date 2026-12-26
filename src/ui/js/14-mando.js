@@ -24,7 +24,7 @@ function poll(){
     if (p){
       if (usado(p)) ponerModo('mando', p);
       const now = { l:p.buttons[14]?.pressed || p.axes[0]<-.6, r:p.buttons[15]?.pressed || p.axes[0]>.6, a:p.buttons[0]?.pressed, x:p.buttons[2]?.pressed, y:p.buttons[3]?.pressed, u:p.buttons[12]?.pressed || p.axes[1]<-.6, d:p.buttons[13]?.pressed || p.axes[1]>.6, b:p.buttons[1]?.pressed, o:p.buttons[9]?.pressed, L:p.buttons[4]?.pressed, R:p.buttons[5]?.pressed };
-      if (lanz){ if (Object.keys(now).some(k => now[k] && !pad[k])) saltarLanzamiento(); pad = {...now}; requestAnimationFrame(poll); return; }
+      if (lanz){ if (Object.keys(now).some(k => now[k] && !pad[k])) tocarLanzamiento(); if (now.b && !pad.b) atrasLanz(true); else if (!now.b && pad.b) atrasLanz(false); pad = {...now}; requestAnimationFrame(poll); return; }
       if (padTest && !boot){ padShow(p, performance.now()); pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1}; requestAnimationFrame(poll); return; }
       if (boot){
         const any = p.buttons.some(b => b && b.pressed) || now.l || now.r || now.u || now.d;

@@ -12,14 +12,14 @@ const imagenes = require('./imagenes');
 const { crearApi, direccionesComunidad } = require('./api');
 const { logrosLocales, appinfo } = require('./kvbin');
 const { crearMedidor } = require('./descargas');
-const { crearInstalador, crearAtajos, orden } = require('./instalar');
+const { crearInstalador, crearAtajos, orden, vivo, correr } = require('./instalar');
 const { crearSesion } = require('./sesion');
 const ventanas = require('./ventanas');
 const { crearTamanos } = require('./tamanos');
 const { crearFondos } = require('./fondos');
 const { crearEnergia } = require('./energia');
 const registro = require('./registro');
-const { crearVigia } = require('./juego');
+const { crearPartida } = require('./juego');
 
 const UI = path.join(__dirname, '../ui');
 const ARTE = { portada: ['library_600x900.jpg', 'library_capsule.jpg'], banner: ['library_hero.jpg'], cabecera: ['header.jpg', 'library_header.jpg'], logo: ['logo.png'] };
@@ -229,22 +229,28 @@ async function accion(nombre, id){
   if (!Object.hasOwn(ACCIONES, nombre)) return false;
   if (ACCIONES[nombre].length && !APPID.test(String(id))) return false;
   if (nombre === 'desinstalar') porQuitar.add(String(id));
-  const url = ACCIONES[nombre](id); if (nombre === 'jugar') alAbrir(String(id));
-  return nombre === 'jugar' || nombre === 'clave' ? lanzar(url) : alSteam(url, nombre === 'instalar' || nombre === 'desinstalar');
+  const url = ACCIONES[nombre](id); if (nombre === 'jugar') return jugar(String(id), url);
+  return nombre === 'clave' ? lanzar(url) : alSteam(url, nombre === 'instalar' || nombre === 'desinstalar');
 }
-/* Animación al abrir un juego: empieza cuando el juego arranca, después de lo que Steam haya preguntado. Si un aviso de Steam dejó el
-   launcher detrás, se trae al frente, salvo que el juego ya tenga su ventana */
-let ventanasA = new Set();
-const vigia = crearVigia({ avisar: async (id, estado) => {
-  if (!win || win.isDestroyed()) return; registro.anotar(`juego ${id}: ${estado}`);
-  if (estado === 'abierto' && !win.isFocused()){ const l = await ventanas.todas(); if (win.isMinimized() || (l && l.some(v => !v.steam && !ventanasA.has(v.id)))) return; await ventanas.propia(win.getTitle()); }
-  if (!win.isDestroyed()) win.webContents.send('juego', { id, estado });
+/* ===== Abrir un juego: sin las ventanas informativas de Steam, y con aviso propio cuando Steam necesita una respuesta ===== */
+const partida = crearPartida({ anotar: registro.anotar, root: () => lib.root, ventanas, avisar: async (id, estado, d = {}) => {
+  if (!win || win.isDestroyed()) return; if (estado !== 'paso') registro.anotar(`juego ${id}: ${estado}${d.tipo ? ' ' + d.tipo : ''}`);
+  /* Si algo dejó el launcher detrás, vuelve al frente, salvo que el juego ya tenga su ventana */
+  if ((estado === 'abierto' && !d.ya) || estado === 'respondida' || estado === 'pregunta') if (!win.isFocused() && !win.isMinimized()) await ventanas.propia(win.getTitle());
+  if (!win.isDestroyed()) win.webContents.send('juego', { id, estado, ...d });
 } });
-async function alAbrir(id){ vigia.seguir(id); ventanasA = new Set(((await ventanas.todas()) || []).map(v => v.id)); }
+async function jugar(id, url){
+  partida.seguir(id); await partida.preparada();
+  /* Con Steam cerrado se abre en segundo plano, sin su ventana principal */
+  if (lib.root && !vivo() && (app.isPackaged || !process.env.LAUNCHER_REGISTRO) && await correr(orden(lib.root), '-silent', url)) return true;
+  const ok = await lanzar(url); if (!ok) partida.parar(); return ok;
+}
+/* Respuesta del usuario cuando Steam espera algo: ver su ventana o no seguir */
+async function responder(que){ if (que === 'no') return partida.descartar(); return await partida.mostrar() || alSteam('steam://open/main'); }
 /* Abre algo en Steam y trae su ventana al frente, esté cerrada, minimizada o detrás */
 let turnoV = 0;
 async function alSteam(url, dialogo){
-  const mi = ++turnoV, antes = await ventanas.lista(); if (!await lanzar(url)) return false;
+  partida.dejarVer(); const mi = ++turnoV, antes = await ventanas.lista(); if (!await lanzar(url)) return false;
   if (antes) ventanas.alFrente({ antes, dialogo, abrir: () => lanzar('steam://open/main'), seguir: () => mi === turnoV && !!win && !win.isDestroyed() && win.isFocused() }).catch(() => {});
   return true;
 }
@@ -343,7 +349,7 @@ function crearVentana(){
 
 app.on('second-instance', () => { if (win){ if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { if (api && api.conectada) api.guardar(); });
+app.on('before-quit', () => { partida.parar(); if (api && api.conectada) api.guardar(); });
 app.whenReady().then(() => {
   /* Solo para las pruebas: un servidor local en lugar de Steam */
   if (!app.isPackaged && process.env.LAUNCHER_API){ const f = net.fetch.bind(net), base = process.env.LAUNCHER_API; net.fetch = (u, o) => f(/^https:/.test(u) ? base + '/' + u.slice(8) : u, o); }
@@ -369,7 +375,7 @@ app.whenReady().then(() => {
   canal('tienda', pedirTienda);
   canal('imagenes', () => imagenes.buscar([app.getPath('pictures'), app.getPath('downloads')]));
   ipcMain.on('lista', e => { if (deUi(e)) mostrar(); });
-  canal('steam', accion);
+  canal('steam', accion); canal('responder', responder);
   canal('instalacion', id => APPID.test(String(id)) ? instalador.preparar(String(id)) : null);
   canal('instalar', instalar);
   canal('deseo', deseo); canal('ordenarDeseos', ordenarDeseos); canal('cancelar', cancelar); canal('informe', informe);

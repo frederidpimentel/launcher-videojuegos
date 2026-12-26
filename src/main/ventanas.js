@@ -1,7 +1,7 @@
 'use strict';
 /* Trae al frente la ventana de Steam. GNOME no deja que una aplicación se ponga delante por su cuenta («Steam está preparado»),
    pero sí atiende a wmctrl, que pide activar la ventana como lo haría la barra de tareas. */
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 const correr = (...a) => new Promise(r => execFile('wmctrl', a, { timeout: 3000 }, (e, t) => r(e ? null : String(t))));
 
@@ -10,8 +10,6 @@ async function lista(){
   const t = await correr('-l', '-x'); if (t === null) return null;
   return t.split('\n').map(x => x.match(/^(0x[0-9a-f]+)\s+(-?\d+)\s+(\S+)\s+\S+\s?(.*)$/i)).filter(m => m && /^(steam|steamwebhelper)\./i.test(m[3])).map(m => ({ id: m[1], titulo: m[4] }));
 }
-/* Todas las ventanas abiertas: [{id, steam}] o null */
-async function todas(){ const t = await correr('-l', '-x'); return t === null ? null : t.split('\n').map(x => x.match(/^(0x[0-9a-f]+)\s+-?\d+\s+(\S+)/i)).filter(Boolean).map(m => ({ id: m[1], steam: /^(steam|steamwebhelper)\./i.test(m[2]) })); }
 /* Trae al frente la ventana del launcher */
 const propia = titulo => correr('-F', '-a', titulo);
 const activar = id => correr('-i', '-a', id);
@@ -31,4 +29,18 @@ async function alFrente({ antes, abrir, seguir, tope = 60000, dialogo = false })
   }
   return false;
 }
-module.exports = { lista, todas, propia, activar, alFrente, elegir };
+
+/* ===== Mientras se abre un juego: qué ventanas aparecen y desaparecen (xprop) y ocultar las de Steam que sobran (xdotool) ===== */
+const orden = (c, ...a) => new Promise(r => execFile(c, a, { timeout: 3000 }, (e, t) => r(e ? null : String(t))));
+const datosDe = async id => { const t = await orden('xprop', '-id', id, 'WM_CLASS', '_NET_WM_NAME', 'WM_NAME'); if (t === null) return null; const c = t.match(/WM_CLASS[^=]*= "([^"]*)"(?:, "([^"]*)")?/) || [], n = t.match(/_NAME[^=\n]*= "(.*)"/) || []; return { clase: c[1] || '', titulo: n[1] || '', steam: /^(steam|steamwebhelper)$/i.test(c[1] || '') }; };
+/* cambio([id, …]) cada vez que cambia la lista de ventanas. Devuelve la función que deja de mirar */
+function mirarLista(cambio){
+  let c, resto = '', fin = false; try { c = spawn('xprop', ['-root', '-spy', '_NET_CLIENT_LIST'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return () => {}; }
+  c.on('error', () => {}); c.stdout.on('data', b => { const l = (resto + b).split('\n'); resto = l.pop(); if (!fin && l.length) cambio(l.at(-1).match(/0x[0-9a-f]+/gi) || []); });
+  return () => { fin = true; c.kill(); };
+}
+/* Ocultar no cierra nada: Steam sigue con lo suyo y la ventana puede volver */
+const ocultar = id => orden('xdotool', 'windowunmap', id);
+const mostrar = async id => { if (await orden('xdotool', 'windowmap', id) === null) return false; await pausa(120); await activar(id); return true; };
+const cerrar = async id => { await orden('xdotool', 'windowmap', id); await correr('-i', '-c', id); };
+module.exports = { lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };

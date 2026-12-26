@@ -296,6 +296,7 @@ html.vdet #view{padding-top:28px;margin-top:-68px;position:relative}
 html.noglow{--glow:rgba(0,0,0,0)!important}
 html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition:none!important}
 @media (min-width:1001px){html .row.grid{grid-template-columns:repeat(var(--cols,6),minmax(0,1fr))}}
+.cur.fila{--cw:3px}
 .cur.thin{--cw:2px;filter:drop-shadow(0 0 5px rgba(255,255,255,.45))}
 html.nb .cur{z-index:4}
 html.tro-on.nb .cur{z-index:59}
@@ -354,7 +355,6 @@ h1{margin:6px 0 14px;font-size:56px;line-height:1.05;font-weight:700}
 @keyframes tin{from{opacity:0}to{opacity:1}}
 @keyframes tout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(18px)}}
 .tro.out .trow.on{background:none}
-.tro.out .trow.on::before{display:none}
 .tro.out{animation:tout .24s cubic-bezier(.4,0,.6,1) both!important;pointer-events:none;z-index:4!important}
 html.det-on .tro.out{z-index:44!important}
 html{scrollbar-gutter:stable}
@@ -384,12 +384,10 @@ html.tro-on,html.tro-on body{overflow:hidden}
 .tsum em{display:block;margin-top:8px;font-style:normal;font-size:13px;text-align:center;color:#d9d0e8}
 .tl{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:10px 0 16px;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 var(--fa,0px),#000 calc(100% - var(--fb,0px)),transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 var(--fa,0px),#000 calc(100% - var(--fb,0px)),transparent 100%)}
 .tl::-webkit-scrollbar{display:none}
-.trow{display:grid;grid-template-columns:64px 1fr 230px 130px;align-items:center;gap:20px;padding:14px 22px;margin:2px 0;border:2px solid transparent;border-radius:8px;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s}
+.trow{display:grid;grid-template-columns:64px 1fr 230px 130px;align-items:center;gap:20px;padding:14px 22px;margin:2px 0;border:2px solid transparent;border-radius:8px;cursor:pointer;transition:background .14s}
 .trow:hover{background:rgba(255,255,255,.06)}
 .trow.on{position:relative;border-color:transparent;background:rgba(255,255,255,.1)}
-.trow.on::before{content:'';position:absolute;inset:-2px;border-radius:10px;padding:3px;pointer-events:none;background:conic-gradient(from var(--ang),#fff 0deg,rgba(255,255,255,.3) 70deg,rgba(255,255,255,.9) 140deg,rgba(255,255,255,.25) 230deg,#fff 360deg);animation:spin 5.5s linear infinite;filter:drop-shadow(0 0 8px rgba(255,255,255,.65));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .tro.away .trow.on{background:none}
-.tro.away .trow.on::before{display:none}
 .trow.lock .ti img{opacity:.38;filter:grayscale(.5)}
 .ti{display:flex;justify-content:center}
 .tph{display:block;width:64px;height:64px;border-radius:10px;background:rgba(255,255,255,.12);border:1px dashed rgba(255,255,255,.3)}
@@ -736,15 +734,14 @@ html.fondo.det-on #fondo{visibility:hidden}
 .pfa b,.pfa em{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfa b{font-size:15px;font-weight:600}.pfa em{font-size:13px;font-style:normal;color:#b4bfd8}
 
 /* ===== 0.7.0 ===== */
-/* Cruceta: mismo círculo que A o B, con los brazos que se usan resaltados */
-.g-dh::after,.g-dv::after,.cz{content:'';display:block;width:17px;height:17px;background:currentColor;-webkit-mask:var(--cz) center/contain no-repeat;mask:var(--cz) center/contain no-repeat}
-.cz{width:24px;height:24px}
-.g-dh::after{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8h4.3A1.7 1.7 0 0 1 22 9.7v4.6a1.7 1.7 0 0 1-1.7 1.7H16v4.3a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V16H3.7A1.7 1.7 0 0 1 2 14.3V9.7A1.7 1.7 0 0 1 3.7 8H8V3.7A1.7 1.7 0 0 1 9.7 2z' opacity='0.5'/%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7v16.6a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V3.7A1.7 1.7 0 0 1 9.7 2z' transform='rotate(90 12 12)'/%3E%3C/svg%3E")}
-.g-dv::after{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8h4.3A1.7 1.7 0 0 1 22 9.7v4.6a1.7 1.7 0 0 1-1.7 1.7H16v4.3a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V16H3.7A1.7 1.7 0 0 1 2 14.3V9.7A1.7 1.7 0 0 1 3.7 8H8V3.7A1.7 1.7 0 0 1 9.7 2z' opacity='0.5'/%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7v16.6a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V3.7A1.7 1.7 0 0 1 9.7 2z' transform='rotate(0 12 12)'/%3E%3C/svg%3E")}
-.cz.du{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8h4.3A1.7 1.7 0 0 1 22 9.7v4.6a1.7 1.7 0 0 1-1.7 1.7H16v4.3a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V16H3.7A1.7 1.7 0 0 1 2 14.3V9.7A1.7 1.7 0 0 1 3.7 8H8V3.7A1.7 1.7 0 0 1 9.7 2z' opacity='0.4'/%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8.5l-4 4-4-4V3.7A1.7 1.7 0 0 1 9.7 2z' transform='rotate(0 12 12)'/%3E%3C/svg%3E")}
-.cz.dd{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8h4.3A1.7 1.7 0 0 1 22 9.7v4.6a1.7 1.7 0 0 1-1.7 1.7H16v4.3a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V16H3.7A1.7 1.7 0 0 1 2 14.3V9.7A1.7 1.7 0 0 1 3.7 8H8V3.7A1.7 1.7 0 0 1 9.7 2z' opacity='0.4'/%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8.5l-4 4-4-4V3.7A1.7 1.7 0 0 1 9.7 2z' transform='rotate(180 12 12)'/%3E%3C/svg%3E")}
-.cz.dl{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8h4.3A1.7 1.7 0 0 1 22 9.7v4.6a1.7 1.7 0 0 1-1.7 1.7H16v4.3a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V16H3.7A1.7 1.7 0 0 1 2 14.3V9.7A1.7 1.7 0 0 1 3.7 8H8V3.7A1.7 1.7 0 0 1 9.7 2z' opacity='0.4'/%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8.5l-4 4-4-4V3.7A1.7 1.7 0 0 1 9.7 2z' transform='rotate(270 12 12)'/%3E%3C/svg%3E")}
-.cz.dr{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8h4.3A1.7 1.7 0 0 1 22 9.7v4.6a1.7 1.7 0 0 1-1.7 1.7H16v4.3a1.7 1.7 0 0 1-1.7 1.7H9.7A1.7 1.7 0 0 1 8 20.3V16H3.7A1.7 1.7 0 0 1 2 14.3V9.7A1.7 1.7 0 0 1 3.7 8H8V3.7A1.7 1.7 0 0 1 9.7 2z' opacity='0.4'/%3E%3Cpath d='M9.7 2h4.6A1.7 1.7 0 0 1 16 3.7V8.5l-4 4-4-4V3.7A1.7 1.7 0 0 1 9.7 2z' transform='rotate(90 12 12)'/%3E%3C/svg%3E")}
+/* Cruceta: los cuatro botones separados, sin círculo. En la prueba del mando se resalta el que se pulsa */
+.g-dh::after,.g-dv::after,.cz{content:'';display:block;width:24px;height:24px;background:currentColor;-webkit-mask:var(--cz) center/contain no-repeat;mask:var(--cz) center/contain no-repeat}
+kbd.gb:is(.g-dh,.g-dv){background:none;box-shadow:none;border-radius:0}
+:is(.g-dh,.g-dv)::after{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(0 12 12)'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(90 12 12)'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(180 12 12)'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(270 12 12)'/%3E%3C/svg%3E")}
+.cz.du{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(0 12 12)'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(90 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(180 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(270 12 12)' opacity='0.32'/%3E%3C/svg%3E")}
+.cz.dr{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(0 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(90 12 12)'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(180 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(270 12 12)' opacity='0.32'/%3E%3C/svg%3E")}
+.cz.dd{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(0 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(90 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(180 12 12)'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(270 12 12)' opacity='0.32'/%3E%3C/svg%3E")}
+.cz.dl{--cz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(0 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(90 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(180 12 12)' opacity='0.32'/%3E%3Cpath d='M9.8 1.4h4.4a1.5 1.5 0 0 1 1.5 1.5v3.9a1.5 1.5 0 0 1-.45 1.07l-2.4 2.35a1.2 1.2 0 0 1-1.7 0l-2.4-2.35a1.5 1.5 0 0 1-.45-1.07V2.9a1.5 1.5 0 0 1 1.5-1.5z' transform='rotate(270 12 12)'/%3E%3C/svg%3E")}
 .g-l::after{content:'LB'}.g-r::after{content:'RB'}html[data-pad=ps] .g-l::after{content:'L1'}html[data-pad=ps] .g-r::after{content:'R1'}
 kbd.gb:is(.g-l,.g-r){width:34px;border-radius:9px;font-size:12px}
 .pist.nada{display:none!important}html:has(#cmodal:not([hidden])) .pist{z-index:75}
@@ -759,15 +756,19 @@ kbd.gb:is(.g-l,.g-r){width:34px;border-radius:9px;font-size:12px}
 .tsum .ttot b{font-size:26px;line-height:40px}
 .pft{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(7,11,22,.85)}
 .tf{min-height:41px}
-/* Rareza: gema y porcentaje juntos; en dorado cuando es raro */
-:root{--oro:#edd28e}
-.rz{display:inline-flex;align-items:center;gap:9px;color:#d9d0e8}.rz svg{flex:none;display:block}.rz .gm0{fill:rgba(255,255,255,.08)}.rz .gm1{fill:none;stroke-width:1.3;opacity:.75}
+/* Rareza: texto, globo y porcentaje de jugadores que lo tienen; en dorado cuando es raro */
+:root{--oro:#fcd76a}
+.rz{display:inline-flex;align-items:center;gap:9px;color:#d9d0e8}.rz svg{flex:none;display:block}
+.rz em{font-style:normal;font-size:15px;color:#a9b7d3;margin-right:3px}
 .rz b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
-.rz.oro{color:var(--oro)}.rz.oro .gm0{fill:rgba(237,210,142,.24)}.rz.oro svg{filter:drop-shadow(0 0 5px rgba(237,210,142,.45))}
+.rz.oro{color:var(--oro)}.rz.oro svg{filter:drop-shadow(0 0 6px rgba(252,208,84,.65))}.rz.oro b{text-shadow:0 0 12px rgba(252,208,84,.4)}
 .tim{position:relative;display:block;border-radius:10px}
-.tim.oro::after{content:'';position:absolute;inset:0;border-radius:10px;pointer-events:none;box-shadow:0 0 0 1.5px var(--oro),0 0 9px 1px rgba(237,210,142,.62),0 0 22px 4px rgba(221,186,108,.36);animation:oro 4.8s ease-in-out infinite}
+.tim.oro::after{content:'';position:absolute;inset:0;border-radius:10px;pointer-events:none;box-shadow:0 0 0 1.5px var(--oro),0 0 10px 1px rgba(252,211,92,.8),0 0 24px 5px rgba(246,190,56,.5);animation:oro 4.8s ease-in-out infinite}
+/* Juego al 100 %: círculo vacío que se llena de azul con la marca */
+.tcien{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-left:6px;border-radius:50%;border:2.5px solid rgba(58,160,255,.6);color:#fff}
+.tcien svg{opacity:0}.tcien.on{border-color:transparent;background:#1a9fff;box-shadow:0 0 0 1px rgba(150,210,255,.5),0 0 18px 2px rgba(26,159,255,.6)}.tcien.on svg{opacity:1}
 @keyframes oro{50%{opacity:.62}}
-.trow.lock .tim.oro::after{opacity:.5;animation:none}
+.trow.lock .tim.oro::after{opacity:.75;animation:none}
 /* Cabecera a la vista mientras se usa con L1 y R1 */
 html.navf .top{position:sticky;top:0;z-index:60;background:linear-gradient(180deg,rgba(0,0,0,.97) 0,rgba(0,0,0,.95) 68%,transparent);padding-bottom:26px;margin-bottom:-26px}
 html.navf.det-on .top{position:fixed;left:0;right:0;margin:0}html.navf.det-on .app{padding-top:var(--tph)}      /* con una ficha abierta la página no se desplaza y «sticky» no sirve */
@@ -780,4 +781,7 @@ html.navf .cur{z-index:65!important}
 .lzl{display:grid;place-items:center;padding-bottom:10vh}
 .lzl img{max-width:44vw;max-height:36vh;filter:drop-shadow(0 6px 26px rgba(0,0,0,.6))}
 .lzl b{max-width:80vw;font-size:clamp(44px,6vw,104px);font-weight:700;line-height:1.05;text-align:center;text-shadow:0 4px 30px rgba(0,0,0,.75)}
-.lzn{background:#000}
+.lzf,.lzn{background:#000}.lzg{will-change:transform,opacity}.lzg>*{position:absolute;inset:0}
+.lzn{opacity:0}
+#lanza .lzp{inset:auto 0 7vh;margin:0;display:flex;justify-content:center;align-items:center;gap:18px;font-size:17px;color:#c3cde2}#lanza .lzp[hidden]{display:none}#lanza .lzp .pi{margin:0}
+#lzmsg{bottom:32px}
