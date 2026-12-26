@@ -1,8 +1,8 @@
-/* ===== Abrir y cerrar un juego =====
+/* ===== Abrir un juego =====
    Al pulsar Jugar solo queda el mensaje de abajo mientras Steam prepara el juego; sus ventanas informativas las oculta src/main/juego.js.
    Cuando el juego arranca empieza la animación: arte a pantalla completa, logotipo y negro. Ese negro se queda puesto detrás del juego hasta
-   que se cierra, tarde lo que tarde en cargar, así que el menú nunca asoma entre medias. Al cerrarse, el arte vuelve y deja paso al menú. */
-let lanz = null, lanzT = -1e9, abriendo = '';  /* lanz: animación en pantalla · lanzT: última vez que se pulsó Jugar · abriendo: juego que Steam está preparando */
+   que se cierra, tarde lo que tarde en cargar, así que el menú nunca asoma entre medias. Con el botón Home se puede salir de él. */
+let lanz = null, lanzT = -1e9, abriendo = '', enJuego = '', luego = '';  /* lanz: animación en pantalla · lanzT: última vez que se pulsó Jugar · abriendo: juego que Steam está preparando · enJuego: juego en marcha · luego: el que se abrirá al cerrar el actual */
 const LZ = {logo:900, negro:3100, fin:3700, soltar:900};
 /* Las imágenes se piden al pulsar Jugar, para que estén listas cuando el juego arranque */
 function prepararLanzamiento(id){ [imagenDe(id, 'banner'), `arte/${id}/logo`].forEach(u => { const i = new Image(); i.src = u; }); }
@@ -25,7 +25,7 @@ function lanzar(id, ya){
   const e = document.createElement('div'), t0 = performance.now(), quieto = reduce(); e.id = 'lanza'; e.setAttribute('role','status'); e.setAttribute('aria-label', 'Abriendo '+g.title);
   e.innerHTML = `<div class="lzf"></div><div class="lzg"><img class="lza" src="${imagenDe(id, 'banner')}" alt=""><div class="lzs"></div><div class="lzl"><img src="arte/${id}/logo" alt=""><b hidden>${g.title}</b></div></div><div class="lzn"></div><p class="lzp" hidden></p>`;
   const li = e.querySelector('.lzl img'); li.onerror = () => { li.remove(); e.querySelector('.lzl b').hidden = false; };
-  document.body.appendChild(e); lanz = {e, id, t0, g, visto:false, hay:!!ya, cierre:false};
+  document.body.appendChild(e); lanz = {e, id, t0:ya ? -1e9 : t0, g, visto:false, hay:!!ya};
   if (ya){ e.querySelector('.lzn').style.opacity = 1; return; }                       /* el juego ya está delante: solo hace falta el negro de detrás */
   const A = (q, k, o) => e.querySelector(q).animate(k, {fill:'both', easing:'cubic-bezier(.22,.8,.3,1)', ...o});
   e.animate([{opacity:0},{opacity:1}], {duration:quieto ? 1 : 420, easing:'ease-out', fill:'backwards'});
@@ -39,40 +39,20 @@ function selectorAlJuego(id){
   if (S.det || S.tro || S.view || S.cmodal) return; if (S.sel!==id && GAMES.some(g => g.id===id) && $('row').querySelector(`.tile[data-id="${id}"]`)) select(id);
   const t = $('row').querySelector('.tile.sel'); if (t){ t.focus({preventScroll:true}); if (S.filter!=='library') window.scrollTo({top:0, behavior:'instant'}); soltarMarco(); }
 }
-/* Cierre, primera parte: del negro vuelve el arte. Se queda ahí si el juego todavía está terminando, y se deshace si abre otra ventana */
-function empezarCierre(){
-  if (!lanz || lanz.cierre) return; lanz.cierre = true; clearTimeout(lanz.pT); const {e} = lanz, n = e.querySelector('.lzn'); e.querySelector('.lzp').hidden = true;
-  const o = getComputedStyle(n).opacity; n.getAnimations().forEach(a => a.cancel()); lanz.an = n.animate([{opacity:o},{opacity:0}], {duration:reduce() ? 1 : 620, easing:'ease-out', fill:'forwards'});
-  if (!reduce()) e.querySelector('.lza').animate([{transform:'scale(1)'},{transform:'scale(1.03)'}], {duration:5000, easing:'ease-out', fill:'forwards'});
-}
-function deshacerCierre(){ if (!lanz || !lanz.cierre) return; lanz.cierre = false; const n = lanz.e.querySelector('.lzn'); n.animate([{opacity:getComputedStyle(n).opacity},{opacity:1}], {duration:200, fill:'forwards'}); }
-/* Segunda parte: el logotipo se apaga, el arte se aleja y aparece el menú */
-function terminarLanzamiento(){
-  if (!lanz || lanz.fuera) return; const L = lanz; L.fuera = true; const falta = L.cierre ? 0 : 1; empezarCierre();
-  setTimeout(() => {
-    const {e} = L, q = reduce(); if (lanz===L) lanz = null; bootPadHeld = true; selectorAlJuego(L.id);
-    e.style.background = 'none'; e.querySelector('.lzf').animate([{opacity:1},{opacity:0}], {duration:q ? 1 : 620, easing:'ease-out', fill:'forwards'});
-    e.querySelector('.lzl').animate([{opacity:1},{opacity:0}], {duration:q ? 1 : 300, fill:'forwards'});
-    const a = e.querySelector('.lzg').animate(q ? [{opacity:1},{opacity:0}] : [{opacity:1, transform:'scale(1)'},{opacity:0, transform:'scale(.94)'}], {duration:q ? 1 : 640, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
-    a.onfinish = () => e.remove(); setTimeout(() => e.remove(), 1200);
-  }, reduce() ? 0 : falta ? 1150 : 350);
-}
-/* Volver al menú con el juego abierto: solo si se mantiene pulsado Atrás. Hasta que haya botón «home» */
-function soltarLanzamiento(){ const L = lanz; if (!L || L.fuera) return; L.fuera = true; lanz = null; bootPadHeld = true; selectorAlJuego(L.id); const a = L.e.animate([{opacity:1},{opacity:0}], {duration:reduce() ? 1 : 380, easing:'ease-out', fill:'forwards'}); a.onfinish = () => L.e.remove(); setTimeout(() => L.e.remove(), 700); }
+/* Quita el negro de detrás del juego y deja el menú. Por ahora, al cerrar un juego no hay animación */
+function soltarLanzamiento(){ const L = lanz; if (!L) return; lanz = null; clearTimeout(L.pT); bootPadHeld = true; selectorAlJuego(L.id); L.e.remove(); }
 /* Pulsar algo sobre el negro no lo quita: dice qué está pasando */
 function tocarLanzamiento(){
-  if (!lanz || lanz.cierre || performance.now()-lanz.t0 < LZ.fin) return; const p = lanz.e.querySelector('.lzp'), L = lanz;
-  p.innerHTML = `<span>${L.hay || L.visto ? `${L.g.title} sigue abierto.` : `${L.g.title} se está abriendo.`}</span>${pista(['Esc'], ['b'], 'Mantener para volver al menú')}`; p.hidden = false; clearTimeout(L.pT); L.pT = setTimeout(() => { p.hidden = true; }, 3500);
+  if (!lanz || S.home || performance.now()-lanz.t0 < LZ.fin) return; const p = lanz.e.querySelector('.lzp'), L = lanz;
+  p.innerHTML = `<span>${L.hay || L.visto ? `${L.g.title} sigue abierto.` : `${L.g.title} se está abriendo.`}</span>${pista(['H'], ['home'], 'Menú')}`; p.hidden = false; clearTimeout(L.pT); L.pT = setTimeout(() => { p.hidden = true; }, 3500);
 }
-let atrasT = 0; const atrasLanz = on => { clearTimeout(atrasT); atrasT = on && lanz && performance.now()-lanz.t0 > LZ.fin ? setTimeout(soltarLanzamiento, LZ.soltar) : 0; };
-window.addEventListener('keydown', e => { if (!lanz || /^F\d+$/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; tocarLanzamiento(); if (e.key==='Escape') atrasLanz(true); }, true);
-window.addEventListener('keyup', e => { if (e.key==='Escape') atrasLanz(false); }, true);
-window.addEventListener('pointerdown', e => { if (!lanz) return; e.preventDefault(); e.stopImmediatePropagation(); tocarLanzamiento(); }, true);
-/* El launcher recupera el foco con el juego sin ventanas y después de un buen rato jugando: se está cerrando */
-window.addEventListener('blur', () => { atrasLanz(false); if (!lanz) return; lanz.desde = lanz.desde || performance.now(); if (!lanz.fuera) deshacerCierre(); });
-const JUGADO = 15000;
-function mirarCierre(){ const v = lanz && (lanz.visto || lanz.desde); if (v && !lanz.hay && document.hasFocus() && performance.now()-v > JUGADO) empezarCierre(); }
-window.addEventListener('focus', () => setTimeout(mirarCierre, 60));
+window.addEventListener('keydown', e => { if (!lanz || S.home || /^F\d+$/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.key==='h' || e.key==='H') abrirHome(); else tocarLanzamiento(); }, true);
+window.addEventListener('pointerdown', e => { if (!lanz || S.home) return; e.preventDefault(); e.stopImmediatePropagation(); tocarLanzamiento(); }, true);
+/* Si se llega aquí con el juego abierto (por ejemplo, con Alt+Tab), se dice cómo seguir */
+window.addEventListener('focus', () => setTimeout(() => { if (lanz && lanz.hay && document.hasFocus()) tocarLanzamiento(); }, 500));
+/* Volver al juego: el negro se pone detrás antes de que su ventana pase delante */
+function volverAlJuego(){ if (!enJuego) return; if (!lanz) lanzar(enJuego, true); quitarHome(); window.launcher.juego('volver'); }
+function cerrarJuego(){ const g = GAMES.find(x => x.id===enJuego); if (g) decirLanz(`Cerrando ${g.title}…`); window.launcher.juego('cerrar').then(ok => { if (!ok){ luego = ''; decirLanz(''); vtoast('No se pudo cerrar el juego.'); } }); }
 
 /* Steam necesita una respuesta: ventana propia que explica qué pide. Steam solo admite la respuesta en la suya, que se enseña al continuar */
 const PIDE = {
@@ -92,12 +72,16 @@ VENTANAS.lanzar = () => {
 };
 document.addEventListener('click', e => { const b = vent && vent.tipo==='lanzar' && e.target.closest && e.target.closest('#cmodal [data-w]'); if (!b) return; const k = b.dataset.w; if (k!=='lzver' && k!=='lzno') return; e.stopImmediatePropagation(); cerrarVentana(); if (k==='lzno'){ abriendo = ''; decirLanz(''); } window.launcher.responder(k==='lzver' ? 'ver' : 'no'); }, true);
 
-window.launcher.alJugar(({id, estado, tipo, ya, hay}) => {
+const repintar = () => { if (S.tro || S.view || boot) return; S.keepY = true; render(); S.keepY = false; };
+window.launcher.alJugar(({id, estado, tipo, ya, hay, estaba}) => {
   const mia = lanz && lanz.id===id, cerrarAviso = () => { if (vent && vent.tipo==='lanzar') cerrarVentana(); };
   if (estado==='paso'){ if (abriendo===id) pasoLanz(id, tipo); }
   else if (estado==='pregunta'){ if (!abriendo || S.cmodal || boot) return; clearTimeout(pasoT); decirLanz(''); abrirVentana({tipo:'lanzar', id, pide:tipo, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel'}); }
   else if (estado==='respondida') cerrarAviso();
-  else if (estado==='abierto'){ abriendo = ''; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); lanzar(id, ya); if (lanz && ya) lanz.visto = performance.now(); }
-  else if (estado==='ventana'){ if (!mia) return; lanz.hay = hay; if (hay){ lanz.visto = lanz.visto || performance.now(); deshacerCierre(); } else setTimeout(mirarCierre, 700); }
-  else { if (abriendo===id) abriendo = ''; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (estado==='cerrado'){ if (mia) terminarLanzamiento(); else if (!lanz) selectorAlJuego(id); } }
+  else if (estado==='abierto'){ abriendo = ''; enJuego = id; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (!estaba) lanzar(id, ya); repintar(); }
+  else if (estado==='ventana'){ if (mia){ lanz.hay = hay; if (hay) lanz.visto = true; } }
+  else {
+    if (abriendo===id) abriendo = ''; if (enJuego===id) enJuego = ''; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (S.home) quitarHome(); if (mia) soltarLanzamiento(); repintar(); if (estado==='cerrado' && !mia) selectorAlJuego(id);
+    if (luego && estado==='cerrado'){ const n = luego; luego = ''; lanzT = -1e9; setTimeout(() => empezarJuego(n), 1200); }
+  }
 });

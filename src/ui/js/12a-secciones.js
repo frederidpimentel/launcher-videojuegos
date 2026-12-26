@@ -16,7 +16,7 @@ function cerrarMenus(){
   if (S.nmenu){ S.nmenu = false; renderNotif(); } if (S.fmenu){ S.fmenu = false; renderFriends(); } if (S.pmenu){ S.pmenu = false; renderPerfil(); }
   if (S.dmenu || S.dorg){ S.dmenu = S.dcolv = S.dorg = false; renderDet(); }
 }
-const puedeSaltar = () => !(boot || S.cmodal || pinMv || padTest || lanz || capI>=0);
+const puedeSaltar = () => !(boot || S.cmodal || pinMv || padTest || lanz || S.home || capI>=0);
 function saltoNav(d){
   if (!puedeSaltar()) return; const antes = document.activeElement; cerrarMenus(); const ae = document.activeElement;
   const l = [...document.querySelectorAll('.nav button')], h = document.documentElement, i = l.indexOf(ae);
@@ -51,7 +51,7 @@ document.addEventListener('focusin', e => { if (navR && e.target.closest && !e.t
 /* Al entrar en una sección se empieza por arriba. El botón de Steam no cambia de pantalla */
 document.addEventListener('click', e => { const b = navR && e.target.closest && e.target.closest('.top button'); if (!b || b.id==='stb' || b.dataset.a==='friends' || b.dataset.a==='notif' || b.dataset.a==='perfil') return; finNav(true); if (!S.det) window.scrollTo({top:0, behavior:'instant'}); }, true);
 window.addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || boot || lanz) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || boot || lanz || S.home) return;
   if (e.key==='PageUp' || e.key==='PageDown'){ if (!puedeSaltar()) return; e.preventDefault(); e.stopImmediatePropagation(); saltoNav(e.key==='PageDown' ? 1 : -1); return; }
   if (navRapida(e.key)){ e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);

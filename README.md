@@ -1,12 +1,13 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.8.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.9.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
 - `npm install` y `npm start`: abre la app desde el código. En Ubuntu 24.04 o posterior puede fallar por el aislamiento de Chromium; en ese caso, instalar el paquete `.deb`.
 - `npm test`: pruebas de lectura, descargas, instalación, API y tienda.
-- `npm run deb`: genera el instalador en `dist/`.
+- `npm run nativo`: compila `nativo/ayudante.c` (necesita `gcc`, `libx11-dev`, `libxfixes-dev` y `libxi-dev`).
+- `npm run deb`: compila el ayudante y genera el instalador en `dist/`.
 - F11 alterna la pantalla completa. F12 abre las herramientas de desarrollo (solo desde el código).
 
 ## Estructura
@@ -22,6 +23,11 @@ Aplicación para Linux (Electron). Versión 0.8.0: **Beta 2**. La Beta 1 es el p
 | `src/main/energia.js` | Reposo (también con descargas en marcha) y apagado |
 | `src/main/fondos.js` | Banner, imagen de logros y fondo de pantalla del usuario; vídeos de Wallpaper Engine |
 | `src/main/juego.js` | Sigue un juego desde que se pulsa Jugar hasta que se cierra (registro de Steam, `/proc` y lista de ventanas) |
+| `src/main/mandos.js` | Mandos conectados: nombre, batería y botón central, leídos de `/sys` y `/dev/input` (solo lectura) |
+| `src/main/ayudante.js`, `nativo/ayudante.c` | Captura del juego, puntero oculto y pausa de sus procesos |
+| `src/main/guia.js` | Ajuste de Steam que abre su menú con el botón central |
+| `src/main/volumen.js` | Volumen del sistema (PipeWire o PulseAudio) |
+| `src/main/pin.js` | PIN del perfil |
 | `src/main/registro.js` | Anotaciones para el informe de problemas |
 | `src/main/ventanas.js` | Trae ventanas al frente (`wmctrl`), detecta las nuevas (`xprop`) y oculta las informativas de Steam (`xdotool`) |
 | `src/main/sesion.js` | Sesión de la tienda: lista de deseos y grupo familiar |
@@ -31,7 +37,10 @@ Aplicación para Linux (Electron). Versión 0.8.0: **Beta 2**. La Beta 1 es el p
 | `src/main/estado.js` | Guardado de preferencias, fijados, favoritos y colecciones |
 | `src/preload.js` | Único puente entre la interfaz y el sistema |
 | `src/ui/` | Interfaz. Los scripts se cargan en el orden de su número |
-| `src/ui/js/10b-lanzamiento.js` | Abrir y cerrar un juego: mensajes, animaciones y avisos propios |
+| `src/ui/js/10b-lanzamiento.js` | Abrir un juego: mensajes, animación y avisos propios |
+| `src/ui/js/10c-home.js` | Menú Home y avisos del mando |
+| `src/ui/js/10d-colecciones.js` | Colecciones y confirmación al abrir un juego |
+| `src/ui/js/04a-pin.js` | PIN: al entrar y en Ajustes |
 | `src/ui/js/12a-secciones.js` | L1 y R1: salto entre secciones sin perder el sitio |
 | `src/ui/js/12b-ayudas.js` | Textos de ayuda: qué hace cada botón sobre lo que está elegido |
 | `src/ui/js/15b-datos-steam.js` | Llena la biblioteca con lo que hay en Steam |
@@ -44,7 +53,7 @@ La sesión de la tienda, si se inicia, se guarda en la misma carpeta como la gua
 
 ## Instalación de juegos
 
-Steam no ofrece una orden para instalar sin su ventana. El launcher escribe `steamapps/appmanifest_<id>.acf` con el estado «actualización pendiente», el mismo apunte que crea Steam al empezar una descarga, y Steam descarga el juego. Es lo único que escribe en las carpetas de Steam.
+Steam no ofrece una orden para instalar sin su ventana. El launcher escribe `steamapps/appmanifest_<id>.acf` con el estado «actualización pendiente», el mismo apunte que crea Steam al empezar una descarga, y Steam descarga el juego. Aparte de esto, en las carpetas de Steam solo escribe al cancelar una descarga y al cambiar el ajuste del botón central (más abajo), siempre con confirmación.
 
 Los datos de cada juego salen de `appcache/appinfo/` (256 archivos, formato 42, desde finales de 2026) o de `appcache/appinfo.vdf` en versiones anteriores de Steam.
 
@@ -58,12 +67,22 @@ Solo para juegos que nunca llegaron a instalarse, y siempre con confirmación. C
 
 ## Abrir un juego
 
-Mientras Steam prepara un juego, sus ventanas nuevas se ocultan sin cerrarse y el launcher muestra un mensaje propio. El registro de Steam (`logs/console_log.txt` o `console-linux.txt`, solo lectura) indica en qué paso va y si espera una respuesta: en ese caso sale un aviso del launcher y, si el usuario continúa, la ventana de Steam, que es donde se registra la respuesta. Con el juego en marcha, un fondo negro queda detrás hasta que se cierra; mantener Atrás devuelve el menú.
+Mientras Steam prepara un juego, sus ventanas nuevas se ocultan sin cerrarse y el launcher muestra un mensaje propio. El registro de Steam (`logs/console_log.txt` o `console-linux.txt`, solo lectura) indica en qué paso va y si espera una respuesta: en ese caso sale un aviso del launcher y, si el usuario continúa, la ventana de Steam, que es donde se registra la respuesta. Con el juego en marcha, un fondo negro queda detrás hasta que se cierra.
+
+## Menú Home
+
+Se abre con el botón central del mando o con la tecla H, desde cualquier sección o con un juego delante. En ese caso el launcher guarda una imagen del juego, pasa delante y detiene los procesos del juego (`SIGSTOP`) hasta que se vuelve a él (`SIGCONT`). Si el launcher se cierra de golpe, el ayudante los reanuda. La pausa se puede desactivar en Ajustes › Mando.
+
+El menú que Steam abre con ese botón depende de un ajuste suyo. En Ajustes › Mando se puede desactivar: con Steam cerrado se cambia `Controller_CheckGuideButton` en `userdata/<cuenta>/config/localconfig.vdf` y se deja una copia en `localconfig.vdf.copia-launcher`.
+
+## PIN del perfil
+
+Se guarda su huella (scrypt con sal) en `pin.json`, dentro de la carpeta de datos. Evita que otra persona entre en el launcher; no cifra nada ni protege la sesión de Linux. Si se olvida, basta con borrar ese archivo.
 
 ## Estado
 
-Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, reposo y apagado, jugar (con animación de apertura y de cierre) y desinstalar a través de Steam.
+Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, reposo y apagado, jugar y desinstalar a través de Steam, menú Home, avisos del mando, colecciones, filtros propios de cada biblioteca y PIN.
 
 El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios: un círculo junto al botón de orden se llena de azul al completar el juego.
 
-Pendiente: botón «home» para volver al menú con un juego abierto, icono definitivo de la rareza, más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), carrito propio, juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).
+Pendiente: animación al cerrar un juego, nombre definitivo del botón Home, icono definitivo de la rareza, más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), carrito propio, juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).

@@ -32,7 +32,7 @@ async function alFrente({ antes, abrir, seguir, tope = 60000, dialogo = false })
 
 /* ===== Mientras se abre un juego: qué ventanas aparecen y desaparecen (xprop) y ocultar las de Steam que sobran (xdotool) ===== */
 const orden = (c, ...a) => new Promise(r => execFile(c, a, { timeout: 3000 }, (e, t) => r(e ? null : String(t))));
-const datosDe = async id => { const t = await orden('xprop', '-id', id, 'WM_CLASS', '_NET_WM_NAME', 'WM_NAME'); if (t === null) return null; const c = t.match(/WM_CLASS[^=]*= "([^"]*)"(?:, "([^"]*)")?/) || [], n = t.match(/_NAME[^=\n]*= "(.*)"/) || []; return { clase: c[1] || '', titulo: n[1] || '', steam: /^(steam|steamwebhelper)$/i.test(c[1] || '') }; };
+const datosDe = async id => { const t = await orden('xprop', '-id', id, 'WM_CLASS', '_NET_WM_PID', '_NET_WM_NAME', 'WM_NAME'); if (t === null) return null; const c = t.match(/WM_CLASS[^=]*= "([^"]*)"(?:, "([^"]*)")?/) || [], n = t.match(/_NAME[^=\n]*= "(.*)"/) || []; return { clase: c[1] || '', titulo: n[1] || '', pid: +(t.match(/_NET_WM_PID[^=\n]*= (\d+)/) || [])[1] || 0, steam: /^(steam|steamwebhelper)$/i.test(c[1] || '') }; };
 /* cambio([id, …]) cada vez que cambia la lista de ventanas. Devuelve la función que deja de mirar */
 function mirarLista(cambio){
   let c, resto = '', fin = false; try { c = spawn('xprop', ['-root', '-spy', '_NET_CLIENT_LIST'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return () => {}; }
@@ -43,4 +43,7 @@ function mirarLista(cambio){
 const ocultar = id => orden('xdotool', 'windowunmap', id);
 const mostrar = async id => { if (await orden('xdotool', 'windowmap', id) === null) return false; await pausa(120); await activar(id); return true; };
 const cerrar = async id => { await orden('xdotool', 'windowmap', id); await correr('-i', '-c', id); };
-module.exports = { lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };
+/* Ventana que está delante, con el mismo formato que mirarLista, o '' */
+const activa = async () => { const t = await orden('xprop', '-root', '_NET_ACTIVE_WINDOW'), m = t && t.match(/0x[0-9a-f]+/i); return m && !/^0x0+$/.test(m[0]) ? m[0] : ''; };
+const minimizar = id => orden('xdotool', 'windowminimize', id), pedirCierre = id => correr('-i', '-c', id);
+module.exports = { activa, minimizar, pedirCierre, lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };

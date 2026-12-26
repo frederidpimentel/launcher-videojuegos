@@ -4,15 +4,15 @@ function menuNav(box, key){
   if (key==='ArrowRight' || key==='ArrowLeft'){ if (row && box.contains(row)){ const t = key==='ArrowRight' ? row.querySelector('.rv') : row.firstElementChild; if (t) t.focus(); } return; }
   const its = [...box.querySelectorAll('button:not(:disabled):not(.rv), input')].filter(x => x.offsetParent!==null); if (!its.length) return;
   const i = its.indexOf(onRv ? row.firstElementChild : ae), d = key==='ArrowDown' ? 1 : -1;
-  let t = its[i<0 ? (d>0 ? 0 : its.length-1) : Math.max(0, Math.min(its.length-1, i+d))];
+  let t = its[i<0 ? (d>0 ? 0 : its.length-1) : (i+d+its.length) % its.length];      /* del final se pasa al principio, y al revés */
   if (onRv){ const r2 = t.closest('.srow'); if (r2 && r2.querySelector('.rv')) t = r2.querySelector('.rv'); }
-  t.focus();
+  t.focus({preventScroll:true}); if (box.scrollHeight>box.clientHeight) t.scrollIntoView({block:'nearest'});
 }
 /* Botón al que pertenece el menú abierto: el marco no sale de él hasta que el menú se cierra */
 function menuOwner(){
   if (S.cmodal) return null;
-  const q = S.det && !S.tro ? (S.dmenu ? '#det [data-dn="gear"]' : S.dorg ? '#det [data-dn="dorg"]' : '')
-    : S.nmenu ? '#nbtn' : S.fmenu ? '#fbtn' : S.pmenu ? '#avatar' : S.tro ? (S.tmenu ? '.tsw .sortb' : '') : S.menu ? '#sortb' : S.omenu ? '#actions [data-a="optmenu"]' : '';
+  const q = S.det && !S.tro ? (S.dmenu ? '#det [data-dn="gear"]' : S.dorg ? `#det [data-dn="${S.dorg==='fil' ? 'dfilm' : 'dorg'}"]` : '')
+    : S.nmenu ? '#nbtn' : S.fmenu ? '#fbtn' : S.pmenu ? '#avatar' : S.tro ? (S.tmenu ? '.tsw .sortb' : '') : S.menu ? (S.menu==='fil' ? '#filb' : '#sortb') : S.omenu ? '#actions [data-a="optmenu"]' : '';
   const el = q && document.querySelector(q);
   return el && el.offsetParent!==null ? el : null;
 }
@@ -44,6 +44,7 @@ function hoverAt(t){
   const tile = t.closest('#row .tile'), id = tile ? tile.dataset.id : null;
   if (id!==hovId){ clearTimeout(hovT); hovId = null; }
   
+  if (S.home){ foc(t.closest('#home button')); return; }
   if (S.cmodal){ foc(t.closest('#cmodal button')); return; }
   if (S.menu || S.lmenu || S.omenu || S.nmenu || S.fmenu || S.pmenu || S.dmenu || S.dorg || (S.tro && S.tmenu)){ foc(t.closest('.optm button,.sortm button,.notifm button,.optm input')); return; }
   if (S.tro){
@@ -53,7 +54,7 @@ function hoverAt(t){
     return;
   }
   if (S.view){ const sr = t.closest('#view .srch'); foc(sr ? sr.querySelector('input') : t.closest('#view button,.nav button,#fbtn,#nbtn,#sbtn,#avatar')); return; }
-  if (S.det){ const sr = t.closest('#det .srch'); foc(sr ? $('dq') : t.closest('#det button')); return; }
+  if (S.det){ const sr = t.closest('#det .srch'); foc(sr ? $('dq') : t.closest('#det button,#det [tabindex]')); return; }
   if (id){
     if (hovId===id || rowMov) return;
     hovId = id;
@@ -69,7 +70,7 @@ function hoverAt(t){
 /* Cruceta: las flechas recorren todo el launcher (cabecera, filtros, juegos y botones), como la cruceta de un mando */
 function dpad(key){
   const ae = document.activeElement;
-  const mm = [[S.menu, $('sortm')], [S.nmenu, $('notifm')], [S.fmenu, $('friendm')], [S.pmenu, $('profm')], [S.omenu, $('optm')], [S.lmenu, $('lmenu')]].find(m => m[0] && m[1] && !m[1].hidden);
+  const mm = [[S.menu, $(S.menu==='fil' ? 'filtm' : 'sortm')], [S.nmenu, $('notifm')], [S.fmenu, $('friendm')], [S.pmenu, $('profm')], [S.omenu, $('optm')], [S.lmenu, $('lmenu')]].find(m => m[0] && m[1] && !m[1].hidden);
   if (mm){
     menuNav(mm[1], key); return;
   }
@@ -78,7 +79,7 @@ function dpad(key){
   const tiles = [...$('row').querySelectorAll('.tile')];
   const zones = [
     [...document.querySelectorAll('.nav button'), $('fbtn'), $('nbtn'), $('sbtn'), $('avatar')].filter(ok),
-    S.filter==='library' ? [...document.querySelectorAll('#fbtns button'), $('q'), $('sortb')].filter(ok) : [],
+    S.filter==='library' ? [$('q'), $('filb'), $('sortb')].filter(ok) : [],
     tiles,
     [...document.querySelectorAll('#row .vacio button,#actions button')].filter(ok)
   ];
@@ -127,7 +128,10 @@ document.addEventListener('keydown', e => {
   if ((e.key==='m' || e.key==='M') && !(e.target.matches && e.target.matches('input'))){
     S.snd = S.snd === false; save(); vtoast(S.snd ? 'Sonidos activados.' : 'Sonidos silenciados. Pulsa M para activarlos.'); SND.init(); SND.play('tick'); if (S.view==='settings') renderPanel(); return;
   }
+  if ((e.key==='h' || e.key==='H') && !(e.target.matches && e.target.matches('input'))){ e.preventDefault(); abrirHome(); return; }
+  if (vent && vent.tipo==='pin' && (/^[0-9]$/.test(e.key) || e.key==='Backspace')){ e.preventDefault(); teclaVent(e.key==='Backspace' ? '<' : e.key); return; }
   if (e.target.matches && e.target.matches('input')){
+    if (e.target.id==='colin'){ if (e.key==='Enter'){ e.preventDefault(); guardarCol(e.target.value); } else if (e.key==='Escape'){ e.preventDefault(); closeCover(); } else if (e.key==='ArrowDown'){ e.preventDefault(); covNav(e.key); } return; }
     if (e.target.id==='dcn' && e.key==='Enter'){ e.preventDefault(); act('dcolnew'); return; }
     if (e.target.id==='dcn' && e.key==='Escape'){ e.preventDefault(); S.dmenu = false; S.dcolv = false; renderDet(); const gb = $('det').querySelector('[data-dn="gear"]'); if (gb) gb.focus(); return; }
     if (e.target.id==='skey' && e.key==='Enter'){ e.preventDefault(); conectarSteam(); return; }
@@ -154,7 +158,7 @@ document.addEventListener('keydown', e => {
   if (S.det && !S.tro){
     if (e.key==='Escape' || e.key==='Backspace'){
       e.preventDefault();
-      if (S.dmenu || S.dorg){ const wo = S.dorg; S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); const gb = $('det').querySelector(wo ? '[data-dn="dorg"]' : '[data-dn="gear"]'); if (gb) gb.focus(); }
+      if (S.dmenu || S.dorg){ const wo = S.dorg; S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); const gb = $('det').querySelector(wo ? `[data-dn="${wo==='fil' ? 'dfilm' : 'dorg'}"]` : '[data-dn="gear"]'); if (gb) gb.focus(); }
       else closeDet();
       return;
     }
@@ -162,7 +166,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (S.lmenu && e.key==='Escape'){ e.preventDefault(); S.lmenu = false; renderLm(); return; }
-  if (S.menu && e.key==='Escape'){ e.preventDefault(); S.menu = false; renderSort(); const sb = $('sortb'); if (sb) sb.focus(); return; }
+  if (S.menu && e.key==='Escape'){ e.preventDefault(); const mb = S.menu==='fil' ? 'filb' : 'sortb'; S.menu = false; renderSort(); $(mb).focus({preventScroll:true}); return; }
   if (S.omenu && e.key==='Escape'){ e.preventDefault(); S.omenu = false; renderOpt(); return; }
   if (S.fmenu && e.key==='Escape'){ e.preventDefault(); S.fmenu = false; renderFriends(); $('fbtn').focus(); return; }
   if (S.pmenu && e.key==='Escape'){ e.preventDefault(); S.pmenu = false; renderPerfil(); $('avatar').focus(); return; }
@@ -173,7 +177,7 @@ document.addEventListener('keydown', e => {
     else if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 85) return; lastMv = e.timeStamp; rafaga = e.repeat; troNav(e.key); rafaga = false; }
     else if (e.key==='Home'){ e.preventDefault(); troSet(0); }
     else if (e.key==='End'){ e.preventDefault(); troSet(document.querySelectorAll('.trow').length-1); }
-    else if (e.key==='Enter' && !S.tall && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); revelar(); }
+    else if (e.key==='x' || e.key==='X'){ e.preventDefault(); revelar(); }
     else if (e.key==='Enter' && S.tall && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); act('opengame'); }
     else if (e.key==='Delete' || e.key.startsWith('Arrow') || e.key.toLowerCase()==='f'){ e.preventDefault(); }
     return;
@@ -183,6 +187,7 @@ document.addEventListener('keydown', e => {
     else if (e.key==='Escape' || e.key==='Backspace'){ e.preventDefault(); SND.play('back'); viewBack(); }
     return;
   }
+  if (e.key==='Escape' && enCol()){ e.preventDefault(); SND.play('back'); cerrarCol(); return; }
   if ((e.key==='p' || e.key==='P') && S.filter!=='library'){ act('pin'); return; }
   if (e.shiftKey && (e.key==='ArrowRight' || e.key==='ArrowLeft') && S.filter!=='library'){ e.preventDefault(); act(e.key==='ArrowRight' ? 'pinr' : 'pinl'); return; }
   if (e.key==='ArrowRight' || e.key==='ArrowLeft' || e.key==='ArrowDown' || e.key==='ArrowUp'){
@@ -194,3 +199,18 @@ document.addEventListener('keydown', e => {
   else if (e.key==='f' || e.key==='F'){ nextFilter(); }
   else if (e.key==='Enter' && !e.target.closest('button:not(.tile),#avatar')){ e.preventDefault(); primary(); }
 });
+
+/* Dentro de una colección, Atrás vuelve a la lista de colecciones */
+const enCol = () => S.filter==='library' && !S.det && !S.view && !S.tro && S.b1.fil==='col' && !!S.b1.col;
+/* Mantener arriba o abajo con un menú abierto lo recorre deprisa, sin depender de la repetición de teclas del sistema */
+let mantT = 0, mantK = '';
+const suelta = () => { clearTimeout(mantT); mantK = ''; };
+window.addEventListener('keydown', e => {
+  if (e.key!=='ArrowUp' && e.key!=='ArrowDown'){ if (!e.repeat) suelta(); return; }
+  if (e.isTrusted && e.repeat && mantK===e.key && hayMenu()){ e.preventDefault(); e.stopImmediatePropagation(); return; }      /* la repetición la marca el temporizador */
+  if (!e.isTrusted || e.repeat) return; suelta(); mantK = e.key;
+  const paso = () => { if (mantK!==e.key || !hayMenu()) return; lastMv = -1e9; (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', {key:e.key, bubbles:true, cancelable:true})); mantK = e.key; mantT = setTimeout(paso, 75); }; mantT = setTimeout(paso, 280);
+}, true);
+window.addEventListener('keyup', e => { if (e.key===mantK) suelta(); }, true); window.addEventListener('blur', suelta);
+/* Botón «atrás» del ratón: lo mismo que Atrás en el teclado o el mando */
+window.addEventListener('mouseup', e => { if (e.button!==3 || boot || lanz) return; e.preventDefault(); document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true})); });

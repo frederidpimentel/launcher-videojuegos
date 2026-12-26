@@ -94,7 +94,7 @@ test('abrir un juego: arranque de verdad, ventanas de Steam ocultas, preguntas s
   di('continues with user response "ShowEula"'); await z(30); assert.equal(o.at(-1), 'respondida'); assert.ok(v.includes('-c')); di('changed task to CreatingProcess with ""'); di('waiting for user response to CreatingProcess ""'); await z(100); assert.equal(o.at(-1), 'paso:CreatingProcess');
   on = true; await z(30); assert.equal(o.at(-1), 'abierto'); cambio(['x', 'b']); await z(20); assert.equal(o.at(-1), 'ventana:true'); cambio(['x']); await z(20); assert.equal(o.at(-1), 'ventana:false'); on = false; await z(30); assert.equal(o.at(-1), 'cerrado');
   o.length = v.length = 0; p.seguir('5'); await z(330); assert.deepEqual(o, ['pregunta:quieto']); cambio(['x', 'a']); await z(20); await p.descartar(); await z(20); assert.equal(o.at(-1), 'nada'); assert.equal(v.at(-1), 'xa');
-  o.length = 0; on = true; await p.seguir('5'); assert.deepEqual(o, ['nada'], 'si ya estaba abierto no hay animación');
+  o.length = 0; on = true; p.seguir('5'); await z(60); assert.deepEqual(o.slice(0, 1), ['abierto'], 'si ya estaba abierto se reconoce'); assert.equal(p.id, '5'); on = false; await z(60); assert.equal(o.at(-1), 'cerrado'); p.parar();
   const { spawn } = require('node:child_process'), c = spawn('sh', ['-c', 'sleep 2; true', 'SteamLaunch', 'AppId=987654', '--', 'juego']), d = spawn('sh', ['-c', 'sleep 2; true', 'SteamLaunch', 'AppId=987655', '--', 'iscriptevaluator.exe']); await z(150); assert.equal(abierto('987654'), true); assert.equal(abierto('98765'), false); assert.equal(abierto('987655'), false); c.kill(); d.kill();
 });
 test('imágenes propias y fondos: nombres seguros, vídeo por trozos y Wallpaper Engine', async () => {

@@ -1,0 +1,114 @@
+/* ===== Menú Home: se abre con el botón central del mando desde cualquier sección o con un juego delante =====
+   Con el juego delante, src/main guarda su imagen, trae el launcher y lo deja en pausa; aquí se pinta el menú sobre esa imagen. */
+const HI = {
+  menu:'M3.5 11.2L12 4l8.5 7.2M6 9.5V20h4.5v-5.5h3V20H18V9.5', cerrar:'M6 6l12 12M18 6L6 18', avisos:'M6 15V10a6 6 0 0 1 12 0v5l1.5 2.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0',
+  amigos:'M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM2.5 19.5v-.5a6.5 5 0 0 1 13 0v.5zM15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6a5 4.4 0 0 1 3.5 4.4v.5', sonido:'M4 9.5v5h3.5l5 4v-13l-5 4zM16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6',
+  energia:'M12 3.5v8M7 6.5a7.5 7.5 0 1 0 10 0', ajustes:'M4 7h9M17 7h3M15 4.8v4.4M4 17h3M11 17h9M9 14.8v4.4'
+};
+const hic = k => k==='mando' ? `<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="${DPAD}"/></svg>` : `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${HI[k]}"/></svg>`;
+let homeP = '', homeA = null, volu = null, mandosL = [];
+const barraHome = () => [['menu', enJuego || S.view || S.det || S.tro || S.filter!=='installed' ? 'Menú principal' : 'Inicio'], ...(enJuego ? [['cerrar','Cerrar el juego']] : []), ['avisos','Notificaciones'], ['amigos','Amigos'], ['sonido','Sonido'], ['mando','Mando'], ['ajustes','Ajustes'], ['energia','Energía']];
+/* Batería: tres rayas, verdes, naranjas o roja según lo que quede */
+const pila = b => !b ? '' : `<svg class="pila n${b.n}" role="img" aria-label="Batería: ${b.pc!==null ? b.pc+' %' : ['','baja','media','alta'][b.n]}" width="38" height="20" viewBox="0 0 38 20"><rect x="1" y="1" width="32" height="18" rx="4.5" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M36 7v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>${[0,1,2].slice(0, b.n).map(i => `<rect class="ry" x="${5+i*8.8}" y="4.8" width="6.4" height="10.4" rx="1.8"/>`).join('')}</svg>`;
+function tarjetas(){
+  const g = GAMES.find(x => x.id===enJuego), l = []; if (g){
+    const [n, t] = achOf(g.id); l.push(`<button class="hmt gr" data-h="volver"><img class="hmti" src="${imagenDe(g.id,'banner')}" alt=""><span class="hmtl"><img src="arte/${g.id}/logo" alt="${escA(g.title)}"></span><span class="hmtx"><b>Volver al juego</b><em>${g.title}</em></span></button>`);
+    if (t) l.push(`<button class="hmt" data-h="logros"><span class="hmtm">${MD('currentColor',46)}</span><span class="hmtx"><b>Logros</b><em>${n} de ${t} (${pctOf(n,t)} %)</em><i class="dbarm ${n>=t ? 'full' : ''}"><i style="width:${pctOf(n,t)}%"></i></i></span></button>`);
+  }
+  bajando().slice(0,3).forEach(x => { const s = st(x.id); l.push(`<button class="hmt" data-h="baja:${x.id}"><img class="hmti" src="${cabDe(x.id)}" alt=""><span class="hmtx"><b>${x.title}</b><em>${dlLinea(x.id, s)}</em></span></button>`); });
+  return l.join('');
+}
+function panelHome(){
+  const t = (h, c) => `<h3>${h}</h3>${c}`;
+  if (homeP==='avisos') return t('Notificaciones', NOTIFS.slice(0,7).map(x => `<button class="ni ${(S.nread||[]).includes(x.id) ? 'rd' : ''}" data-h="aviso:${x.id}"><img src="${COVERS[x.g]}" alt=""><div><b>${x.t}</b><span>${x.m} · ${x.w}</span></div><i></i></button>`).join('') || '<p>No hay notificaciones.</p>');
+  if (homeP==='amigos') return t('Amigos', FRIENDS.filter(f => f.s!=='off').slice(0,7).map(f => `<button class="ni ${f.s==='p' ? 'fplay' : ''}" data-h="amigo:${f.id}"><span class="fa" style="background:${f.c};--fs:${f.s==='p' ? '#4ade80' : '#66c0f4'}">${f.img ? `<img src="${f.img}" alt="">` : f.n[0]}</span><div><b>${f.n}</b><span>${f.s==='p' ? 'Jugando a '+f.gn : 'En línea'}</span></div></button>`).join('') || `<p>${APIS.conectada ? 'Ahora no hay nadie en línea.' : 'Conecta tu cuenta en Ajustes › Cuenta.'}</p>`);
+  if (homeP==='sonido') return t('Sonido', !volu ? '<p>No se puede leer el volumen del sistema.</p>' : `<button class="hmv ${volu.mudo ? 'mudo' : ''}" data-h="mudo" role="slider" aria-label="Volumen" aria-valuenow="${volu.v}"><span>${volu.mudo ? 'Silenciado' : 'Volumen'}</span><b>${volu.v} %</b><i class="vlev"><i style="width:${Math.min(100, volu.v)}%"></i></i></button><p class="hmn">${pista(['←','→'],['dh'],'Subir o bajar')} ${pista(['Intro'],['a'], volu.mudo ? 'Activar' : 'Silenciar')}</p>`);
+  if (homeP==='mando') return t('Mando', (mandosL.map(m => `<div class="hmm">${hic('mando')}<b>${escA(m.nombre)}</b>${m.bat ? `<span>${m.bat.carga ? 'Cargando · ' : ''}${m.bat.pc!==null ? m.bat.pc+' %' : ''}</span>${pila(m.bat)}` : '<span>Sin datos de batería</span>'}</div>`).join('') || '<p>No hay ningún mando conectado.</p>') + '<button class="btn" data-h="ajmando">Ajustes del mando</button>');
+  if (homeP==='energia') return t('Energía', '<button class="btn" data-h="reposo">Modo reposo</button><button class="btn" data-h="apagar">Apagar el PC</button>');
+  if (homeP==='apagar') return t('¿Apagar el PC?', `<p>${enJuego ? 'Hay un juego abierto: se perderá lo que no hayas guardado.' : 'Se cerrarán todos los programas abiertos.'}</p><button class="btn" data-h="atras">Cancelar</button><button class="btn" data-h="apagarsi">Apagar</button>`);
+  if (homeP==='cerrar') return t(`¿Cerrar ${(GAMES.find(x => x.id===enJuego) || NULO).title}?`, '<p>Se perderá lo que no hayas guardado.</p><button class="btn" data-h="atras">Cancelar</button><button class="btn" data-h="cerrarsi">Cerrar el juego</button>');
+  return '';
+}
+function pintarHome(foco){
+  const e = $('home'); if (!e) return; const ae = document.activeElement, k = foco || (e.contains(ae) ? ae.dataset.h : '');
+  const ico = {apagar:'energia'}[homeP] || homeP; e.querySelector('.hmc').innerHTML = homeP ? '' : tarjetas();
+  e.querySelector('.hmb').innerHTML = barraHome().map(([q,t]) => { const un = q==='avisos' ? NOTIFS.filter(x => !(S.nread||[]).includes(x.id)).length : 0; return `<button class="hmi ${ico===q ? 'on' : ''}" data-h="${q}" aria-label="${t}">${hic(q)}${un ? `<i class="ndot">${un}</i>` : ''}<em>${t}</em></button>`; }).join('');
+  e.querySelectorAll('.hmtl img').forEach(i => { i.onerror = () => i.parentNode.remove(); });
+  const p = e.querySelector('.hmp'); p.hidden = !homeP; p.innerHTML = panelHome(); e.classList.toggle('conp', !!homeP);
+  if (homeP){ const b = e.querySelector('.hmi.on'); if (b){ const r = b.getBoundingClientRect(), w = p.offsetWidth; p.style.left = Math.max(24, Math.min(innerWidth-w-24, r.left+r.width/2-w/2))+'px'; } }
+  e.querySelector('.hmy').innerHTML = pista(['Intro'],['a'],'Elegir') + pista(['Esc'],['b'], homeP ? 'Atrás' : enJuego && lanz ? 'Volver al juego' : 'Cerrar');
+  const f = (k && [...e.querySelectorAll('[data-h]')].find(x => x.dataset.h===k)) || e.querySelector(homeP ? '.hmp button' : '.hmt') || e.querySelector('.hmi.on') || e.querySelector('.hmi'); if (f) f.focus({preventScroll:true});
+}
+const puedeHome = () => !(boot || pinMv || padTest || S.home);
+function abrirHome({foto = ''} = {}){
+  if (!puedeHome()) return; if (S.cmodal){ if (vent && vent.tipo==='lanzar') return; closeCover(); } if (hayMenu()) cerrarMenus();
+  homeA = document.activeElement; homeP = ''; S.home = true; const e = document.createElement('div'); e.id = 'home'; e.className = 'home' + (foto ? ' foto' : ''); e.setAttribute('role','dialog'); e.setAttribute('aria-label','Menú Home');
+  e.innerHTML = `${foto ? `<img class="hmf" src="${foto}" alt="">` : ''}<div class="hms"></div><span class="clock hmh">${$('clock').textContent}</span><div class="hmc"></div><div class="hmp" hidden></div><div class="hmb"></div><div class="hmy"></div>`;
+  document.body.appendChild(e); $('app').inert = true; pintarHome(enJuego ? 'volver' : 'menu'); SND.play('open'); sndChg = performance.now();
+  if (!reduce()){ const A = (x, y, d) => x.animate([{opacity:0, translate:`0 ${y}px`},{opacity:1, translate:'0 0'}], {duration:340, delay:d, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'}); A(e.querySelector('.hmb'), 40, 0); [...e.querySelectorAll('.hmt')].forEach((x,i) => A(x, 46, 50+i*45)); e.querySelector('.hms').animate([{opacity:0},{opacity:1}], {duration:240}); }
+}
+function quitarHome(){ const e = $('home'); if (!e) return; S.home = false; homeP = ''; $('app').inert = false; e.remove(); if (homeA && homeA.isConnected && homeA!==document.body) homeA.focus({preventScroll:true}); else if (!lanz) enfocarInicio(); homeA = null; bootPadHeld = true; }
+/* Cerrar el menú: si se abrió con el juego delante, se vuelve a él */
+function cerrarHome(){
+  const e = $('home'); if (!e) return; SND.play('close'); sndChg = performance.now(); if (enJuego && lanz){ volverAlJuego(); return; }
+  if (reduce()){ quitarHome(); return; } const c = e.cloneNode(true); c.removeAttribute('id'); c.inert = true; quitarHome(); document.body.appendChild(c); c.animate([{opacity:1},{opacity:0}], {duration:180, fill:'forwards'}).onfinish = () => c.remove();
+}
+const atrasHome = () => { if (homeP){ const k = homeP==='apagar' ? 'energia' : homeP; homeP = homeP==='apagar' ? 'energia' : ''; SND.play('back'); pintarHome(homeP ? 'apagar' : k); } else cerrarHome(); };
+/* Salir del menú hacia una parte del launcher; el juego, si hay, se queda en pausa detrás */
+function irDesdeHome(f){ quitarHome(); if (lanz) soltarLanzamiento(); f(); }
+async function ponerVol(v){ volu = await window.launcher.volumen(v).catch(() => null); if (S.home && homeP==='sonido') pintarHome('mudo'); }
+async function hacerHome(x){
+  const i = x.indexOf(':'), k = i<0 ? x : x.slice(0,i), v = i<0 ? '' : x.slice(i+1);
+  if (k==='volver'){ volverAlJuego(); return; }
+  if (k==='menu'){ irDesdeHome(() => { setFilter('installed'); if (enJuego && S.sel!==enJuego) select(enJuego); enfocarInicio(); }); return; }
+  if (k==='logros'){ const id = enJuego; irDesdeHome(() => { setFilter('installed'); S.sel = id; render(); act('trophies'); }); return; }
+  if (k==='baja'){ irDesdeHome(() => { setFilter('installed'); select(v); enfocarInicio(); }); return; }
+  if (k==='ajustes' || k==='ajmando'){ irDesdeHome(() => { S.sec = k==='ajmando' ? 'pad' : 'user'; if (S.view==='settings') renderView(true); else setView('settings'); vgo(document.querySelector('.vcol .on')); }); return; }
+  if (k==='aviso'){ S.nread = [...new Set([...(S.nread||[]), v])]; renderNotif(); save(); pintarHome(); return; }
+  if (k==='amigo'){ irDesdeHome(() => pedirSteam('chat', v, 'Abriendo el chat en Steam…')); return; }
+  if (k==='mudo'){ ponerVol('mudo'); return; }
+  if (k==='reposo'){ cerrarHome(); energia('reposo'); return; }
+  if (k==='apagarsi'){ energia('apagar'); return; }
+  if (k==='cerrarsi'){ homeP = ''; pintarHome('cerrar'); cerrarJuego(); return; }
+  if (k==='atras'){ atrasHome(); return; }
+  if (k==='sonido' && homeP!==k) volu = await window.launcher.volumen().catch(() => null);
+  if (k==='amigos') window.launcher.amigos(); homeP = homeP===k ? '' : k; if (S.home) pintarHome(homeP ? '-' : k);
+}
+function navHome(key){
+  const e = $('home'), ae = document.activeElement, dv = key==='ArrowRight' ? 1 : key==='ArrowLeft' ? -1 : 0;
+  if (dv && ae.dataset.h==='mudo' && volu){ ponerVol(Math.max(0, Math.min(100, volu.v+dv*5))); return; }
+  const barra = [...e.querySelectorAll('.hmi')], i = barra.indexOf(ae); let t;
+  if (dv && i>=0) t = barra[(i+dv+barra.length)%barra.length];
+  else if (key==='ArrowUp' && i>=0) t = e.querySelector(homeP ? '.hmp button:last-of-type' : '.hmt');
+  else { const l = [...e.querySelectorAll('[data-h]')].filter(x => x.offsetParent!==null); t = cercano(l, ae, key) || (key==='ArrowDown' && i<0 ? e.querySelector('.hmi.on') || barra[0] : null); }
+  if (t){ t.focus({preventScroll:true}); SND.play('nav'); }
+}
+document.addEventListener('click', e => { const b = S.home && e.target.closest && e.target.closest('#home [data-h]'); if (b){ e.stopImmediatePropagation(); SND.play('ok'); hacerHome(b.dataset.h); } else if (S.home && e.target.closest('#home')) { e.stopImmediatePropagation(); if (e.target.closest('.hms')) atrasHome(); } }, true);
+window.addEventListener('keydown', e => {
+  if (!S.home || e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key)) return; e.stopImmediatePropagation();
+  if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 85) return; lastMv = e.timeStamp; navHome(e.key); }
+  else if (e.key==='Escape' || e.key==='Backspace'){ e.preventDefault(); atrasHome(); } else if (e.key==='h' || e.key==='H'){ e.preventDefault(); cerrarHome(); } else if (e.key==='Tab') e.preventDefault();
+}, true);
+window.launcher.alHome(({juego, foto}) => { ponerModo('mando'); if (juego && GAMES.some(g => g.id===juego)){ enJuego = juego; if (S.home) quitarHome(); if (!lanz) lanzar(juego, true); abrirHome({foto}); } else if (S.home) cerrarHome(); else abrirHome(); });
+
+/* ===== Avisos del mando: al conectarse y cuando le queda poca batería. Mismo icono para todos, con el nombre del que sea ===== */
+let mtT = 0;
+function avisoMando(m, baja){
+  let e = $('mtoast'); if (!e){ e = document.createElement('div'); e.id = 'mtoast'; e.className = 'vtoast mto'; e.setAttribute('role','status'); document.body.appendChild(e); }
+  e.innerHTML = `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="${DPAD}"/></svg><span><b>${escA(m.nombre)}</b><em>${baja ? 'Batería baja' : 'Conectado'}</em></span>${pila(m.bat)}`;
+  e.getBoundingClientRect(); e.classList.add('on'); SND.play(baja ? 'close' : 'open'); clearTimeout(mtT); mtT = setTimeout(() => e.classList.remove('on'), baja ? 7000 : 4500);
+}
+window.launcher.alMandos(({evento, mando, lista}) => { mandosL = lista || []; estiloMando(); if (evento==='conectado' || evento==='baja') avisoMando(mando, evento==='baja'); if (S.home && homeP==='mando') pintarHome(); });
+/* Si el sistema no deja leer los mandos, el aviso sale con lo que sabe el navegador */
+let arranque = performance.now();
+window.addEventListener('gamepadconnected', e => { if (performance.now()-arranque < 4000) return; setTimeout(() => { if (!mandosL.length) avisoMando({nombre:String(e.gamepad.id).replace(/\s*\(.*$/,'').trim() || 'Mando', bat:null}); }, 1500); });
+
+/* ===== Menú que Steam abre con el mismo botón ===== */
+let guiaE = '';
+function leerGuia(){ window.launcher.guia().then(v => { const c = guiaE!==v; guiaE = v; if (c && S.view==='settings' && S.sec==='pad' && !padTest) renderPanel(); }).catch(() => {}); }
+VENTANAS.guia = () => `<div class="wses"><h2>${vent.on ? 'Activar' : 'Desactivar'} el menú de Steam</h2><p class="wp">${vent.on ? 'El botón central del mando volverá a abrir también el menú de Steam.' : 'El botón central del mando dejará de abrir el menú de Steam y solo abrirá el del launcher. El resto de Steam sigue igual.'}</p><p class="wp">Steam se cerrará un momento y volverá a abrirse en segundo plano. El launcher cambia una sola línea de su configuración y guarda antes una copia.</p><p class="wn mal">${vent.error || ''}</p></div><div class="wb"><button class="btn primary" data-w="guiasi" ${vent.va ? 'disabled' : ''}>${vent.va ? 'Un momento…' : vent.on ? 'Activar' : 'Desactivar'}</button><button class="btn" data-w="no">Cancelar</button></div>`;
+document.addEventListener('click', async e => {
+  const b = vent && vent.tipo==='guia' && e.target.closest && e.target.closest('#cmodal [data-w="guiasi"]'); if (!b) return; const v = vent; v.va = true; v.error = ''; pintarVentana();
+  const r = await window.launcher.guia(v.on).catch(() => ({ok:false})); v.va = false; guiaE = await window.launcher.guia().catch(() => ''); const m = r.ok ? '' : ({jugando:'Hay un juego abierto. Ciérralo antes.', steam:'Steam no se cerró. No se ha cambiado nada.'})[r.error] || 'No se pudo cambiar. En Steam está en Ajustes › Mando › «El botón guía activa Steam».';
+  if (r.ok) vtoast(v.on ? 'El menú de Steam vuelve a estar activo.' : 'Listo: ese botón ya solo abre el menú del launcher.'); if (vent!==v){ if (m) vtoast(m); return; } if (r.ok){ cerrarVentana(); renderPanel(); const f = document.querySelector('[data-k="guia"]'); if (f) f.focus({preventScroll:true}); } else { v.error = m; pintarVentana(); }
+});

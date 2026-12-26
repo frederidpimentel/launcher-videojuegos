@@ -5,8 +5,8 @@ let repD = '', repT = 0, repN = 0;
 function repetir(now){
   const t = performance.now(), d = now.u ? 'u' : now.d ? 'd' : now.l ? 'l' : now.r ? 'r' : ''; rafaga = false;
   const go = { l:now.l && !pad.l, r:now.r && !pad.r, u:now.u && !pad.u, d:now.d && !pad.d };
-  if (d!==repD){ repD = d; repN = 0; repT = t+360; }
-  else if (d && t>=repT && !go[d]){ go[d] = rafaga = true; repN++; repT = t + (S.tro ? Math.max(34, 110-repN*9) : 105); }
+  if (d!==repD){ repD = d; repN = 0; repT = t+(hayMenu() ? 280 : 360); }
+  else if (d && t>=repT && !go[d]){ go[d] = rafaga = true; repN++; repT = t + (hayMenu() ? 75 : S.tro ? Math.max(34, 110-repN*9) : 105); }
   return go;
 }
 /* En una barra de búsqueda, A no abre nada: el cursor se queda ahí para escribir con el teclado */
@@ -19,16 +19,23 @@ function usado(p){
 }
 function poll(){
   try{
-    if (!document.hasFocus()){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1}; bootPadHeld = true; requestAnimationFrame(poll); return; }
+    if (!document.hasFocus()){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1,h:0}; bootPadHeld = true; requestAnimationFrame(poll); return; }
     const p = padNow();
     if (p){
       if (usado(p)) ponerModo('mando', p);
       const now = { l:p.buttons[14]?.pressed || p.axes[0]<-.6, r:p.buttons[15]?.pressed || p.axes[0]>.6, a:p.buttons[0]?.pressed, x:p.buttons[2]?.pressed, y:p.buttons[3]?.pressed, u:p.buttons[12]?.pressed || p.axes[1]<-.6, d:p.buttons[13]?.pressed || p.axes[1]>.6, b:p.buttons[1]?.pressed, o:p.buttons[9]?.pressed, L:p.buttons[4]?.pressed, R:p.buttons[5]?.pressed };
-      if (lanz){ if (Object.keys(now).some(k => now[k] && !pad[k])) tocarLanzamiento(); if (now.b && !pad.b) atrasLanz(true); else if (!now.b && pad.b) atrasLanz(false); pad = {...now}; requestAnimationFrame(poll); return; }
+      /* Botón central: lo avisa src/main, también con el juego delante. Aquí solo si el sistema no deja leerlo */
+      now.h = p.buttons[16]?.pressed; if (!now.h && pad.h && !boot && !mandosL.some(m => m.boton)){ if (S.home) cerrarHome(); else abrirHome(); pad = {...now}; requestAnimationFrame(poll); return; }
+      if (S.home){
+        const go = repetir(now), k = go.l ? 'ArrowLeft' : go.r ? 'ArrowRight' : go.u ? 'ArrowUp' : go.d ? 'ArrowDown' : '';
+        if (now.b && !pad.b) atrasHome(); else if (now.a && !pad.a){ const f = document.activeElement; if (f && f.dataset && f.dataset.h) f.click(); } else if (k) navHome(k);
+        pad = {...now}; requestAnimationFrame(poll); return;
+      }
+      if (lanz){ if (Object.keys(now).some(k => k!=='h' && now[k] && !pad[k])) tocarLanzamiento(); pad = {...now}; requestAnimationFrame(poll); return; }
       if (padTest && !boot){ padShow(p, performance.now()); pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1}; requestAnimationFrame(poll); return; }
       if (boot){
         const any = p.buttons.some(b => b && b.pressed) || now.l || now.r || now.u || now.d;
-        if (any && !bootPadHeld) bootKey(boot.st<2 ? 'Enter' : now.l ? 'ArrowLeft' : now.r ? 'ArrowRight' : now.a || p.buttons[9]?.pressed ? 'Enter' : now.b ? 'Escape' : '');
+        if (any && !bootPadHeld) bootKey(boot.st<2 ? 'Enter' : now.l ? 'ArrowLeft' : now.r ? 'ArrowRight' : now.u ? 'ArrowUp' : now.d ? 'ArrowDown' : now.a || p.buttons[9]?.pressed ? 'Enter' : now.b ? 'Escape' : '');
         bootPadHeld = any; pad = {...now};
         requestAnimationFrame(poll); return;
       }
@@ -52,7 +59,8 @@ function poll(){
       }
       if (S.tro){
         if (p.buttons[1]?.pressed && !pad.b){ const o = menuOwner(); if (S.nmenu || S.fmenu || S.pmenu){ S.nmenu = S.fmenu = S.pmenu = false; renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.tmenu){ menuTro(false); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); } else act('closetro'); }
-        else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); else revelar(); }
+        else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); }
+        else if (now.x && !pad.x) revelar();
         else if (go.l) troNav('ArrowLeft');
         else if (go.r) troNav('ArrowRight');
         else if (go.u) troNav('ArrowUp');
@@ -61,8 +69,8 @@ function poll(){
         requestAnimationFrame(poll); return;
       }
       if (S.det){
-        if (p.buttons[1]?.pressed && !pad.b){ if (S.dmenu || S.dorg){ S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); } else closeDet(); }
-        else if (now.a && !pad.a){ const fa = document.activeElement; if (enTexto(fa)) fa.focus(); else if (fa && fa.tagName==='BUTTON' && $('det').contains(fa)) fa.click(); else { const pl = $('det').querySelector('[data-dn="play"]'); if (pl) pl.focus({preventScroll:true}); } }
+        if (p.buttons[1]?.pressed && !pad.b){ if (S.dmenu || S.dorg){ const o = menuOwner(), q = o && o.dataset.dn; S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); const b = q && $('det').querySelector(`[data-dn="${q}"]`); if (b) b.focus({preventScroll:true}); } else closeDet(); }
+        else if (now.a && !pad.a){ const fa = document.activeElement; if (enTexto(fa)) fa.focus(); else if (fa && fa.tagName==='BUTTON' && $('det').contains(fa)) fa.click(); else if (!fa || !$('det').contains(fa)){ const pl = $('det').querySelector('[data-dn="play"]'); if (pl) pl.focus({preventScroll:true}); } }
         else {
           if (go.l) dpadDet('ArrowLeft');
           if (go.r) dpadDet('ArrowRight');
@@ -72,13 +80,13 @@ function poll(){
         pad = {...now, b:p.buttons[1]?.pressed};
         requestAnimationFrame(poll); return;
       }
-      if (now.b && !pad.b){ const o = menuOwner(); if (S.lmenu){ S.lmenu = false; renderLm(); } else if (S.omenu){ S.omenu = false; renderOpt(); } else if (o){ S.menu = S.omenu = S.nmenu = S.fmenu = S.pmenu = false; renderSort(); renderOpt(); renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.view) viewBack(); }
+      if (now.b && !pad.b){ const o = menuOwner(); if (S.lmenu){ S.lmenu = false; renderLm(); } else if (S.omenu){ S.omenu = false; renderOpt(); } else if (o){ S.menu = S.omenu = S.nmenu = S.fmenu = S.pmenu = false; renderSort(); renderOpt(); renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.view) viewBack(); else if (enCol()){ SND.play('back'); cerrarCol(); } }
       if (go.l) dpad('ArrowLeft');
       if (go.r) dpad('ArrowRight');
       if (go.u) dpad('ArrowUp');
       if (go.d) dpad('ArrowDown');
       if (now.a && !pad.a){ const fa = document.activeElement; if (enTexto(fa)) fa.focus(); else if (fa && (fa.tagName==='BUTTON' || fa.id==='avatar') && !fa.classList.contains('tile')) fa.click(); else primary(); }
-      if (now.x && !pad.x && !S.view && !S.lmenu && !S.omenu) act('uninstall');
+      if (now.x && !pad.x && !S.view && !esCol(current().id) && !S.lmenu && !S.omenu) act('uninstall');
       if (now.y && !pad.y && !S.view && !S.lmenu && !S.omenu) nextFilter();
       pad = now;
     }

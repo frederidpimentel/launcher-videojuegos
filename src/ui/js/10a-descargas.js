@@ -25,11 +25,11 @@ function pintarDescargas(){
 
 /* ===== Ventanas propias (instalar, iniciar sesión). Comparten sitio y manejo con la de cambiar portada ===== */
 let vent = null;   /* {tipo, id, volver, …} */
-const VENTANAS = {instalar:() => vInstalar(), sesion:() => vSesion(), cancelar:() => vCancelar(), apagar:() => vEnergia(), reposo:() => vEnergia()};
+const VENTANAS = {pin:() => vPin(), instalar:() => vInstalar(), sesion:() => vSesion(), cancelar:() => vCancelar(), apagar:() => vEnergia(), reposo:() => vEnergia()};
 function abrirVentana(v){ vent = v; S.cmodal = true; S.nmenu = false; renderNotif(); pintarVentana(); const f = $('cmodal').querySelector('.btn.primary:not(:disabled)') || $('cmodal').querySelector('.btn'); if (f) f.focus({preventScroll:true}); }
 function cerrarVentana(){
   const v = vent; vent = null; S.cmodal = false; const m = $('cmodal'); m.hidden = true; m.innerHTML = '';
-  if (S.det) renderDet(); const b = v.volver && document.querySelector(v.volver) || (S.filter==='library' && !S.view ? $('row').querySelector('.tile.sel') : null) || document.querySelector('.nav .on'); if (b) b.focus({preventScroll:true});
+  if (v.cambio && !S.view){ S.keepY = true; render(); S.keepY = false; } else if (S.det) renderDet(); const b = v.volver && document.querySelector(v.volver) || (S.filter==='library' && !S.view ? $('row').querySelector('.tile.sel') : null) || document.querySelector('.nav .on'); if (b) b.focus({preventScroll:true});
 }
 function pintarVentana(){
   let m = $('cmodal'); if (!m){ m = document.createElement('div'); m.id = 'cmodal'; m.className = 'cmodal'; document.body.appendChild(m); }

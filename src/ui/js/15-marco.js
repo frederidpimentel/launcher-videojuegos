@@ -59,14 +59,14 @@ function chase(t){
   /* El marco sigue al elemento enfocado con el teclado o el mando; si no hay ninguno, al juego seleccionado */
   const af = document.activeElement, own = menuOwner(), ae = own || af;
   let ft = null, fmode = 'row';
-  const gen = !!own || (ae && ae!==document.body && ae.matches && ae.matches('button,input,[tabindex]') && !ae.classList.contains('tile')
+  const gen = S.home ? false : !!own || (ae && ae!==document.body && ae.matches && ae.matches('button,input,[tabindex]') && !ae.classList.contains('tile')
     && !ae.closest('.optm,.sortm,.notifm,.cmodal,.boot') && (!ae.closest('.tro') || !!ae.closest('.tsw')) && ae.offsetParent!==null);
   { const nh = [own, af].filter((x,i,l) => x && x.matches && x.matches('button:not(.tile)') && l.indexOf(x)===i);
     hvs.forEach(x => { if (!nh.includes(x)) x.classList.remove('hv'); }); nh.forEach(x => { if (!x.classList.contains('hv')) x.classList.add('hv'); }); hvs = nh; }
   if (gen){ ft = ae.closest('.srch') || ae.querySelector('.fimg') || ae; fmode = 'vp'; }
-  else if (tile && !S.det && !S.tro && !S.view) ft = tile;
+  else if (tile && !S.det && !S.tro && !S.view && !S.home) ft = tile;
   /* Listas de logros: el marco es uno solo y pasa de fila en fila. Mientras la lista se desplaza se queda dentro de ella, sin perderse por el borde */
-  let fila = null; const tl = S.tro && !own && af && af.id==='tscr' && document.getElementById('tl');
+  let fila = null; const tl = S.tro && !S.home && !own && af && af.id==='tscr' && document.getElementById('tl');
   if (tl){ const f = tl.querySelector('.trow.on'); if (f){ const a = tl.getBoundingClientRect(), b = f.getBoundingClientRect(), fuera = Math.max(a.top-b.top, b.bottom-a.bottom); if (b.height && (tl._y!==undefined || fuera < b.height/2)){ ft = f; fmode = 'vp'; fila = {left:b.left, width:b.width, height:b.height, top:Math.max(a.top+2, Math.min(a.bottom-b.height-2, b.top))}; } } }
   document.documentElement.classList.toggle('fr', !!ft);
   $('cur').classList.toggle('fila', !!fila); $('cur').classList.toggle('thin', !!ft && ft.matches('.dgi'));   /* borde fino en la lista de Biblioteca 2 */

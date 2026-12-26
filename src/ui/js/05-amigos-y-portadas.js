@@ -53,7 +53,7 @@ function renderCover(msg){
   const f = (ae && m.querySelector(`[data-cv="${ae}"]:not(:disabled)`)) || m.querySelector('.primary'); if (f) f.focus({preventScroll:true});
 }
 async function misImagenes(){ covImgs = await window.launcher.imagenes().catch(() => []); if (!S.cmodal) return; renderCover(); const f = document.querySelector('.cgr button'); if (f){ f.focus({preventScroll:true}); f.scrollIntoView({block:'nearest'}); } }
-function covNav(key){ const l = [...$('cmodal').querySelectorAll('button:not(:disabled)')], t = cercano(l, document.activeElement, key); if (t){ t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'}); } }
+function covNav(key){ const l = [...$('cmodal').querySelectorAll('button:not(:disabled),input:not([type=file])')], t = cercano(l, document.activeElement, key); if (t){ t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'}); } }
 function openCover(id, tipo = 'portada'){
   if (!id && tipo!=='fondo') return; covId = tipo==='fondo' ? '0' : id; covTipo = tipo; covNota = ''; S.cmodal = true; S.nmenu = false; renderNotif(); renderCover();
   if (tipo==='fondo') window.launcher.fondos().then(l => { covWe = l; if (S.cmodal && covTipo==='fondo' && l.length) renderCover(); }).catch(() => {});

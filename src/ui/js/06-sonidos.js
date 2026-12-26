@@ -119,7 +119,7 @@ function renderTro0(){
   const rows = ordered.map(([t],i) => {
     const [nm, ds, , pc, un, idx, oc, fe] = t, est = un ? 'Desbloqueado' : 'Bloqueado';
     const img = `<span class="tim${esRaro(pc) ? ' oro' : ''}"><img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy"></span>`;
-    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b>${oc && !un && !REVELADOS.has(g.id+'/'+LOG[g.id][idx].k) ? `<span data-oc="${idx}">Logro oculto. ${pista(['Intro'],['a'],'Ver la descripción')}</span>` : `<span>${ds || SIN_D}</span>`}</span><span class="trr">${rareza(pc)}</span><span class="tk"><b>${est}</b>${fe ? `<em>${fechaN(fe)}</em>` : ''}</span></div>`;
+    return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b>${oc && !un && !REVELADOS.has(g.id+'/'+LOG[g.id][idx].k) ? `<span data-oc="${idx}">Logro oculto. ${pista(['X'],['x'],'Ver la descripción')}</span>` : `<span>${ds || SIN_D}</span>`}</span><span class="trr">${rareza(pc)}</span><span class="tk"><b>${est}</b>${fe ? `<em>${fechaN(fe)}</em>` : ''}</span></div>`;
   }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>

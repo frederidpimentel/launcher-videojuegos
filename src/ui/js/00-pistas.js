@@ -1,5 +1,5 @@
 /* Ayudas en pantalla según lo que se esté usando: teclas con teclado y ratón, botones con el mando. Se cambian solas (estilos.css) */
-/* teclas: textos de teclado · botones: a b x y, m (menú), l y r (L1 y R1), dh y dv (cruceta). Los textos de cada pantalla los decide 12b-ayudas.js */
+/* teclas: textos de teclado · botones: a b x y, m (menú), l y r (L1 y R1), dh y dv (cruceta), home (botón central). Los textos de cada pantalla los decide 12b-ayudas.js */
 const pista = (teclas, botones, texto) => `<span class="pi"><span class="kt">${teclas.map(k => `<kbd>${k}</kbd>`).join('')}</span><span class="kp">${botones.map(b => `<kbd class="gb g-${b}"></kbd>`).join('')}</span><em>${texto}</em></span>`;
 let modo = 'raton', padVisto = '';
 /* modo: raton, teclado o mando. Con el mando se oculta el puntero; al mover el ratón vuelve */
@@ -8,7 +8,7 @@ function ponerModo(m, p){
   if (m===modo) return; modo = m; document.documentElement.dataset.modo = m;
 }
 /* Nombres de los botones: los del mando conectado, salvo que en Ajustes se elija otra cosa */
-const estiloPad = () => cfg('pads')!=='auto' ? cfg('pads') : /054c|playstation|dual ?(sense|shock)|wireless controller/i.test(padVisto) && !/xbox|microsoft|045e/i.test(padVisto) ? 'ps' : 'xbox';
+const estiloPad = () => cfg('pads')!=='auto' ? cfg('pads') : typeof mandosL!=='undefined' && mandosL.length ? mandosL[0].marca==='ps' ? 'ps' : 'xbox' : /054c|playstation|dual ?(sense|shock)|wireless controller/i.test(padVisto) && !/xbox|microsoft|045e/i.test(padVisto) ? 'ps' : 'xbox';
 function estiloMando(){ document.documentElement.dataset.pad = estiloPad(); }
 let mxR = null, myR = 0;
 window.addEventListener('pointermove', e => {

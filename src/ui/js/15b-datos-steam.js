@@ -24,6 +24,7 @@ function colorImg(src){
   });
 }
 function colorDe(id){
+  if (!STEAMCOV[id]) return;
   if (GLOWS[id]) return; GLOWS[id] = 'rgba(120,134,156,.38)';
   colorImg(STEAMCOV[id]).then(c => { if (!c) return; GLOWS[id] = c; const q = GAMES.find(z => z.id===id); if (q){ q.glow = c; luzK = ''; } });
 }
@@ -44,7 +45,7 @@ let fichando = false;
 async function pedirFichas(){
   if (fichando) return; fichando = true;
   for (;;){
-    const falta = g => g && !PEDIDAS.has(g.id), g = [current()].find(x => x.id && falta(x)) || GAMES.find(x => falta(x) && st(x.id).status==='installed') || GAMES.find(falta);
+    const falta = g => g && !PEDIDAS.has(g.id), g = [current()].find(x => /^\d+$/.test(x.id) && falta(x)) || GAMES.find(x => falta(x) && st(x.id).status==='installed') || GAMES.find(falta);
     if (!g) break;
     PEDIDAS.add(g.id); ponerFicha(g.id, await window.launcher.ficha(g.id));
     if (current().id===g.id && !ocupado()){ cardId = ''; S.keepY = true; render(); S.keepY = false; }
@@ -72,10 +73,14 @@ function ponerBiblioteca(p, datos){
   ponerApi(p, datos);
 }
 function accionReal(a, g, x){
-  if (a==='play' && x.status==='installed'){ if (lanz || abriendo===g.id || performance.now()-lanzT < 2500) return; lanzT = performance.now(); prepararLanzamiento(g.id); (S.played = S.played || {})[g.id] = 1; save(); abriendo = g.id; decirLanz(`Iniciando ${g.title} con Steam…`); window.launcher.steam('jugar', g.id).then(ok => { if (!ok){ abriendo = ''; decirLanz(''); vtoast('No se pudo abrir Steam. Comprueba que esté instalado.'); } }); }
+  if (a==='play' && x.status==='installed'){
+    if (enJuego===g.id) volverAlJuego(); else if (enJuego) abrirVentana({tipo:'otro', id:g.id, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel'});
+    else if (S.filter==='library' && !lanz && abriendo!==g.id) abrirVentana({tipo:'jugar', id:g.id, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel'});      /* en Biblioteca se confirma; en Juegos se abre directamente */
+    else empezarJuego(g.id);
+  }
   else if (a==='install' && x.status==='available') abrirInstalar(g);
   else if (a==='cancel') pedirCancelar(g.id, S.det ? '#det [data-dn="play"]' : S.filter==='library' ? '#row .tile.sel' : '#actions [data-a="cancel"],#actions .btn');
-  else if (a==='uninstall' && x.status==='installed') pedirSteam('desinstalar', g.id, 'Steam te pedirá confirmación.');
+  else if (a==='uninstall' && x.status==='installed') if (enJuego===g.id) vtoast('Cierra el juego antes de desinstalarlo.'); else pedirSteam('desinstalar', g.id, 'Steam te pedirá confirmación.');
 }
 /* Cambios en las carpetas de Steam mientras el launcher está abierto */
 let pendiente = null, previa = '', ultimoP = null;
@@ -83,7 +88,7 @@ let pendiente = null, previa = '', ultimoP = null;
 function terminarCancelacion(id, ok){
   previa = ''; if (ultimoP) alCambiar(ok ? {...ultimoP, juegos:ultimoP.juegos.filter(g => g.id!==id || g.installed || g.fuera)} : ultimoP); else { if (ok) Object.assign(st(id), {status:'available', fase:''}); S.keepY = true; render(); S.keepY = false; }
 }
-const ocupado = () => !!(boot || pinMv || S.cmodal || S.omenu || S.dmenu || S.dorg || S.menu || S.lmenu || S.pmenu);   /* no se redibuja en mitad de una acción */
+const ocupado = () => !!(boot || pinMv || S.cmodal || S.home || S.omenu || S.dmenu || S.dorg || S.menu || S.lmenu || S.pmenu);   /* no se redibuja en mitad de una acción */
 function alCambiar(p){
   ultimoP = p;
   avisosDescarga(p.juegos, S);
@@ -108,7 +113,7 @@ function alCambiar(p){
 }
 setInterval(() => { if (pendiente) alCambiar(pendiente); }, 1000);
 async function abrir(){
-  const p = await window.launcher.inicio(), d = {...(p.estado || {}), v:2, sel:'', toast:''}; VERSION = p.version;
+  const p = await window.launcher.inicio(); conPin = await window.launcher.pin('hay').catch(() => false); const d = {...(p.estado || {}), v:2, sel:'', toast:''}; VERSION = p.version;
   d.avisos = (d.avisos || []).filter(x => !/^Trofeo conseguido/.test(x.m)); d.pins = d.pins || []; delete d.pack; avisosDescarga(p.juegos, d, true); ponerBiblioteca(p, d);
   d.set = {...d.set, autostart:p.autoinicio};
   start(d); abierto = true;

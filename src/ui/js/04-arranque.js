@@ -17,6 +17,7 @@ function bootPlace(){   /* coloca el marco en el elemento de la fase actual */
   bootClock();
   if (boot.st===1){ const b = bootPill(); bootFrame(b, b.h/2); }
   else if (boot.st===2){ const i = boot.el.querySelectorAll('.bpf i')[boot.i], r = i.getBoundingClientRect(), cx = r.left+r.width/2, cy = r.top+r.height/2, d = i.offsetWidth+14; bootFrame({x:cx-d/2, y:cy-d/2, w:d, h:d}, d/2); }
+  else if (boot.st===4){ const b = boot.el.querySelector('.pks .on'); if (b){ const r = b.getBoundingClientRect(); bootFrame({x:r.left-5, y:r.top-5, w:r.width+10, h:r.height+10}, r.height/2+5); } }
 }
 function bootStage(n){ bootClear(); boot.st = n; boot.el.dataset.st = n; }
 function bootStart(mode){
@@ -31,6 +32,7 @@ function bootStart(mode){
   boot = {el, st:0, i:0, T:[]}; el.dataset.st = 0; bootPadHeld = true; el.focus({preventScroll:true});
   bootDust();
   if (mode==='who'){ bootPress(); bootProfiles(); return; }
+  if (mode==='pin'){ bootPress(); bootStage(2); boot.i = 0; bootPin(); return; }
   if (mode==='salir'){ bootPress(); return; }
   if (reduce() || (!cfg('intro') && mode!=='intro')){ bootPress(); return; }
   /* 1. Dos estelas rectas: la izquierda entra a la altura del borde superior y la derecha a la del inferior; al llegar al centro, cada una traza media silueta del mando */
@@ -105,7 +107,7 @@ function bootPress(){   /* 2. Pulsa cualquier botón */
   if (first){ const b = bootPill(); bootFrame(b, b.h/2, true); const d = el.querySelector('.bdraw'); d.style.opacity = 0; setTimeout(() => d.remove(), 350); } else bootPlace();
   el.querySelector('.bfr').style.opacity = 1; el.focus({preventScroll:true});
 }
-function bootProfiles(){ bootStage(2); SND.play('open'); bootPick(0, true); }   /* 3. El marco rodea la foto de perfil */
+function bootProfiles(){ bootStage(2); bootAyudas('Entrar','Volver'); SND.play('open'); bootPick(0, true); }   /* 3. El marco rodea la foto de perfil */
 function bootPick(i, quiet){
   const b = [...boot.el.querySelectorAll('.bpf')]; i = Math.max(0, Math.min(b.length-1, i));
   if (!quiet && i!==boot.i) SND.play('nav');
@@ -114,8 +116,9 @@ function bootPick(i, quiet){
 }
 function bootEnter(){
   if (boot.i>=PROFILES.length){ SND.play('ok'); boot.el.querySelector('.bnote').textContent = 'Por ahora el launcher usa una sola cuenta de Steam.'; return; }
+  if (conPin && !boot.pinOk){ bootPin(); return; }
   /* 4. La foto viaja a la cabecera y el marco, a la portada seleccionada */
-  const q = PROFILES[boot.i], el = boot.el, a = el.querySelectorAll('.bpf i')[boot.i].getBoundingClientRect(), z = $('avatar').getBoundingClientRect(), t = $('row').querySelector('.tile.sel');
+  const q = PROFILES[boot.i], el = boot.el, a = (boot.pinOk ? el.querySelector('.bpa') : el.querySelectorAll('.bpf i')[boot.i]).getBoundingClientRect(), z = $('avatar').getBoundingClientRect(), t = $('row').querySelector('.tile.sel');
   bootStage(3); SND.play('play');
   const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; el.remove(); boot = null; cr = null; snapT = performance.now()+120; enfocarInicio(); };
   $('avatar').innerHTML = pface(q); $('avatar').setAttribute('aria-label', 'Perfil de '+q.n);
@@ -128,6 +131,7 @@ function bootEnter(){
 }
 function bootKey(key){   /* teclado y mando comparten estas acciones */
   if (!boot || boot.st===3) return;
+  if (boot.st===4){ pinKey(key); return; }
   if (boot.st===0) bootPress();
   else if (boot.st===1) bootProfiles();
   else if (key==='ArrowLeft' || key==='ArrowRight') bootPick(boot.i + (key==='ArrowRight' ? 1 : -1));
@@ -144,5 +148,6 @@ window.addEventListener('click', e => {
   e.preventDefault(); e.stopImmediatePropagation(); SND.init();
   if (boot.st < 2) bootKey('Enter');
   else if (boot.st===2){ const b = e.target.closest && e.target.closest('.bpf'); if (b){ bootPick([...boot.el.querySelectorAll('.bpf')].indexOf(b), true); bootEnter(); } }
+  else if (boot.st===4){ const b = e.target.closest && e.target.closest('[data-pk]'); if (b){ pinFoco(TECLAS.indexOf(b.dataset.pk)); pinTecla(b.dataset.pk); } }
 }, true);
 window.addEventListener('resize', bootPlace);
