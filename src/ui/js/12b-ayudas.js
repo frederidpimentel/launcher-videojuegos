@@ -53,7 +53,7 @@ function ayudas(){
   if (pinMv || padTest || lanz || boot || S.home) return [];                                      /* estas pantallas llevan las suyas */
   const a = ayudaA(), m = hayMenu(), l = [], pon = (t, b, x) => l.push([t, b, x]);
   if (S.tro && !m && !enTop() && document.querySelector('.trow')) pon(['↑','↓'], ['dv'], 'Navegar');
-  if (S.tro && !S.tall && !m && !enTop() && document.querySelector('.trow.on [data-oc]')) pon(['X'], ['x'], 'Ver la descripción');
+  { const oc = S.tro && !S.tall && !m && !enTop() && document.querySelector('.trow.on [data-oc]'); if (oc) pon(['X'], ['x'], 'ver' in oc.dataset ? 'Ocultar la descripción' : 'Ver la descripción'); }
   if (capI>=0){ pon(['←','→'], ['dh'], 'Cambiar'); pon(['Esc'], ['b'], 'Cerrar'); return l; }
   if (a && !(a==='Cerrar' && m)) pon(['Intro'], ['a'], a);       /* con un menú abierto, cerrar ya lo dice la línea siguiente */
   if (m || S.cmodal) pon(['Esc'], ['b'], 'Cerrar'); else if (navR || S.tro || S.det || S.view || enCol()) pon(['Esc'], ['b'], 'Volver');

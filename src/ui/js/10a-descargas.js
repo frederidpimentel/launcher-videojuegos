@@ -33,8 +33,8 @@ function cerrarVentana(){
 }
 function pintarVentana(){
   let m = $('cmodal'); if (!m){ m = document.createElement('div'); m.id = 'cmodal'; m.className = 'cmodal'; document.body.appendChild(m); }
-  const k = m.contains(document.activeElement) ? document.activeElement.dataset.w : ''; m.hidden = false;
-  m.innerHTML = `<div class="cback" data-w="no"></div><div class="cdlg wdlg" role="dialog" aria-modal="true">${VENTANAS[vent.tipo]()}</div>`;
+  const k = m.contains(document.activeElement) ? document.activeElement.dataset.w : '', ya = m.dataset.t===vent.tipo && !m.hidden && !!m.firstChild; m.hidden = false; m.dataset.t = vent.tipo;   /* al redibujarla no vuelve a hacer la animación de entrada */
+  m.innerHTML = `<div class="cback" data-w="no"></div><div class="cdlg wdlg${ya ? ' ya' : ''}" role="dialog" aria-modal="true">${VENTANAS[vent.tipo]()}</div>`;
   const f = k && m.querySelector(`[data-w="${k}"]`); if (f) f.focus({preventScroll:true});
 }
 document.addEventListener('click', e => { const b = vent && e.target.closest && e.target.closest('#cmodal [data-w]'); if (!b) return; const [k, i] = b.dataset.w.split(':');

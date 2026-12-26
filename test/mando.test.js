@@ -17,7 +17,7 @@ test('mandos: nombre, batería, avisos y botón central', async () => {
   assert.equal(tiene(TECLAS, 304), true); assert.equal(tiene('0 0 0 0 1', 304), false); assert.equal(nombreDe('1234', '1', '8BitDo Pro 2 Wireless Controller'), '8BitDo Pro 2');
 });
 test('PIN: solo se guarda la huella, espera tras cinco fallos y pide el actual para cambiarlo', () => {
-  const f = tmp('pi-') + '/pin.json'; let t = 1e6; const p = crearPin({ archivo: f, ahora: () => t }); assert.equal(p.hay(), false); assert.deepEqual(p.poner('', '12a4'), { ok: false }); assert.deepEqual(p.poner('', '2468'), { ok: true }); assert.equal(p.hay(), true);
+  const f = tmp('pi-') + '/pin.json'; let t = 1e6; const p = crearPin({ archivo: f, ahora: () => t }); assert.equal(p.hay(), false); assert.deepEqual(p.poner('', '12a4'), { ok: false }); assert.deepEqual(p.poner('', '7'), { ok: true }, 'el largo lo elige el usuario'); assert.deepEqual(p.poner('7', '123456789012'), { ok: true }); assert.equal(p.probar('123456789012').ok, true); assert.deepEqual(p.poner('123456789012', '2468'), { ok: true }); assert.equal(p.hay(), true);
   assert.ok(!fs.readFileSync(f, 'utf8').includes('2468')); assert.equal(fs.statSync(f).mode & 0o777, 0o600); assert.deepEqual(p.probar('2468'), { ok: true }); assert.equal(p.poner('0000', '1111').ok, false);
   for (let i = 0; i < 3; i++) p.probar('1111'); assert.ok(p.probar('1111').espera > 0); assert.equal(p.probar('2468').ok, false, 'ni el bueno durante la espera'); t += 31000; assert.equal(p.probar('2468').ok, true); assert.deepEqual(p.poner('2468', null), { ok: true }); assert.equal(p.hay(), false);
 });
@@ -36,4 +36,11 @@ test('partida: apartar el juego, volver a él y cerrarlo', async () => {
   await p.apartar({}); assert.deepEqual(v, ['-b', 'pausa']); v.length = 0; await p.volver(); assert.deepEqual(v, ['sigue', '+b']); v.length = 0;
   const q = p.apartar({}); await z(20); await p.volver(); await q; assert.ok(!v.includes('pausa'), 'si se vuelve enseguida no se queda parado'); v.length = 0;
   await p.apartar({ traer: async () => true, pausar: false }); assert.deepEqual(v, [], 'si el launcher ya está delante no se minimiza'); cierre = true; assert.equal(await p.cerrar({ amable: 400, firme: 50 }), true); assert.deepEqual(v, ['xb']); await z(40); assert.equal(o.at(-1), 'cerrado'); p.parar();
+});
+test('botón central: lo que abre Steam se retira y lo demás no se toca', async () => {
+  const { contener } = require('../src/main/ventanas'); let l = [{ id: 'm', titulo: 'Steam' }], a = 'm', foco = 0, quita = 0; const o = [];
+  const acc = { minimizar: async i => { o.push('min ' + i); a = ''; }, ocultar: async i => { o.push('ocultar ' + i); l = l.filter(v => v.id !== i); }, pedirCierre: async i => { o.push('cerrar ' + i); l = l.filter(v => v.id !== i); } };
+  const p = contener({ antes: ['m'], seguir: () => true, vuelve: async () => { foco++; }, quitar: () => { quita++; }, tope: 120, paso: 10, listar: async () => l, act: async () => a, acc }); await z(40); assert.deepEqual(o, ['min m'], 'la que ya estaba solo se aparta');
+  l.push({ id: 'b', titulo: 'Steam Big Picture Mode' }, { id: 'c', titulo: 'Vale' }); await z(40); assert.deepEqual(o.slice(1), ['ocultar b'], 'los chats se respetan'); l.push({ id: 'n', titulo: 'Steam' }); assert.equal(await p, 3); assert.equal(o.at(-1), 'cerrar n'); assert.deepEqual([foco, quita], [3, 1]);
+  let on = true; l = []; const q = contener({ antes: [], seguir: () => on, vuelve: async () => {}, tope: 5000, paso: 10, listar: async () => l, act: async () => '', acc }); on = false; l = [{ id: 'x', titulo: 'Steam' }]; assert.equal(await q, 0, 'si el usuario abre Steam, no se retira');
 });

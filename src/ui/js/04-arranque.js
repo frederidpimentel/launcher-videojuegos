@@ -17,7 +17,7 @@ function bootPlace(){   /* coloca el marco en el elemento de la fase actual */
   bootClock();
   if (boot.st===1){ const b = bootPill(); bootFrame(b, b.h/2); }
   else if (boot.st===2){ const i = boot.el.querySelectorAll('.bpf i')[boot.i], r = i.getBoundingClientRect(), cx = r.left+r.width/2, cy = r.top+r.height/2, d = i.offsetWidth+14; bootFrame({x:cx-d/2, y:cy-d/2, w:d, h:d}, d/2); }
-  else if (boot.st===4){ const b = boot.el.querySelector('.pks .on'); if (b){ const r = b.getBoundingClientRect(); bootFrame({x:r.left-5, y:r.top-5, w:r.width+10, h:r.height+10}, r.height/2+5); } }
+  else if (boot.st===4){ const b = boot.el.querySelector('.pks .on,.pok.on'); if (b){ const r = b.getBoundingClientRect(); bootFrame({x:r.left-5, y:r.top-5, w:r.width+10, h:r.height+10}, r.height/2+5); } }
 }
 function bootStage(n){ bootClear(); boot.st = n; boot.el.dataset.st = n; }
 function bootStart(mode){
@@ -120,7 +120,7 @@ function bootEnter(){
   /* 4. La foto viaja a la cabecera y el marco, a la portada seleccionada */
   const q = PROFILES[boot.i], el = boot.el, a = (boot.pinOk ? el.querySelector('.bpa') : el.querySelectorAll('.bpf i')[boot.i]).getBoundingClientRect(), z = $('avatar').getBoundingClientRect(), t = $('row').querySelector('.tile.sel');
   bootStage(3); SND.play('play');
-  const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; el.remove(); boot = null; cr = null; snapT = performance.now()+120; enfocarInicio(); };
+  const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; el.remove(); boot = null; cr = null; snapT = performance.now()+120; enfocarInicio(); setTimeout(ofrecerGuia, 900); };
   $('avatar').innerHTML = pface(q); $('avatar').setAttribute('aria-label', 'Perfil de '+q.n);
   if (reduce()){ done(); return; }
   const fl = document.createElement('div'); fl.className = 'bfly'; fl.innerHTML = pface(q); Object.assign(fl.style, {left:a.left+'px', top:a.top+'px', width:a.width+'px', height:a.height+'px'}); el.appendChild(fl);
@@ -141,13 +141,13 @@ function bootKey(key){   /* teclado y mando comparten estas acciones */
 window.addEventListener('keydown', e => {
   if (!boot || e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key) || ['Shift','Control','Alt','Meta'].includes(e.key)) return;
   e.preventDefault(); e.stopImmediatePropagation(); SND.init();
-  if (!e.repeat) bootKey(e.key);
+  if (!e.repeat || (boot.st===4 && e.key.startsWith('Arrow') && e.timeStamp-lastMv > 85)){ lastMv = e.timeStamp; bootKey(e.key); }
 }, true);
 window.addEventListener('click', e => {
   if (!boot) return;
   e.preventDefault(); e.stopImmediatePropagation(); SND.init();
   if (boot.st < 2) bootKey('Enter');
   else if (boot.st===2){ const b = e.target.closest && e.target.closest('.bpf'); if (b){ bootPick([...boot.el.querySelectorAll('.bpf')].indexOf(b), true); bootEnter(); } }
-  else if (boot.st===4){ const b = e.target.closest && e.target.closest('[data-pk]'); if (b){ pinFoco(TECLAS.indexOf(b.dataset.pk)); pinTecla(b.dataset.pk); } }
+  else if (boot.st===4){ const b = e.target.closest && e.target.closest('[data-pk]'); if (b){ pinFoco(b.dataset.pk==='ok' ? 12 : TECLAS.indexOf(b.dataset.pk)); pinTecla(b.dataset.pk); } }
 }, true);
 window.addEventListener('resize', bootPlace);

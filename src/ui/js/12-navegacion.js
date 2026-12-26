@@ -129,7 +129,7 @@ document.addEventListener('keydown', e => {
     S.snd = S.snd === false; save(); vtoast(S.snd ? 'Sonidos activados.' : 'Sonidos silenciados. Pulsa M para activarlos.'); SND.init(); SND.play('tick'); if (S.view==='settings') renderPanel(); return;
   }
   if ((e.key==='h' || e.key==='H') && !(e.target.matches && e.target.matches('input'))){ e.preventDefault(); abrirHome(); return; }
-  if (vent && vent.tipo==='pin' && (/^[0-9]$/.test(e.key) || e.key==='Backspace')){ e.preventDefault(); teclaVent(e.key==='Backspace' ? '<' : e.key); return; }
+  if (vent && vent.tipo==='pin' && (/^[0-9]$/.test(e.key) || e.key==='Backspace' || (e.key==='Enter' && vent.tecleo))){ e.preventDefault(); if (!e.repeat || e.key==='Backspace') teclaVent(e.key==='Backspace' ? '<' : e.key==='Enter' ? 'ok' : e.key, true); return; }
   if (e.target.matches && e.target.matches('input')){
     if (e.target.id==='colin'){ if (e.key==='Enter'){ e.preventDefault(); guardarCol(e.target.value); } else if (e.key==='Escape'){ e.preventDefault(); closeCover(); } else if (e.key==='ArrowDown'){ e.preventDefault(); covNav(e.key); } return; }
     if (e.target.id==='dcn' && e.key==='Enter'){ e.preventDefault(); act('dcolnew'); return; }

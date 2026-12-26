@@ -55,7 +55,7 @@ function cerrarHome(){
 }
 const atrasHome = () => { if (homeP){ const k = homeP==='apagar' ? 'energia' : homeP; homeP = homeP==='apagar' ? 'energia' : ''; SND.play('back'); pintarHome(homeP ? 'apagar' : k); } else cerrarHome(); };
 /* Salir del menú hacia una parte del launcher; el juego, si hay, se queda en pausa detrás */
-function irDesdeHome(f){ quitarHome(); if (lanz) soltarLanzamiento(); f(); }
+function irDesdeHome(f){ navT = performance.now(); quitarHome(); if (lanz) soltarLanzamiento(); f(); }
 async function ponerVol(v){ volu = await window.launcher.volumen(v).catch(() => null); if (S.home && homeP==='sonido') pintarHome('mudo'); }
 async function hacerHome(x){
   const i = x.indexOf(':'), k = i<0 ? x : x.slice(0,i), v = i<0 ? '' : x.slice(i+1);
@@ -98,17 +98,19 @@ function avisoMando(m, baja){
   e.innerHTML = `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="${DPAD}"/></svg><span><b>${escA(m.nombre)}</b><em>${baja ? 'Batería baja' : 'Conectado'}</em></span>${pila(m.bat)}`;
   e.getBoundingClientRect(); e.classList.add('on'); SND.play(baja ? 'close' : 'open'); clearTimeout(mtT); mtT = setTimeout(() => e.classList.remove('on'), baja ? 7000 : 4500);
 }
-window.launcher.alMandos(({evento, mando, lista}) => { mandosL = lista || []; estiloMando(); if (evento==='conectado' || evento==='baja') avisoMando(mando, evento==='baja'); if (S.home && homeP==='mando') pintarHome(); });
+window.launcher.alMandos(({evento, mando, lista}) => { mandosL = lista || []; estiloMando(); if (evento==='conectado' || evento==='inicio') ofrecerGuia(); if (evento==='conectado' || evento==='baja') avisoMando(mando, evento==='baja'); if (S.home && homeP==='mando') pintarHome(); });
 /* Si el sistema no deja leer los mandos, el aviso sale con lo que sabe el navegador */
 let arranque = performance.now();
 window.addEventListener('gamepadconnected', e => { if (performance.now()-arranque < 4000) return; setTimeout(() => { if (!mandosL.length) avisoMando({nombre:String(e.gamepad.id).replace(/\s*\(.*$/,'').trim() || 'Mando', bat:null}); }, 1500); });
 
 /* ===== Menú que Steam abre con el mismo botón ===== */
 let guiaE = '';
-function leerGuia(){ window.launcher.guia().then(v => { const c = guiaE!==v; guiaE = v; if (c && S.view==='settings' && S.sec==='pad' && !padTest) renderPanel(); }).catch(() => {}); }
-VENTANAS.guia = () => `<div class="wses"><h2>${vent.on ? 'Activar' : 'Desactivar'} el menú de Steam</h2><p class="wp">${vent.on ? 'El botón central del mando volverá a abrir también el menú de Steam.' : 'El botón central del mando dejará de abrir el menú de Steam y solo abrirá el del launcher. El resto de Steam sigue igual.'}</p><p class="wp">Steam se cerrará un momento y volverá a abrirse en segundo plano. El launcher cambia una sola línea de su configuración y guarda antes una copia.</p><p class="wn mal">${vent.error || ''}</p></div><div class="wb"><button class="btn primary" data-w="guiasi" ${vent.va ? 'disabled' : ''}>${vent.va ? 'Un momento…' : vent.on ? 'Activar' : 'Desactivar'}</button><button class="btn" data-w="no">Cancelar</button></div>`;
+function leerGuia(){ window.launcher.guia().then(v => { const c = guiaE!==v; guiaE = v; ofrecerGuia(); if (c && S.view==='settings' && S.sec==='pad' && !padTest) renderPanel(); }).catch(() => {}); }
+/* Con un mando conectado y ese menú activo, se propone quitarlo una sola vez, al entrar */
+function ofrecerGuia(){ if (guiaE!=='si' || !mandosL.length || boot || S.guiaP || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo) return; S.guiaP = 1; save(); abrirVentana({tipo:'guia', on:false, primera:true, volver:'#row .tile.sel'}); }
+VENTANAS.guia = () => `<div class="wses"><h2>${vent.primera ? 'El botón Home, solo para el launcher' : `${vent.on ? 'Activar' : 'Desactivar'} el menú de Steam`}</h2><p class="wp">${vent.on ? 'El botón central del mando volverá a abrir también el menú de Steam.' : 'El botón central del mando dejará de abrir el menú de Steam y solo abrirá el del launcher. El resto de Steam sigue igual.'}</p><p class="wp">Steam se cerrará un momento y volverá a abrirse en segundo plano. El launcher cambia una sola línea de su configuración y guarda antes una copia.${vent.primera ? ' Podrás cambiarlo en Ajustes › Mando.' : ''}</p><p class="wn mal">${vent.error || ''}</p></div><div class="wb"><button class="btn primary" data-w="guiasi" ${vent.va ? 'disabled' : ''}>${vent.va ? 'Un momento…' : vent.on ? 'Activar' : 'Desactivar'}</button><button class="btn" data-w="no">${vent.primera ? 'Ahora no' : 'Cancelar'}</button></div>`;
 document.addEventListener('click', async e => {
   const b = vent && vent.tipo==='guia' && e.target.closest && e.target.closest('#cmodal [data-w="guiasi"]'); if (!b) return; const v = vent; v.va = true; v.error = ''; pintarVentana();
   const r = await window.launcher.guia(v.on).catch(() => ({ok:false})); v.va = false; guiaE = await window.launcher.guia().catch(() => ''); const m = r.ok ? '' : ({jugando:'Hay un juego abierto. Ciérralo antes.', steam:'Steam no se cerró. No se ha cambiado nada.'})[r.error] || 'No se pudo cambiar. En Steam está en Ajustes › Mando › «El botón guía activa Steam».';
-  if (r.ok) vtoast(v.on ? 'El menú de Steam vuelve a estar activo.' : 'Listo: ese botón ya solo abre el menú del launcher.'); if (vent!==v){ if (m) vtoast(m); return; } if (r.ok){ cerrarVentana(); renderPanel(); const f = document.querySelector('[data-k="guia"]'); if (f) f.focus({preventScroll:true}); } else { v.error = m; pintarVentana(); }
+  if (r.ok) vtoast(v.on ? 'El menú de Steam vuelve a estar activo.' : 'Listo: ese botón ya solo abre el menú del launcher.'); if (vent!==v){ if (m) vtoast(m); return; } if (r.ok){ cerrarVentana(); if (v.primera) return; renderPanel(); const f = document.querySelector('[data-k="guia"]'); if (f) f.focus({preventScroll:true}); } else { v.error = m; pintarVentana(); }
 });

@@ -76,8 +76,10 @@ document.addEventListener('wheel', e => { const l = e.target.closest && e.target
 const REVELADOS = new Set();
 function revelar(){
   if (!S.tro || S.tall) return; const r = document.querySelector('.trow.on [data-oc]'); if (!r) return;
-  const a = (LOG[S.sel] || [])[+r.dataset.oc]; REVELADOS.add(S.sel+'/'+a.k); r.removeAttribute('data-oc'); r.textContent = a.d || SIN_D; SND.play('ok');
+  const a = (LOG[S.sel] || [])[+r.dataset.oc], k = S.sel+'/'+a.k, ver = !REVELADOS.has(k); if (ver) REVELADOS.add(k); else REVELADOS.delete(k); r.outerHTML = descOculta(S.sel, +r.dataset.oc); SND.play(ver ? 'ok' : 'back');
 }
+/* La misma tecla la enseña y la vuelve a ocultar */
+function descOculta(id, i){ const a = LOG[id][i], v = REVELADOS.has(id+'/'+a.k); return `<span data-oc="${i}"${v ? ' data-ver' : ''}>${v ? `${a.d || SIN_D} ${pista(['X'],['x'],'Ocultar')}` : `Logro oculto. ${pista(['X'],['x'],'Ver la descripción')}`}</span>`; }
 const SIN_D = 'Steam no publica la descripción de este logro.';
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);

@@ -231,6 +231,7 @@ const ACCIONES = {
   soporte: id => `steam://openurl/https://help.steampowered.com/es/wizard/HelpWithGame/?appid=${id}`
 };
 async function accion(nombre, id){
+  guardia++;                                                                /* lo que Steam abra ahora lo ha pedido el usuario */
   if (nombre === 'chat') return /^\d{17}$/.test(String(id)) ? alSteam(`steam://friends/message/${id}`, true) : false;
   if (!Object.hasOwn(ACCIONES, nombre)) return false;
   if (ACCIONES[nombre].length && !APPID.test(String(id))) return false;
@@ -259,22 +260,31 @@ const puntero = on => ayudante.puntero(on && mandos.lista().length > 0);
 const alUi = (canal, d) => { if (listo && win && !win.isDestroyed()) win.webContents.send(canal, d); };
 /* En las pruebas, los mandos salen de una carpeta */
 const prueba = !app.isPackaged && process.env.LAUNCHER_MANDOS;
-const mandos = crearMandos({ anotar: registro.anotar, alHome: () => { home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => ayudante.mando(),
+const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alHome: () => { home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => ayudante.mando(),
   alCambiar: (evento, mando, lista) => {
     alUi('mandos', { evento, mando, lista }); if (partida.id && evento !== 'bateria') puntero(true);
     /* Con el juego delante, el aviso de batería lo muestra el escritorio */
     if (evento === 'baja' && win && !win.isDestroyed() && !win.isFocused() && Notification.isSupported()) new Notification({ title: 'Batería baja', body: `${mando.nombre}: conéctalo pronto.`, urgency: 'critical', silent: true, icon: path.join(UI, 'img/icono.png') }).show();
   }, ...(prueba ? { dev: path.join(prueba, 'dev'), sys: path.join(prueba, 'sys') } : {}) });
-let foto = null, homeVa = false;
+let foto = null, homeVa = false, guardia = 0, pulsado = null, sinFoco = 0;
+/* En cuanto baja el botón se anota qué había delante, antes de que Steam reaccione, y se retira lo que Steam abra con esa pulsación */
+async function antesDeSteam(){
+  if (!win || win.isDestroyed()) return; const mio = win.isFocused() || Date.now() - sinFoco < 400, q = pulsado = { mio, t: Date.now() };
+  q.listo = (async () => { const l = (await ventanas.lista()) || []; q.steam = l.map(v => v.id); q.juego = !mio && await partida.delante(q.steam); })(); await q.listo;
+  if (!mio && !q.juego) return; const mi = ++guardia;
+  const n = await ventanas.contener({ antes: q.steam, seguir: () => mi === guardia && !!win && !win.isDestroyed(), quitar: () => lanzar('steam://close/bigpicture'),
+    vuelve: async () => { if (win.isFocused()) return; await ventanas.propia(win.getTitle()); await new Promise(r => setTimeout(r, 120)); if (mi === guardia && !win.isFocused()) win.focus(); } });
+  if (n) registro.anotar(`botón central: Steam retirado (${n})`);
+}
 /* Un toque del botón. En el launcher solo abre o cierra el menú; con el juego delante, primero se guarda su imagen y se aparta */
 async function home(){
-  if (!win || win.isDestroyed() || homeVa) return; if (win.isFocused()){ alUi('home', {}); return; }
+  if (!win || win.isDestroyed() || homeVa) return; const q = pulsado && Date.now() - pulsado.t < 2000 ? pulsado : null; pulsado = null; if (q) await q.listo; if (q ? q.mio : win.isFocused()){ alUi('home', {}); return; }
   homeVa = true;
   try {
     /* También sirve para un juego abierto directamente desde Steam */
     if (!partida.id){ const j = enMarcha(); if (!j || !paquete().juegos.some(g => g.id === j)) return; partida.seguir(j); await new Promise(r => setTimeout(r, 900)); }
-    if (!await partida.delante()) return;
-    const c = await ayudante.captura(await ventanas.activa()); foto = null;
+    if (!(q && q.juego) && !await partida.delante()) return;
+    const c = await ayudante.captura(partida.ventana); foto = null;
     if (c) try { foto = { t: Date.now(), b: nativeImage.createFromBitmap(c.datos, { width: c.ancho, height: c.alto }).toJPEG(88) }; } catch { /* se verá el arte del juego */ }
     alUi('home', { juego: partida.id, foto: foto ? `foto?t=${foto.t}` : '' }); await new Promise(r => setTimeout(r, 60));      /* el menú ya está dibujado cuando el launcher queda a la vista */
     await partida.apartar({ pausar: pausarJuego, traer: async () => { if (await ventanas.propia(win.getTitle()) === null) return false; await new Promise(r => setTimeout(r, 160)); return win.isFocused(); } });
@@ -283,7 +293,7 @@ async function home(){
 }
 let pausarJuego = true;
 /* Lo que se puede hacer con el juego abierto desde la interfaz */
-async function conJuego(que){ if (que === 'volver'){ const r = await partida.volver(); if (r) ayudante.mando(); return r; } if (que === 'cerrar') return partida.cerrar(); return false; }
+async function conJuego(que){ if (que === 'volver'){ guardia++; const r = await partida.volver(); if (r) ayudante.mando(); return r; } if (que === 'cerrar') return partida.cerrar(); return false; }
 const archivoLocal = () => path.join(lib.root || '/', 'userdata', lib.account ? lib.account.id32 : '0', 'config/localconfig.vdf');
 const guia = crearGuia({ archivo: archivoLocal, anotar: registro.anotar, sistema: { vivo, jugando, correr }, cmd: () => orden(lib.root) });
 /* Respuesta del usuario cuando Steam espera algo: ver su ventana o no seguir */
@@ -377,7 +387,7 @@ function crearVentana(){
   /* La ventana aparece cuando la interfaz avisa de que ya está dibujada: antes se veía un instante la cabecera sin preparar */
   setTimeout(mostrar, 5000);
   win.on('close', () => { try { guardar(datos('ventana.json'), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() })); } catch { /* no impide cerrar */ } });
-  win.on('focus', () => { revisar(); alVolver(); });
+  win.on('focus', () => { revisar(); alVolver(); }); win.on('blur', () => { sinFoco = Date.now(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('before-input-event', (e, k) => {

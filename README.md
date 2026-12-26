@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.9.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.9.1: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
@@ -73,11 +73,11 @@ Mientras Steam prepara un juego, sus ventanas nuevas se ocultan sin cerrarse y e
 
 Se abre con el botón central del mando o con la tecla H, desde cualquier sección o con un juego delante. En ese caso el launcher guarda una imagen del juego, pasa delante y detiene los procesos del juego (`SIGSTOP`) hasta que se vuelve a él (`SIGCONT`). Si el launcher se cierra de golpe, el ayudante los reanuda. La pausa se puede desactivar en Ajustes › Mando.
 
-El menú que Steam abre con ese botón depende de un ajuste suyo. En Ajustes › Mando se puede desactivar: con Steam cerrado se cambia `Controller_CheckGuideButton` en `userdata/<cuenta>/config/localconfig.vdf` y se deja una copia en `localconfig.vdf.copia-launcher`.
+El menú que Steam abre con ese botón depende de un ajuste suyo. En Ajustes › Mando se puede desactivar: con Steam cerrado se cambia `Controller_CheckGuideButton` en `userdata/<cuenta>/config/localconfig.vdf` y se deja una copia en `localconfig.vdf.copia-launcher`. Se propone una vez, al entrar con un mando conectado. Aunque siga activo, el launcher retira lo que Steam abra con ese botón: cierra Big Picture y aparta su ventana.
 
 ## PIN del perfil
 
-Se guarda su huella (scrypt con sal) en `pin.json`, dentro de la carpeta de datos. Evita que otra persona entre en el launcher; no cifra nada ni protege la sesión de Linux. Si se olvida, basta con borrar ese archivo.
+El usuario elige cuántas cifras tiene (hasta 32). Se guarda su huella (scrypt con sal) en `pin.json`, dentro de la carpeta de datos. Evita que otra persona entre en el launcher; no cifra nada ni protege la sesión de Linux. Si se olvida, basta con borrar ese archivo.
 
 ## Estado
 

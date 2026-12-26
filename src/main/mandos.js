@@ -26,8 +26,8 @@ function bateria(dir){
   return null;
 }
 
-/* alHome(): toque del botón central · alUsar(): se ha pulsado algo · alCambiar(evento, mando, lista): 'conectado', 'desconectado', 'baja' o 'bateria' */
-function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = () => {}, alUsar = () => {}, alCambiar = () => {}, anotar = () => {}, paso = 35, repaso = 2000, largo = 900 } = {}){
+/* alHome(): toque del botón central · alPulsar(): el mismo botón, en cuanto baja · alUsar(): se ha pulsado algo · alCambiar(evento, mando, lista): 'conectado', 'desconectado', 'baja' o 'bateria' */
+function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = () => {}, alPulsar = () => {}, alUsar = () => {}, alCambiar = () => {}, anotar = () => {}, paso = 35, repaso = 2000, largo = 900 } = {}){
   const abiertos = new Map(); let reloj = null, buscar = null, vigia = null, primera = true, usoT = 0, bat = 0, pronto = null;
   const publico = m => ({ id: m.id, nombre: m.nombre, marca: m.v === '054c' ? 'ps' : m.v === '057e' ? 'switch' : 'xbox', bat: m.bat, boton: m.fd !== null });
   const lista = () => [...abiertos.values()].map(publico);
@@ -59,7 +59,7 @@ function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = ()
           const t = buf.readUInt16LE(i + 16), c = buf.readUInt16LE(i + 18), x = buf.readInt32LE(i + 20);
           if ((t === EV_KEY && x === 1) || (t === EV_ABS && (c === 16 || c === 17) && x)){ const h = Date.now(); if (h - usoT > 400){ usoT = h; alUsar(); } }
           /* Al soltar, y solo si fue un toque: mantenerlo sirve para apagar el mando */
-          if (t === EV_KEY && (c === CENTRO || c === INICIO)){ if (x === 1) m.abajo = Date.now(); else if (x === 0 && m.abajo){ if (Date.now() - m.abajo < largo) alHome(publico(m)); m.abajo = 0; } }
+          if (t === EV_KEY && (c === CENTRO || c === INICIO)){ if (x === 1){ m.abajo = Date.now(); alPulsar(); } else if (x === 0 && m.abajo){ if (Date.now() - m.abajo < largo) alHome(publico(m)); m.abajo = 0; } }
         }
         if (n < buf.length) break;
       }

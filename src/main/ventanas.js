@@ -8,7 +8,7 @@ const correr = (...a) => new Promise(r => execFile('wmctrl', a, { timeout: 3000 
 /* Ventanas de Steam: [{id, titulo}] o null si no se pueden consultar */
 async function lista(){
   const t = await correr('-l', '-x'); if (t === null) return null;
-  return t.split('\n').map(x => x.match(/^(0x[0-9a-f]+)\s+(-?\d+)\s+(\S+)\s+\S+\s?(.*)$/i)).filter(m => m && /^(steam|steamwebhelper)\./i.test(m[3])).map(m => ({ id: m[1], titulo: m[4] }));
+  return t.split('\n').map(x => x.match(/^(0x[0-9a-f]+)\s+(-?\d+)\s+(\S+)\s+\S+\s?(.*)$/i)).filter(m => m && /^(steam|steamwebhelper)\./i.test(m[3])).map(m => ({ id: '0x' + parseInt(m[1], 16).toString(16), titulo: m[4] }))      /* mismo formato que xprop, sin ceros delante */;
 }
 /* Trae al frente la ventana del launcher */
 const propia = titulo => correr('-F', '-a', titulo);
@@ -46,4 +46,20 @@ const cerrar = async id => { await orden('xdotool', 'windowmap', id); await corr
 /* Ventana que está delante, con el mismo formato que mirarLista, o '' */
 const activa = async () => { const t = await orden('xprop', '-root', '_NET_ACTIVE_WINDOW'), m = t && t.match(/0x[0-9a-f]+/i); return m && !/^0x0+$/.test(m[0]) ? m[0] : ''; };
 const minimizar = id => orden('xdotool', 'windowminimize', id), pedirCierre = id => correr('-i', '-c', id);
-module.exports = { activa, minimizar, pedirCierre, lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };
+/* Steam también atiende al botón central: abre Big Picture o pasa delante. Mientras dure seguir(), lo que saque se retira:
+   Big Picture se oculta y se cierra, su ventana principal vuelve a la bandeja, y la que ya estaba abierta detrás se minimiza.
+   antes: ids de las ventanas de Steam que había al pulsar · vuelve(): devolver el foco · quitar(): cerrar Big Picture */
+async function contener({ antes, seguir, vuelve, quitar = () => {}, tope = 3500, paso = 90, listar = lista, act = activa, acc = { ocultar, minimizar, pedirCierre } }){
+  const previas = new Set(antes), hechas = new Set(); let t = Date.now(), n = 0;
+  while (Date.now() - t < tope && seguir()){
+    const l = await listar(); if (l === null) return n; const a = await act(); let algo = false;
+    for (const v of l){
+      const grande = /big picture/i.test(v.titulo); if (!grande && !/steam/i.test(v.titulo)) continue;      /* los chats y los avisos se dejan */
+      if (!previas.has(v.id)){ if (hechas.has(v.id) && a !== v.id) continue; if (grande){ await acc.ocultar(v.id); if (!hechas.has(v.id)) quitar(); } else await acc.pedirCierre(v.id); hechas.add(v.id); algo = true; }
+      else if (a === v.id){ await acc.minimizar(v.id); algo = true; }
+    }
+    if (algo){ n++; t = Date.now(); await vuelve(); } await pausa(paso);
+  }
+  return n;
+}
+module.exports = { contener, activa, minimizar, pedirCierre, lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };

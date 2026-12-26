@@ -33,6 +33,11 @@ function poll(){
       }
       if (lanz){ if (Object.keys(now).some(k => k!=='h' && now[k] && !pad[k])) tocarLanzamiento(); pad = {...now}; requestAnimationFrame(poll); return; }
       if (padTest && !boot){ padShow(p, performance.now()); pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1}; requestAnimationFrame(poll); return; }
+      /* PIN: cada botón cuenta por separado y mantener una dirección la repite, como en el resto del launcher */
+      if (boot && boot.st===4 && !bootPadHeld){
+        const go = repetir(now), k = go.l ? 'ArrowLeft' : go.r ? 'ArrowRight' : go.u ? 'ArrowUp' : go.d ? 'ArrowDown' : now.a && !pad.a ? ' ' : now.b && !pad.b ? 'Escape' : now.o && !pad.o ? 'ok' : ''; pad = {...now}; if (k) pinKey(k);
+        requestAnimationFrame(poll); return;
+      }
       if (boot){
         const any = p.buttons.some(b => b && b.pressed) || now.l || now.r || now.u || now.d;
         if (any && !bootPadHeld) bootKey(boot.st<2 ? 'Enter' : now.l ? 'ArrowLeft' : now.r ? 'ArrowRight' : now.u ? 'ArrowUp' : now.d ? 'ArrowDown' : now.a || p.buttons[9]?.pressed ? 'Enter' : now.b ? 'Escape' : '');
@@ -42,7 +47,7 @@ function poll(){
       const go = repetir(now);
       if (S.cmodal){
         const k = go.l ? 'ArrowLeft' : go.r ? 'ArrowRight' : go.u ? 'ArrowUp' : go.d ? 'ArrowDown' : '';
-        if (now.b && !pad.b) closeCover(); else if (now.a && !pad.a){ const fa = document.activeElement; if (fa && $('cmodal').contains(fa)) fa.click(); } else if (k) covNav(k);
+        if (now.b && !pad.b) closeCover(); else if (now.o && !pad.o && vent && vent.tipo==='pin') teclaVent('ok'); else if (now.a && !pad.a){ const fa = document.activeElement; if (fa && $('cmodal').contains(fa)) fa.click(); } else if (k) covNav(k);
         pad = {...now}; requestAnimationFrame(poll); return;
       }
       if (!pinMv && ((now.L && !pad.L) || (now.R && !pad.R))){ const d = now.R && !pad.R ? 1 : -1; pad = {...now}; saltoNav(d); requestAnimationFrame(poll); return; }

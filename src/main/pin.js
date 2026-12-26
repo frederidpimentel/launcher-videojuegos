@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { leer, guardar } = require('./estado');
 function crearPin({ archivo, ahora = Date.now }){
-  let fallos = 0, hasta = 0; const vale = p => /^\d{4}$/.test(String(p)), huella = (p, sal) => crypto.scryptSync(String(p), Buffer.from(sal, 'hex'), 32).toString('hex'), dato = () => leer(archivo);
+  let fallos = 0, hasta = 0; const vale = p => /^\d{1,32}$/.test(String(p)), huella = (p, sal) => crypto.scryptSync(String(p), Buffer.from(sal, 'hex'), 32).toString('hex'), dato = () => leer(archivo);
   const hay = () => { const d = dato(); return !!(d && d.sal && d.h); };
   function probar(p){
     const d = dato(); if (!d || !d.h) return { ok: true }; const falta = Math.ceil((hasta - ahora()) / 1000); if (falta > 0) return { ok: false, espera: falta };
