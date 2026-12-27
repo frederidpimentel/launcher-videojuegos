@@ -10,6 +10,7 @@ const PBN = {xbox:['A','B','X','Y','LB','RB','LT','RT','Ver','Menú','L3','R3','
 function panelBody(k){
   if (k==='user'){ const q = PROFILES[0]; return `<h2>Cuenta</h2><p class="lead">Tu perfil y la conexión con Steam.</p>`
     + `<div class="vr" data-z="p"><div class="vusr"><i>${pface(q)}</i><div><b>${q.n}</b><span>${q.anon ? 'Sin cuenta conectada' : 'Conectado a Steam'}</span></div></div><div class="vctl">${vbtn('who','Cambiar de perfil')}</div></div>`
+    + vrow('Foto de perfil','El cambio se aplica también a tu cuenta de Steam.', vbtn('avatar','Cambiar'))
     + panelSteam()
     + vrow('PIN del perfil', conPin ? 'Se pide al entrar en tu perfil. Si lo olvidas, borra el archivo pin.json de la carpeta de configuración del launcher.' : 'Las cifras que quieras, para que nadie entre en tu perfil desde este PC.', conPin ? vbtn('pincambiar','Cambiar') + vbtn('pinquitar','Quitar') : vbtn('pin','Crear PIN'))
     + vrow('Preguntar quién juega al abrir','Si lo desactivas, el launcher entra directo a Juegos.', vtog('askp', cfg('askp'))); }
@@ -30,16 +31,15 @@ function panelBody(k){
     + vrow('Probar botones','Mientras dura la prueba, el mando no mueve el launcher. Para salir, mantén pulsado el segundo botón (B u ○) o pulsa Esc.', vbtn('padtest', padTest ? 'Terminar' : 'Empezar'))
     + `<div class="vpad"><div class="vpb">${PBN[estiloPad()].map((b,i) => `<span data-pb="${i}">${/^d[udlr]$/.test(b) ? `<i class="cz ${b}"></i>` : b}</span>`).join('')}</div><div class="vst"><i data-st="0"></i></div><div class="vst"><i data-st="1"></i></div></div>`
     + vrow('Vibración','', vbtn('rumble','Probar vibración'))
-    + vrow('Pausar el juego con el menú Home','El juego se detiene mientras usas el menú o el launcher y sigue donde estaba. Desactívalo para partidas en línea.', vtog('pausaj', cfg('pausaj')))
-    + (guiaE ? vrow('Menú de Steam con el botón Home', guiaE==='si' ? 'Ese botón abre también el menú de Steam, encima del juego.' : 'Desactivado: ese botón solo abre el menú del launcher.', vbtn('guia', guiaE==='si' ? 'Desactivar' : 'Activar')) : '')
-    + (enlaceE==='listo' ? '' : vrow('Avisos de mando de Steam','Para que no se repitan con los del launcher, quítalos en Steam: Notificaciones › Cliente.', vbtn('avisosteam','Abrir en Steam'))); }
+    + (guiaE ? vrow('Interfaz superpuesta de Steam con el botón Guía', guiaE==='si' ? 'El botón central del mando abre también la interfaz de Steam durante la partida.' : 'Desactivada. El botón central del mando abre únicamente el menú del launcher.', vbtn('guia', guiaE==='si' ? 'Desactivar' : 'Activar')) : '')
+    + (enlaceE==='listo' ? '' : vrow('Notificaciones de conexión de mandos de Steam','Pueden coincidir con las del launcher. Se desactivan en los ajustes de notificaciones de Steam.', vbtn('avisosteam','Abrir en Steam'))); }
   if (k==='steam'){ const li = enlaceE==='listo', on = cfg('enlace'), aj = {...ajustesS, ...S.ajP}, vul = aj.enable_shader_precache!==false && aj.enable_shader_background_processing===true;
-    return `<h2>Steam</h2><p class="lead">${!on ? 'Steam enseña sus propias ventanas y avisos.' : li ? 'Conectado: sus preguntas y avisos salen en el launcher.' : ENL[enlaceE] || 'Sin conexión. Se volverá a intentar al abrir un juego.'}</p>`
-    + vrow('Preguntas y avisos en el launcher','Steam se reinicia al activarlo y abre un canal interno en este PC. No se puede usar desde internet, pero sí desde otros programas que ejecutes aquí. Al cerrar el launcher, Steam vuelve a enseñar los suyos.', vtog('enlace', on))
-    + (on && !li && !ENL[enlaceE] ? vrow('Volver a conectar','Puede reiniciar Steam.', vbtn('enlazar','Conectar')) : '')
-    + (on ? vrow('Sombreadores de Vulkan por adelantado', li || S.ajP ? 'Steam los prepara en segundo plano para que los juegos se abran sin esperar.' : 'Disponible con la conexión activa.', vtog('vulkan', vul)) : '')
-    + (on ? vrow('Contestar a «se juega mejor con mando»','El launcher la contesta por ti y los juegos se abren sin preguntar.', vtog('sinmando', cfg('sinmando'))) : '')
-    + vrow('Proton','Steam ya lo usa con todos los juegos de Windows, sin preguntar.', '<span class="vval">Activado</span>'); }
+    return `<h2>Steam</h2><p class="lead">${!on ? 'Integración desactivada. Steam muestra sus propias ventanas y notificaciones.' : li ? 'Integración activa.' : ENL[enlaceE] || 'Sin conexión con Steam. Se intentará de nuevo al iniciar un juego.'}</p>`
+    + vrow('Integrar los diálogos y las notificaciones de Steam','El launcher los muestra con su propio diseño y desactiva las notificaciones de mando de Steam. Al activar esta opción, Steam se reinicia y habilita una interfaz local de depuración: no es accesible desde internet, pero sí desde otros programas instalados en este equipo. Al cerrar el launcher, Steam recupera sus ventanas.', vtog('enlace', on))
+    + (on && !li && !ENL[enlaceE] ? vrow('Restablecer la conexión','Es posible que Steam se reinicie.', vbtn('enlazar','Conectar')) : '')
+    + (on ? vrow('Procesamiento en segundo plano de los sombreadores Vulkan', li || S.ajP ? 'Steam prepara los sombreadores con antelación y reduce la espera al iniciar los juegos. Corresponde a la opción del mismo nombre en Steam › Descargas.' : 'Disponible con la integración activa.', vtog('vulkan', vul)) : '')
+    + (on ? vrow('Omitir la recomendación de mando','Los juegos se inician directamente, sin el diálogo con el que Steam recomienda usar un mando.', vtog('sinmando', cfg('sinmando'))) : '')
+    + vrow('Steam Play (Proton)','Herramienta de compatibilidad para juegos creados para Windows. Steam la aplica automáticamente.', '<span class="vval">Activado</span>'); }
   if (k==='disk'){ const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status)).sort((a,b) => sizeOf(b)-sizeOf(a)), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
     const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id, txtCancelar(g.id)) : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
     return `<h2>Almacenamiento</h2><p class="lead">${`${f(tot)} GB en juegos` + (DISCO ? ` · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : '')}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : 0}%"></i></div>`
@@ -121,9 +121,10 @@ function viewAct(x, el){
   if (k==='sincro'){ window.launcher.sincronizar(); return; }
   if (k==='desconectar'){ desconectarSteam(); return; }
   if (k==='who'){ setFilter('installed'); bootStart('who'); return; }
+  if (k==='avatar'){ if (APIS.conectada) openCover('', 'avatar'); else vtoast('Primero conecta tu cuenta, aquí debajo.'); return; }
   if (k==='intro'){ setFilter('installed'); bootStart('intro'); return; }
   if (k==='tog' && v==='autostart'){ window.launcher.autoinicio(!cfg('autostart')).then(on => { setCfg('autostart', on); re(); }); return; }
-  if (k==='tog' && v==='enlace'){ const on = !cfg('enlace'); el.setAttribute('aria-checked', on); ponerEnlace(on).then(r => { re(); if (!r.ok) vtoast(NOENL[r.error] || NOENL.canal); else if (!on) vtoast('Steam vuelve a enseñar lo suyo. El canal se cierra cuando Steam se reinicie.'); }); re(); return; }
+  if (k==='tog' && v==='enlace'){ const on = !cfg('enlace'); el.setAttribute('aria-checked', on); ponerEnlace(on).then(r => { re(); if (!r.ok) vtoast(NOENL[r.error] || NOENL.canal); else if (!on) vtoast('Integración desactivada. La interfaz local se cerrará cuando Steam se reinicie.'); }); re(); return; }
   if (k==='tog' && v==='vulkan'){ const on = el.getAttribute('aria-checked')!=='true'; el.setAttribute('aria-checked', on); ajustarSteam(on ? VUL : {enable_shader_background_processing:false}).then(re); return; }
   if (k==='enlazar'){ window.launcher.enlace('on').then(r => { re(); if (!r.ok) vtoast(NOENL[r.error] || NOENL.canal); }); return; }
   if (k==='tog'){ if (v==='snd'){ S.snd = S.snd===false; save(); if (S.snd) SND.play('ok'); } else setCfg(v, !cfg(v)); el.setAttribute('aria-checked', el.getAttribute('aria-checked')!=='true'); viewGlow(); return; }
@@ -132,7 +133,7 @@ function viewAct(x, el){
   if (k==='hear'){ SND.play(v); return; }
   if (k==='padtest'){ padTest = !padTest; padHold = 0; re(); if (padTest && !padNow()) vtoast('No detecto ningún mando. Conéctalo y pulsa uno de sus botones.'); return; }
   if (k==='pin' || k==='pincambiar' || k==='pinquitar'){ pedirPin({pin:'crear', pincambiar:'cambiar', pinquitar:'quitar'}[k]); return; }
-  if (k==='guia' && enlaceE==='listo'){ const on = guiaE!=='si'; ajustarSteam({controller_guide_button_focus_steam:on}).then(ok => { re(); vtoast(!ok ? 'Steam no aceptó el cambio.' : on ? 'El menú de Steam vuelve a estar activo.' : 'Listo: ese botón ya solo abre el menú del launcher.'); }); return; }
+  if (k==='guia' && enlaceE==='listo'){ const on = guiaE!=='si'; ajustarSteam({controller_guide_button_focus_steam:on}).then(ok => { re(); vtoast(!ok ? 'Steam no aceptó el cambio.' : on ? 'Interfaz superpuesta de Steam activada con el botón Guía.' : 'El botón Guía abre únicamente el menú del launcher.'); }); return; }
   if (k==='guia'){ abrirVentana({tipo:'guia', on:guiaE!=='si', volver:'#view [data-k="guia"]'}); return; }
   if (k==='avisosteam'){ pedirSteam('avisos', undefined, 'Abriendo los ajustes de Steam…'); return; }
   if (k==='rumble'){ const p = padNow(), a = p && p.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', {duration:450, strongMagnitude:.8, weakMagnitude:.6}).catch(() => vtoast('Este mando o navegador no permite la vibración.')); else vtoast(p ? 'Este mando o navegador no permite la vibración.' : 'No detecto ningún mando.'); return; }
@@ -179,7 +180,9 @@ $('view').addEventListener('scroll', e => { if (e.target.classList && e.target.c
 $('view').addEventListener('input', e => { if (e.target.id!=='sq') return; S.sq = e.target.value; if (S.sq && S.sfil!=='home'){ S.sfil = 'home'; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b.dataset.k==='f-home')); } clearTimeout(sqT); sqT = setTimeout(pintarTienda, 350); });
 $('view').addEventListener('focusin', viewGlow);
 /* Mando: estado y prueba de botones */
-const padNow = () => { try{ return [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) || null; }catch(e){ return null; } };
+/* Mientras hay un juego abierto detrás, el mando lo retiene src/main para que no lo reciba también el juego: aquí se ve como si estuviera conectado al navegador */
+const PADR = {a:0, b:1, x:2, y:3, L:4, R:5, o:9, u:12, d:13, l:14, r:15};
+const padNow = () => { try{ const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean) || null; if (!enJuego || !manoV) return p; const b = Array.from({length:17}, () => ({pressed:false, value:0})); for (const k in PADR) if (manoR[k]) b[PADR[k]] = {pressed:true, value:1}; return {id:p ? p.id : padVisto, buttons:b, axes:[0,0,0,0]}; }catch(e){ return null; } };
 const padText = p => mandosL.length ? 'Conectado: ' + mandosL.map(m => escA(m.nombre) + (m.bat && m.bat.pc!==null ? ` (${m.bat.pc} %)` : '')).join(', ') + '.' : p ? 'Conectado: ' + escA(String(p.id).replace(/\s*\(.*$/,'')) + '.' : 'Ningún mando detectado. Conéctalo y pulsa uno de sus botones.';
 function padShow(p, now){
   document.querySelectorAll('[data-pb]').forEach(e => { const b = p.buttons[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15][+e.dataset.pb]]; e.classList.toggle('on', !!(b && b.pressed)); });

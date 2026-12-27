@@ -16,19 +16,48 @@
   const detalles = id => espera(Promise.resolve(window.appDetailsStore.RequestAppDetails(id)).catch(() => null), 2500);
 
   /* ===== Preguntas y errores al abrir un juego ===== */
-  /* La interfaz de Steam pide la ficha del juego justo antes de dibujar su pregunta. Si esa petición no contesta, la ventana no sale;
-     se guarda para poder dársela más tarde (soltar) */
-  try {
-    const s = window.appDetailsStore, orig = s.RequestAppDetails; if (typeof orig !== 'function') throw 0;
-    s.RequestAppDetails = function(id){ if (vivo() && en('OnGameActionUserRequest')) return new Promise(r => { retenidas.push({ id: +id, ya: () => r(orig.call(s, id)) }); }); return orig.apply(this, arguments); };
-    if (s.RequestAppDetails === orig) throw 0; bajas.push(() => { delete s.RequestAppDetails; if (s.RequestAppDetails !== orig) s.RequestAppDetails = orig; }); partes.preguntas = true;
-  } catch { partes.preguntas = false; }
-  /* Con los errores no hay nada que devolver: se corta el dibujo */
-  try {
-    const s = window.appStore, orig = s.GetAppOverviewByGameID; if (typeof orig !== 'function') throw 0;
-    s.GetAppOverviewByGameID = function(){ if (vivo() && en('ShowAppLaunchErrorDialogInternal')) throw new Error('El launcher muestra este error'); return orig.apply(this, arguments); };
-    if (s.GetAppOverviewByGameID === orig) throw 0; bajas.push(() => { delete s.GetAppOverviewByGameID; if (s.GetAppOverviewByGameID !== orig) s.GetAppOverviewByGameID = orig; }); partes.errores = true;
-  } catch { partes.errores = false; }
+  /* Cada gancho se pone en cuanto existe lo que necesita: recién abierta, la interfaz de Steam tarda en crear sus almacenes */
+  const GANCHOS = {
+    /* La interfaz de Steam pide la ficha del juego justo antes de dibujar su pregunta. Si esa petición no contesta, la ventana no sale;
+       se guarda para poder dársela más tarde (soltar) */
+    preguntas(){
+      const s = window.appDetailsStore, orig = s.RequestAppDetails; if (typeof orig !== 'function') throw 0;
+      s.RequestAppDetails = function(id){ if (vivo() && en('OnGameActionUserRequest')) return new Promise(r => { retenidas.push({ id: +id, ya: () => r(orig.call(s, id)) }); }); return orig.apply(this, arguments); };
+      if (s.RequestAppDetails === orig) throw 0; bajas.push(() => { delete s.RequestAppDetails; if (s.RequestAppDetails !== orig) s.RequestAppDetails = orig; });
+    },
+    /* Con los errores no hay nada que devolver: se corta el dibujo */
+    errores(){
+      const s = window.appStore, orig = s.GetAppOverviewByGameID; if (typeof orig !== 'function') throw 0;
+      s.GetAppOverviewByGameID = function(){ if (vivo() && en('ShowAppLaunchErrorDialogInternal')) throw new Error('El launcher muestra este error'); return orig.apply(this, arguments); };
+      if (s.GetAppOverviewByGameID === orig) throw 0; bajas.push(() => { delete s.GetAppOverviewByGameID; if (s.GetAppOverviewByGameID !== orig) s.GetAppOverviewByGameID = orig; });
+    },
+    /* La tienda de avisos pregunta si cada uno debe verse. Se contesta que no y se manda al launcher, que lo dibuja con su diseño.
+       Solo llegan aquí los que Steam iba a enseñar, así que se respeta lo que el usuario tenga elegido en Steam. */
+    avisos(){
+      const s = window.NotificationStore, ver = s.BShowToast, son = s.ChooseSound; if (typeof ver !== 'function') throw 0;
+      s.BShowToast = function(q, n){ const r = ver.apply(this, arguments); if (!vivo()) return r; if (r) try { di('aviso', avisoDe(n)); } catch { di('aviso', { tipo: n && n.eType }); } return false; };
+      if (typeof son === 'function') s.ChooseSound = function(){ return vivo() ? null : son.apply(this, arguments); };
+      if (s.BShowToast === ver) throw 0; bajas.push(() => { delete s.BShowToast; if (s.BShowToast !== ver) s.BShowToast = ver; if (son){ delete s.ChooseSound; if (s.ChooseSound !== son) s.ChooseSound = son; } });
+    },
+    /* Botón Guía: la interfaz de Steam lo recibe y abre o cierra su interfaz superpuesta sobre el juego. Solo se corta eso, y solo si el
+       usuario dejó ese botón para el launcher; con Mayús+Tab o cuando la pide el juego, sigue abriéndose */
+    guia(){
+      const O = C.Overlay, U = C.System && C.System.UI, mio = () => { try { return vivo() && window.settingsStore.clientSettings.controller_guide_button_focus_steam !== true; } catch { return false; } };
+      if (!O || !O.SetOverlayState || !window.settingsStore.clientSettings) throw 0; let toque = 0; const orig = O.SetOverlayState, juego = id => { const f = ficha(id); return f && f.gameid ? String(f.gameid) : String(id); };
+      if (U && U.RegisterForSystemKeyEvents){
+        oye(f => U.RegisterForSystemKeyEvents(f), () => { toque = Date.now(); }); const reg = U.RegisterForSystemKeyEvents;
+        /* Lo que se registre desde ahora (la interfaz de cada juego se crea al abrirlo) no se entera de ese botón */
+        const n = function(cb){ return reg.call(this, function(e){ if (mio() && e && e.nAppID) return; return cb.apply(this, arguments); }); }; try { U.RegisterForSystemKeyEvents = n; } catch { /* de solo lectura */ }
+        if (U.RegisterForSystemKeyEvents === n) bajas.push(() => { U.RegisterForSystemKeyEvents = reg; });
+      }
+      const n = function(g, e){ if (mio() && +e !== 0 && en('HandleGamepadGuideButtonEvents')) return; return orig.apply(this, arguments); }; try { O.SetOverlayState = n; } catch { /* de solo lectura */ }
+      if (O.SetOverlayState === n) bajas.push(() => { O.SetOverlayState = orig; });
+      /* Si aun así se abre por ese botón, se cierra al momento */
+      if (O.RegisterForOverlayActivated) oye(f => O.RegisterForOverlayActivated(f), (pid, id, abierta, boton) => { if (abierta && mio() && (boton === true || Date.now() - toque < 1000)) orig.call(O, juego(id), 0); });
+    }
+  };
+  function poner(){ let n = 0; for (const k in GANCHOS) if (!partes[k]){ try { GANCHOS[k](); partes[k] = true; } catch { partes[k] = false; n++; } } return n; }
+  if (poner()){ let v = 0; const t = setInterval(() => { const n = poner(); if (!n || ++v > 1200){ clearInterval(t); di('partes', { faltan: Object.keys(partes).filter(k => !partes[k]) }); } }, 500); bajas.push(() => clearInterval(t)); }
   /* Datos que acompañan a cada pregunta, los mismos que enseña Steam */
   async function datosDe(id, que, det){
     if (que === 'SynchronizingCloud' || que === 'SynchronizingControllerConfig'){
@@ -64,14 +93,6 @@
   if (!partes.juego){ bajas.splice(0).forEach(f => { try { f(); } catch { /* nada que deshacer */ } }); return 'no'; }
 
   /* ===== Avisos ===== */
-  /* La tienda de avisos pregunta si cada uno debe verse. Se contesta que no y se manda al launcher, que lo dibuja con su diseño.
-     Solo llegan aquí los que Steam iba a enseñar, así que se respeta lo que el usuario tenga elegido en Steam. */
-  try {
-    const s = window.NotificationStore, ver = s.BShowToast, son = s.ChooseSound; if (typeof ver !== 'function') throw 0;
-    s.BShowToast = function(q, n){ const r = ver.apply(this, arguments); if (!vivo()) return r; if (r) try { di('aviso', avisoDe(n)); } catch { di('aviso', { tipo: n && n.eType }); } return false; };
-    if (typeof son === 'function') s.ChooseSound = function(){ return vivo() ? null : son.apply(this, arguments); };
-    if (s.BShowToast === ver) throw 0; bajas.push(() => { delete s.BShowToast; if (s.BShowToast !== ver) s.BShowToast = ver; if (son){ delete s.ChooseSound; if (s.ChooseSound !== son) s.ChooseSound = son; } }); partes.avisos = true;
-  } catch { partes.avisos = false; }
   function avisoDe(n){
     let d = n.data; if (d && d.toObject) d = d.toObject(); d = d || {}; const srv = n.eSource === 2, it = srv ? d.item || {} : {}; let c = {}; if (srv) try { c = typeof it.body_data === 'string' ? JSON.parse(it.body_data) : it.body_data || {}; } catch { /* sin cuerpo */ }
     const o = srv ? c : d, t = x => x === undefined || x === null || typeof x === 'object' ? '' : String(x).slice(0, 300), app = o.appid || o.app_id || 0, f = app ? ficha(app) : null, quien = o.steamid || o.steamid_sender || '';

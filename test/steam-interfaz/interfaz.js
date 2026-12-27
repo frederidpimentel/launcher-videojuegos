@@ -2,8 +2,8 @@
    de métodos y almacenes globales. Lo que Steam dibujaría se apunta en DIBUJADO. */
 const { spawn } = require('child_process'), fs = require('fs');
 const CONF = () => { try { return JSON.parse(fs.readFileSync(process.env.STEAM_ESCENA || '/nada', 'utf8')); } catch { return {}; } };
-window.DIBUJADO = []; window.HECHO = []; window.TOASTS = [];
-const cb = { start: [], end: [], task: [], req: [], err: [], ui: [], notif: [], desinst: [] }, reg = k => f0 => { const f = (...a) => { try { return f0(...a); } catch (e) { console.error(e.message); } };      /* Steam llama a cada oyente por separado */
+window.SUPER = []; window.GUIA = id => cb.tecla.forEach(f => f({ eKey: 0, nAppID: id, nControllerIndex: 0 })); window.DIBUJADO = []; window.HECHO = []; window.TOASTS = [];
+const cb = { start: [], end: [], task: [], req: [], err: [], ui: [], notif: [], desinst: [], tecla: [], activa: [] }, reg = k => f0 => { const f = (...a) => { try { return f0(...a); } catch (e) { console.error(e.message); } };      /* Steam llama a cada oyente por separado */
   cb[k].push(f); return { unregister: () => { cb[k] = cb[k].filter(x => x !== f); } }; };
 const APPS = { 774361: { appid: 774361, gameid: '774361', display_name: 'Blasphemous', xbox_controller_support: 2, gamepad_preferred: true, vr_only: false, BHasStoreCategory: () => false } };
 let n = 40; const acc = new Map();
@@ -19,7 +19,7 @@ async function abrir(id){
   if (e.vulkan){ tarea('ProcessingShaderCache'); a.total = 100; let ya = false; pide('ProcessingShaderCache').then(() => { ya = true; }); for (let i = 0; i < e.vulkan && !ya && vivo(); i++){ a.hecho = Math.round(i * 100 / e.vulkan); await pausa(200); } a.espera = false; if (!vivo()) return; }
   if (e.raro){ tarea('PreguntaNueva'); await pide('PreguntaNueva', 'x'); if (!vivo()) return; }
   if (e.error){ tarea('Failed'); cb.err.forEach(f => f(a.a, id, 'LaunchApp', 'AppError_' + e.error, '')); acc.delete(a.a); cb.end.forEach(f => f(a.a)); return; }
-  tarea('CreatingProcess'); await pide('CreatingProcess'); if (e.juego){ const c = spawn('sh', ['-c', e.juego, 'SteamLaunch', 'AppId=' + id, '--', 'juego'], { detached: true, stdio: 'ignore' }); c.unref(); window.PID = c.pid; } await pausa(150); tarea('Completed'); acc.delete(a.a); cb.end.forEach(f => f(a.a));
+  tarea('CreatingProcess'); await pide('CreatingProcess'); window.superpuesta(+id); if (e.juego){ const c = spawn('sh', ['-c', e.juego, 'SteamLaunch', 'AppId=' + id, '--', 'juego'], { detached: true, stdio: 'ignore' }); c.unref(); window.PID = c.pid; } await pausa(150); tarea('Completed'); acc.delete(a.a); cb.end.forEach(f => f(a.a));
 }
 window.fetch = async u => ({ json: async () => ({ content: u.includes('eulaLang=spanish') && u.startsWith('https:') ? '<h1>Licencia</h1><p>Texto &lt;b&gt; de prueba.</p><script>window.MALO=1<\/script>' + '<p>Otra línea de las condiciones.</p>'.repeat(60) : '' }) });
 window.SteamClient = {
@@ -30,12 +30,13 @@ window.SteamClient = {
     GetLaunchOptionsForApp: async () => CONF().modos || [], GetConflictingFileTimestamps: async () => ({ rtLocalTime: 1798000000, rtRemoteTime: 1798300000 }), LoadEula: async () => [{ id: '774361_eula_0', url: 'http://store.steampowered.com/eula/774361_eula_0', version: 3 }],
     MarkEulaAccepted: (...a) => { HECHO.push('eula ' + a.join(' ')); }, TerminateApp: g => { HECHO.push('terminar ' + g); }
   },
+  Overlay: { SetOverlayState: (g, e) => { SUPER.push(+e); if (+e === 0 || +e === 2) cb.activa.forEach(f => f(1, parseInt(g), +e === 2, false)); }, RegisterForOverlayActivated: reg('activa') }, System: { UI: { RegisterForSystemKeyEvents: reg('tecla') } },
   Notifications: { RegisterForNotifications: reg('notif') }, User: { Reconnect: () => { HECHO.push('reconectar'); } }, Installs: { OpenUninstallWizard: (l, r, s) => { HECHO.push(`desinstalar ${l} ${r} ${s}`); } }
 };
 /* ===== Almacenes globales ===== */
 class AppStore { GetAppOverviewByAppID(e){ return APPS[e]; } GetAppOverviewByGameID(e){ return this.GetAppOverviewByAppID(parseInt(e)); } }
 class AppDetailsStore { async RequestAppDetails(e){ return { unAppID: e, bGamepadRequired: !!CONF().necesita, bControllerSurveyFilledOut: false }; } }
-class Settings { clientSettings = { controller_guide_button_focus_steam: true, enable_shader_precache: true, enable_shader_background_processing: false, disable_all_toasts: false }; GetClientSetting(e){ return [this.clientSettings[e], async t => { this.clientSettings[e] = t; HECHO.push(`ajuste ${e}=${t}`); }]; } BIsConnectedToSteam(){ return !CONF().sinRed; } }
+class Settings { clientSettings = { controller_guide_button_focus_steam: true, enable_shader_precache: true, enable_shader_background_processing: false, disable_all_toasts: false, controllerconnect_notification_toast: true, controllerconnect_notification_sound: true, controller_low_battery_notification_toast: true, controller_low_battery_notification_sound: true }; GetClientSetting(e){ return [this.clientSettings[e], async t => { this.clientSettings[e] = t; HECHO.push(`ajuste ${e}=${t}`); }]; } BIsConnectedToSteam(){ return !CONF().sinRed; } }
 window.appStore = new AppStore(); window.appDetailsStore = new AppDetailsStore(); window.settingsStore = new Settings(); window.ControllerStore = { GetControllers: () => [], BHasPSController: () => [false, false] };
 window.App = { BIsOfflineMode: () => false, BHasCurrentUser: () => !CONF().sinSesion }; const m9 = window.appStore, lj = window.appDetailsStore;
 class LaunchApp {
@@ -56,7 +57,14 @@ class GameActions {
 }
 new GameActions();
 const msg = o => ({ toObject: () => ({ ...o }) });
-const C8 = { 5: { showToast: true, sound: 3 }, 8: { showToast: true, sound: 2 }, 15: { showToast: true, sound: 1 }, 33: { showToast: true }, 63: { showToast: () => true, sound: 1 }, 64: { showToast: () => true, sound: 1 } };
+const C8 = { 5: { showToast: true, sound: 3 }, 8: { showToast: true, sound: 2 }, 15: { showToast: true, sound: 1 }, 33: { showToast: true }, 63: { showToast: () => settingsStore.clientSettings.controllerconnect_notification_toast, sound: 1 }, 64: { showToast: () => settingsStore.clientSettings.controllerconnect_notification_toast, sound: 1 } };
+/* La interfaz superpuesta de cada juego se crea al abrirlo */
+class Superpuesta {
+  constructor(id){ this.appid = id; this.gameid = String(id); this.m_bIsOverlayActive = false; this.HandleGamepadGuideButtonEvents = this.HandleGamepadGuideButtonEvents.bind(this); SteamClient.Overlay.RegisterForOverlayActivated((p, a, n) => { if (a === this.appid) this.m_bIsOverlayActive = n; }); }
+  Init(){ NotificationStore.AddAppOverlayNotification(this.appid, 1, 33, {}); SteamClient.System?.UI?.RegisterForSystemKeyEvents(this.HandleGamepadGuideButtonEvents); }
+  HandleGamepadGuideButtonEvents(e){ e.nAppID === this.appid && (this.m_bIsOverlayActive ? SteamClient.Overlay.SetOverlayState(this.gameid, 0) : SteamClient.Overlay.SetOverlayState(this.gameid, 2)); }
+}
+window.superpuesta = id => { const s = new Superpuesta(id); s.Init(); return s; };
 class Avisos {
   BShowToast(e, t){ let n = e.showToast; return (typeof n == 'boolean' && n) || (typeof n == 'function' && n(t)); }
   ChooseSound(e){ return e.sound || null; }
@@ -64,4 +72,5 @@ class Avisos {
   AddAppOverlayNotification(e, t, n, r){ const o = C8[n], s = { eType: n, eSource: 1, data: msg(r) }; if (this.BShowToast(o, s)) TOASTS.push('en juego ' + n); }
   probar(tipo, o){ this.ProcessNotification(C8[tipo], { eType: tipo, eSource: 1, data: msg(o) }); }
 }
-window.NotificationStore = new Avisos();
+/* Como en Steam, los almacenes no están listos nada más cargar la página */
+setTimeout(() => { window.NotificationStore = new Avisos(); }, CONF().tardaMs || 0);

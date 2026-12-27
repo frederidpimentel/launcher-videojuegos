@@ -3,11 +3,11 @@ const ALAP = {drec1:'Responder', drec2:'Responder', drec3:'Responder'};
 const AYA = {
   steam:'Abrir Steam', tall:'Ir a Logros', install:'Instalar', trophies:'Ver logros', modos:'Elegir', cover:'Cambiar', banner:'Cambiar', cabecera:'Cambiar', pinmv:'Mover', pinl:'Mover', pinr:'Mover', uninstall:'Desinstalar',
   coljuegos:'Elegir juegos', colnom:'Cambiar nombre', colborrar:'Eliminar', colquitar:'Quitar', dcolv:'Ver colecciones', dcolb:'Volver', dcolnew:'Crear', dtab:'Abrir en Steam', nreadall:'Marcar como leído', coverpick:'Buscar imagen', covermias:'Ver imágenes', coverreset:'Restablecer', coverclose:'Cerrar',
-  fondovid:'Buscar vídeo', 'pf-who':'Cambiar de perfil', 'pf-steam':'Ver perfil', 'pf-salir':'Volver al inicio', 'pf-reposo':'Reposo', 'pf-apagar':'Apagar'
+  fondovid:'Buscar vídeo', 'pf-who':'Cambiar de perfil', 'pf-foto':'Cambiar foto', avponer:'Cambiar la foto', avsesion:'Iniciar sesión', 'pf-steam':'Ver perfil', 'pf-salir':'Volver al inicio', 'pf-reposo':'Reposo', 'pf-apagar':'Apagar'
 };
 const AYX = {
   game:'Ver juego', gen:'Filtrar', cart:'Abrir en Steam', verbib:'Ver en Biblioteca', ir:'Ver juego', log:'Ver logros', chat:'Abrir chat', pfsteam:'Abrir en Steam', wv:'Cambiar vista', ws:'Ordenar', wup:'Subir', wdn:'Bajar', wq:'Quitar', fondo:'Cambiar', sinfondo:'Quitar',
-  informe:'Copiar', cap:'Ampliar', reint:'Reintentar', back:'Volver', conectar:'Conectar', clave:'Obtener clave', entrarT:'Iniciar sesión', salirT:'Cerrar sesión', sincro:'Sincronizar', desconectar:'Desconectar', who:'Cambiar de perfil', intro:'Ver animación', seg:'Elegir', hear:'Escuchar',
+  informe:'Copiar', cap:'Ampliar', reint:'Reintentar', back:'Volver', conectar:'Conectar', clave:'Obtener clave', entrarT:'Iniciar sesión', salirT:'Cerrar sesión', sincro:'Sincronizar', desconectar:'Desconectar', who:'Cambiar de perfil', avatar:'Cambiar foto', intro:'Ver animación', seg:'Elegir', hear:'Escuchar',
   rumble:'Probar', un:'Desinstalar', reset:'Restablecer', buy:'Abrir en Steam'
 };
 const deMenu = (abierto, t) => abierto ? 'Cerrar' : t;

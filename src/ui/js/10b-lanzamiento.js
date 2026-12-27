@@ -2,7 +2,7 @@
    Al pulsar Jugar solo queda el mensaje de abajo mientras Steam prepara el juego; sus ventanas informativas las oculta src/main/juego.js.
    Cuando el juego arranca empieza la animación: arte a pantalla completa, logotipo y negro. Ese negro se queda puesto detrás del juego hasta
    que se cierra, tarde lo que tarde en cargar, así que el menú nunca asoma entre medias. Con el botón Home se puede salir de él. */
-let lanz = null, lanzT = -1e9, abriendo = '', enJuego = '', luego = '';  /* lanz: animación en pantalla · lanzT: última vez que se pulsó Jugar · abriendo: juego que Steam está preparando · enJuego: juego en marcha · luego: el que se abrirá al cerrar el actual */
+let lanz = null, lanzT = -1e9, abriendo = '', enJuego = '', luego = '', verVolver = '';  /* lanz: animación en pantalla · lanzT: última vez que se pulsó Jugar · abriendo: juego que Steam está preparando · enJuego: juego en marcha · luego: el que se abrirá al cerrar el actual · verVolver: juego cuyo botón dice «Volver al juego» */
 const LZ = {logo:900, negro:3100, fin:3700, soltar:900};
 /* Las imágenes se piden al pulsar Jugar, para que estén listas cuando el juego arranque */
 function prepararLanzamiento(id){ [imagenDe(id, 'banner'), `arte/${id}/logo`].forEach(u => { const i = new Image(); i.src = u; }); }
@@ -81,11 +81,12 @@ window.launcher.alJugar(({id, estado, tipo, det, datos, pc, ya, hay, estaba}) =>
   else if (estado==='pregunta' && (datos!==undefined || tipo==='lento')){ if (abriendo===id) preguntaSteam(id, tipo, det, datos); }
   else if (estado==='pregunta'){ if (!abriendo || S.cmodal || boot) return; clearTimeout(pasoT); decirLanz(''); abrirVentana({tipo:'lanzar', id, pide:tipo, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel', alSalir:tipo==='quieto' ? null : () => responderNo(id)}); }
   else if (estado==='respondida') cerrarAviso();
-  else if (estado==='abierto'){ abriendo = ''; enJuego = id; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (!estaba) lanzar(id, ya); repintar(); }
+  else if (estado==='abierto'){ abriendo = ''; enJuego = id; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (estaba){ verVolver = id; repintar(); } else lanzar(id, ya); }
   else if (estado==='ventana'){ if (mia){ lanz.hay = hay; if (hay) lanz.visto = true; } }
   else {
     if (estado==='nada' && abriendo===id && enlaceE==='listo') vtoast(`Steam no llegó a abrir ${(GAMES.find(x => x.id===id) || NULO).title}. Inténtalo otra vez.`);
-    if (abriendo===id) abriendo = ''; if (enJuego===id) enJuego = ''; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (S.home) quitarHome(); if (mia) soltarLanzamiento(); repintar(); if (estado==='cerrado' && !mia) selectorAlJuego(id);
+    if (abriendo===id) abriendo = ''; if (enJuego===id){ enJuego = verVolver = ''; manoV = false; } if (estado==='cerrado') callarFoco();      /* el selector vuelve al juego sin sonar */
+    clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (S.home) quitarHome(); if (mia) soltarLanzamiento(); repintar(); if (estado==='cerrado' && !mia) selectorAlJuego(id);
     if (luego && estado==='cerrado'){ const n = luego; luego = ''; lanzT = -1e9; setTimeout(() => empezarJuego(n), 1200); }
   }
 });

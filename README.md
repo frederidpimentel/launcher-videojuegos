@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.10.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.11.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
@@ -24,17 +24,17 @@ Aplicación para Linux (Electron). Versión 0.10.0: **Beta 2**. La Beta 1 es el 
 | `src/main/fondos.js` | Banner, imagen de logros y fondo de pantalla del usuario; vídeos de Wallpaper Engine |
 | `src/main/juego.js` | Sigue un juego desde que se pulsa Jugar hasta que se cierra (registro de Steam, `/proc` y lista de ventanas) |
 | `src/main/cliente.js`, `src/steam/agente.js` | Conexión con la interfaz de Steam: sus preguntas y avisos llegan al launcher (opcional) |
-| `src/main/avisos.js`, `src/ui/aviso.html` | Avisos del launcher por encima de un juego |
+| `src/main/lienzo.js`, `src/ui/sobre.html`, `src/ui/aviso.html` | Menú Home y avisos dibujados encima de un juego, sin quitarle el foco |
 | `src/main/proceso.js` | Abre otros programas sin que hereden nada del launcher |
 | `src/main/diagnostico.js` | Registros de Steam y del sistema para el informe de problemas |
-| `src/main/mandos.js` | Mandos conectados: nombre, batería y botón central, leídos de `/sys` y `/dev/input` (solo lectura) |
-| `src/main/ayudante.js`, `nativo/ayudante.c` | Captura del juego, puntero oculto, pausa de sus procesos y dibujo de avisos encima de él |
+| `src/main/mandos.js` | Mandos conectados: nombre, batería (núcleo, BlueZ o UPower) y botón central, leídos de `/sys` y `/dev/input` (solo lectura) |
+| `src/main/ayudante.js`, `nativo/ayudante.c` | Ventana transparente encima del juego, retención de los mandos, captura y puntero oculto |
 | `src/main/guia.js` | Ajuste de Steam que abre su menú con el botón central |
 | `src/main/volumen.js` | Volumen del sistema (PipeWire o PulseAudio) |
 | `src/main/pin.js` | PIN del perfil |
 | `src/main/registro.js` | Anotaciones para el informe de problemas |
 | `src/main/ventanas.js` | Trae ventanas al frente (`wmctrl`), detecta las nuevas (`xprop`) y oculta las informativas de Steam (`xdotool`) |
-| `src/main/sesion.js` | Sesión de la tienda: lista de deseos y grupo familiar |
+| `src/main/sesion.js` | Sesión de la tienda: lista de deseos, grupo familiar y foto de perfil |
 | `src/main/api.js` | API web de Steam: biblioteca, logros y amigos, con copia en disco |
 | `src/main/tienda.js` | Tienda de Steam: listas, precios, búsqueda, fichas e imágenes |
 | `src/main/imagenes.js` | Imágenes propias recientes para usar como portada |
@@ -84,15 +84,28 @@ La interfaz de Steam es una página web. Abierto con `-cef-enable-debugging -dev
 
 Se activa en la pantalla de preparación, al entrar por primera vez, o en Ajustes › Steam. El puerto se elige al azar en cada arranque de Steam y no es accesible desde la red, pero cualquier programa del usuario en este PC podría usarlo mientras Steam siga abierto. No se cambia ningún archivo de Steam. Si el launcher se cierra, Steam recupera sus ventanas y avisos en unos segundos. Una pregunta que el launcher no conozca se puede ver en la ventana de Steam. Si la conexión falla, los juegos se abren como antes.
 
+Los almacenes de la interfaz de Steam se crean poco a poco al arrancar: lo que falte al conectar se reintenta cada medio segundo. Con la conexión activa también:
+
+- se desactivan las notificaciones de mando de Steam con sus propios ajustes (`controllerconnect_notification_*`, `controller_low_battery_notification_*`), porque pueden salir antes de que el launcher conecte. Sus valores anteriores se guardan en `steam.json` y se restauran al desactivar la integración;
+- el botón central no abre la interfaz superpuesta de Steam si el usuario lo reservó para el launcher. Con Mayús+Tab, o si la pide el juego, se abre como siempre.
+
 Siguen siendo de Steam: el inicio de sesión, sus actualizaciones y las páginas que el usuario abre a propósito (tienda, chat, perfil).
 
 `test/steam-interfaz/` imita esa página para probarlo sin Steam.
 
 ## Menú Home
 
-Se abre con el botón central del mando o con la tecla H, desde cualquier sección o con un juego delante. En ese caso el launcher guarda una imagen del juego, pasa delante y detiene los procesos del juego (`SIGSTOP`) hasta que se vuelve a él (`SIGCONT`). Si el launcher se cierra de golpe, el ayudante los reanuda. La pausa se puede desactivar en Ajustes › Mando.
+Se abre con el botón central del mando o con la tecla H, desde cualquier sección o con un juego delante. Con un juego delante, el juego sigue en marcha, con el foco y a pantalla completa: una página que no se ve (`sobre.html`) dibuja una copia del menú y el ayudante enseña sus píxeles en una ventana transparente (X11, `override-redirect`) que no recibe ratón ni teclado.
+
+Mientras el menú está abierto, el ayudante retiene los mandos (`EVIOCGRAB`), para que ni el juego ni Steam reciban lo que se pulsa, y manda cada botón a la interfaz. Antes de retenerlos los deja en reposo. También los retiene mientras el launcher está delante con un juego abierto detrás. Si no se pueden retener, el menú se abre en el launcher sobre una imagen del juego.
+
+Al pasar al menú principal y al volver al juego, un fundido a negro tapa el cambio de ventana: algunos juegos salen de la pantalla completa al perder el foco.
 
 El menú que Steam abre con ese botón depende de un ajuste suyo. En Ajustes › Mando se puede desactivar: con Steam cerrado se cambia `Controller_CheckGuideButton` en `userdata/<cuenta>/config/localconfig.vdf` y se deja una copia en `localconfig.vdf.copia-launcher`. Se propone una vez, al entrar con un mando conectado. Aunque siga activo, el launcher retira lo que Steam abra con ese botón: cierra Big Picture y aparta su ventana.
+
+## Foto de perfil
+
+Se elige en el menú del perfil o en Ajustes › Cuenta, y no cambia nada hasta que el usuario lo confirma. Se envía a Steam con la misma petición que hace su página «Editar perfil» (`actions/FileUploader`), con la sesión de la tienda.
 
 ## PIN del perfil
 

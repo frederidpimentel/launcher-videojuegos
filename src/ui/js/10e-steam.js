@@ -1,17 +1,25 @@
 /* ===== Avisos: los del launcher y los que Steam iba a enseñar, de uno en uno y con el mismo diseño =====
    Con un juego delante se dibujan encima de él; si no, en la interfaz. */
-const colaA = []; let avisando = false;
+const colaA = []; let avisando = null;
 function avisoBajo(o){ if (colaA.length > 6) colaA.shift(); colaA.push(o); if (!avisando) siguienteAviso(); }
+/* Continúa un aviso con otro mensaje: en el mismo si todavía se ve o espera su turno; si no, aparte */
+async function seguirEnCola(id, o){
+  const c = colaA.find(x => x.id===id && !x.luego); if (c){ c.luego = o; return; }
+  if (avisando && avisando.id===id && !avisando.luego){ avisando.luego = o; if (seguirAviso(limpioA(o)) || await window.launcher.seguirAviso(limpioA(o)).catch(() => false)) return; } avisoBajo(o);
+}
+function quitarDeCola(id){ for (let i = colaA.length; i--;) if (colaA[i].id===id) colaA.splice(i, 1); }
+const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
 async function siguienteAviso(){
-  const o = colaA.shift(); if (!o){ avisando = false; return; } avisando = true; const ms = o.ms || Math.max(4500, String(o.texto||'').length*70); SND.play(o.son || 'open');
-  if (!await window.launcher.pintarAviso({titulo:o.titulo, texto:o.texto, icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1}, ms).catch(() => false)){
-    let e = $('mtoast'); if (!e){ e = document.createElement('div'); e.id = 'mtoast'; e.setAttribute('role','status'); document.body.appendChild(e); }
-    llenarAviso(e, {...o, barra:o.barra ?? -1}); e.getBoundingClientRect(); e.classList.add('on'); await new Promise(r => setTimeout(r, ms)); e.classList.remove('on'); await new Promise(r => setTimeout(r, 320));
+  const o = colaA.shift(); if (!o){ avisando = null; return; } avisando = o; SND.play(o.son || 'open'); const q = limpioA(o);
+  if (!await window.launcher.pintarAviso(q).catch(() => false)){
+    let e = $('mtoast'); if (!e){ e = document.createElement('div'); e.id = 'mtoast'; e.setAttribute('role','status'); document.body.appendChild(e); } await mostrarAviso(e, q);
   }
   siguienteAviso();
 }
 const AI = d => `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const ICA = {campana:HI.avisos, gente:HI.amigos, nube:'M7 18.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.3A3.9 3.9 0 0 1 17.5 18.5zM12 10.5v3.2M12 16.1v.1', disco:'M4 6.5h16v11H4zM4 13h16M7.5 15.3v.1', foto:'M4 7.5h3.5l1.5-2h6l1.5 2H20v11H4zM12 9.7a3.1 3.1 0 1 0 0 6.2a3.1 3.1 0 1 0 0-6.2z', reloj:'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2', regalo:'M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C9 7.5 7.5 6.5 7.5 5S10 3 12 7.5C14 3 16.5 3.5 16.5 5S15 7.5 12 7.5z', video:'M3.5 6.5h12v11h-12zM15.5 10.5l5-3v9l-5-3z', etiqueta:'M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5zM8 8v.1'};
+/* Imagen de un logro según los datos del launcher, por si Steam no manda la suya */
+const imgLogro = (id, n) => { const i = (LOG[id] || []).findIndex(x => x.n===n); return i<0 ? '' : `logro/${id}/${i}/1`; };
 /* Lo que Steam iba a decir, dicho por el launcher. null: ya lo cuenta el launcher por su lado, o es publicidad de la propia interfaz de Steam */
 function avisoSteam(d){
   const g = GAMES.find(x => x.id===d.id), j = (g && g.title) || d.juego || 'El juego', f = FRIENDS.find(x => x.id===d.quien), quien = (f && f.n) || d.titulo || 'Un amigo', cara = f && f.img ? f.img : '', arte = g ? `arte/${g.id}/cabecera` : '';
@@ -20,7 +28,7 @@ function avisoSteam(d){
     case 1: return g ? null : A('Descarga completada', `${j} está listo para jugar.`, 'disco');
     case 3: return A(quien, `Está jugando a ${d.nombre || j}`, 'gente', {imagen:cara});
     case 4: return A(quien, 'Se ha conectado', 'gente', {imagen:cara});
-    case 5: return d.hecho && !(d.de>0 && d.van<d.de) ? A('Logro desbloqueado', d.nombre || d.texto, 'campana', {imagen:d.imagen || arte, son:'done', ms:6000}) : A(d.nombre || 'Progreso de un logro', d.de>0 ? `${d.van} de ${d.de}` : d.texto, 'campana', {imagen:d.imagen || arte, barra:d.de>0 ? Math.round(d.van*100/d.de) : -1});
+    case 5: return d.hecho && !(d.de>0 && d.van<d.de) ? A('Logro desbloqueado', d.nombre || d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), son:'done', ms:6000}) : A(d.nombre || 'Progreso de un logro', d.de>0 ? `${d.van} de ${d.de}` : d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), barra:d.de>0 ? Math.round(d.van*100/d.de) : -1});
     case 6: return A('Batería del PC baja', d.pc>=0 ? `Queda un ${Math.round(d.pc*(d.pc<=1 ? 100 : 1))} %. Conéctalo pronto.` : 'Conéctalo pronto.', 'reloj', {son:'close', ms:7000});
     case 7: return A('Actualización de Steam', 'Se instalará la próxima vez que Steam se reinicie.', 'campana');
     case 8: case 9: return A(quien, d.texto || 'Te ha enviado un mensaje', 'gente', {imagen:cara, ms:6000});
@@ -79,15 +87,15 @@ const NOENL = {jugando:'Hay un juego abierto. Ciérralo y vuelve a intentarlo.',
 /* ===== Preparación, la primera vez ===== */
 const VUL = {enable_shader_precache:true, enable_shader_background_processing:true};
 function ofrecerPrep(){ if (S.prep || boot || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo || !STEAM) return false; abrirVentana({tipo:'prep', op:{enlace:true, vulkan:true, sinmando:true, home:true}, volver:'#row .tile.sel', alSalir:prepNo}); return true; }
-function prepNo(){ if (S.prep) return; S.prep = 1; save(); vtoast('Puedes hacerlo cuando quieras en Ajustes › Steam.'); }
+function prepNo(){ if (S.prep) return; S.prep = 1; save(); vtoast('Disponible en cualquier momento en Ajustes › Steam.'); }
 VENTANAS.prep = () => {
   const v = vent, it = (k, t, d) => `<button class="wsw" role="switch" aria-checked="${!!v.op[k] && (k==='enlace' || v.op.enlace)}" data-w="pp:${k}" ${k!=='enlace' && !v.op.enlace ? 'disabled' : ''}><span><b>${t}</b><em>${d}</em></span><i></i></button>`;
-  if (v.fin) return `<div class="wlisto" role="status"><svg aria-hidden="true" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg><h2>Todo listo</h2><p class="wp">Steam trabaja en segundo plano. A partir de ahora, lo que pregunte o avise lo verás aquí.</p></div><div class="wb"><button class="btn primary" data-w="no">Empezar</button></div>`;
-  if (v.va) return `<div class="wlisto" role="status"><i class="wgira" aria-hidden="true"></i><h2>Preparando Steam</h2><p class="wp" id="ppaso">${v.paso || 'Un momento…'}</p></div>`;
-  return `<div class="wses"><h2>Prepara Steam para el launcher</h2><p class="wp">Elige qué quieres que haga por ti. Podrás cambiarlo en Ajustes › Steam.</p></div>
-    <div class="wsws">${it('enlace','Preguntas y avisos en el launcher','Lo que Steam pregunte o avise sale aquí, con este diseño.')}${it('vulkan','Sombreadores de Vulkan por adelantado','Steam los prepara en segundo plano para que no tengas que esperar al abrir un juego.')}${it('sinmando','Sin el aviso de «se juega mejor con mando»','El launcher lo contesta por ti.')}${it('home','Botón Home solo para el launcher','Ese botón deja de abrir el menú de Steam.')}</div>
-    <p class="wn ${v.error ? 'mal' : ''}">${v.error || (v.op.enlace ? 'Steam se reiniciará ahora. Para esto abre un canal interno en este PC: no se puede usar desde internet, pero sí desde otros programas que ejecutes aquí.' : 'Sin esto, Steam seguirá enseñando sus propias ventanas y avisos, y lo demás no se puede preparar.')}</p>
-    <div class="wb"><button class="btn primary" data-w="ppsi">${v.op.enlace ? 'Preparar' : 'Continuar sin cambios'}</button><button class="btn" data-w="ppno">Ahora no</button></div>`;
+  if (v.fin) return `<div class="wlisto" role="status"><svg aria-hidden="true" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg><h2>Integración completada</h2><p class="wp">Steam se ejecuta en segundo plano. Sus diálogos y notificaciones se mostrarán en el launcher.</p></div><div class="wb"><button class="btn primary" data-w="no">Empezar</button></div>`;
+  if (v.va) return `<div class="wlisto" role="status"><i class="wgira" aria-hidden="true"></i><h2>Configurando Steam</h2><p class="wp" id="ppaso">${v.paso || 'Un momento…'}</p></div>`;
+  return `<div class="wses"><h2>Integración con Steam</h2><p class="wp">Selecciona las opciones que deseas activar. Podrás modificarlas en Ajustes › Steam.</p></div>
+    <div class="wsws">${it('enlace','Integrar los diálogos y las notificaciones de Steam','El launcher los muestra con su propio diseño y desactiva las notificaciones de mando de Steam.')}${it('vulkan','Procesamiento en segundo plano de los sombreadores Vulkan','Reduce la espera al iniciar los juegos.')}${it('sinmando','Omitir la recomendación de mando','Los juegos se inician sin ese diálogo de Steam.')}${it('home','Botón Guía exclusivo del launcher','El botón central del mando no abre la interfaz superpuesta de Steam.')}</div>
+    <p class="wn ${v.error ? 'mal' : ''}">${v.error || (v.op.enlace ? 'Steam se reiniciará y habilitará una interfaz local de depuración. No es accesible desde internet, pero sí desde otros programas instalados en este equipo.' : 'Sin la integración, Steam mostrará sus propias ventanas y notificaciones, y el resto de las opciones no estará disponible.')}</p>
+    <div class="wb"><button class="btn primary" data-w="ppsi">${v.op.enlace ? 'Activar' : 'Continuar sin cambios'}</button><button class="btn" data-w="ppno">Ahora no</button></div>`;
 };
 function prepPaso(t){ if (!t || !vent) return; vent.paso = t; const e = $('ppaso'); if (e) e.textContent = t; }
 async function preparar(){

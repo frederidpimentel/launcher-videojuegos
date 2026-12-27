@@ -26,27 +26,32 @@ let covId = null, covTipo = 'portada', covNota = '';
 /* Tamaño que encaja exacto en cada sitio y tamaño al que se guarda */
 const IMGS = {
   portada:{t:'Portada', w:600, h:900, W:600, H:900, f:'vertical'}, banner:{t:'Banner', w:1920, h:490, W:2560, H:653, f:'muy apaisada'},
-  cabecera:{t:'Imagen de logros', w:920, h:430, W:920, H:430, f:'apaisada'}, fondo:{t:'Fondo de pantalla', f:'apaisada'}
+  avatar:{t:'Foto de perfil', w:184, h:184, W:512, H:512, f:'cuadrada'}, cabecera:{t:'Imagen de logros', w:920, h:430, W:920, H:430, f:'apaisada'}, fondo:{t:'Fondo de pantalla', f:'apaisada'}
 };
 const medidas = k => { if (k!=='fondo') return IMGS[k]; const d = devicePixelRatio || 1, w = Math.round(screen.width*d), h = Math.round(screen.height*d); return {...IMGS.fondo, w, h}; };
 const imgPropia = (id, k) => k==='portada' ? !!(S.covers||{})[id] : k==='fondo' ? !!S.fondo : !!((S.imgs||{})[id]||{})[k];
-const imgActual = (id, k) => k==='portada' ? COVERS[id] : k==='banner' ? BANNERS[id] : k==='cabecera' ? cabDe(id) : fondoImg();
+const imgActual = (id, k) => k==='avatar' ? avNueva || (PROFILES[0].img || '') : k==='portada' ? COVERS[id] : k==='banner' ? BANNERS[id] : k==='cabecera' ? cabDe(id) : fondoImg();
 function applyCover(id){
   const u = COVERS[id];
   document.querySelectorAll(`.tile[data-id="${id}"] img`).forEach(i => { i.src = u; });
   if (S.nmenu) renderNotif();
 }
 /* Imágenes propias recientes (Imágenes y Descargas), para poder elegir también con el mando */
-let covImgs = null, covWe = [];
+let covImgs = null, covWe = [], avNueva = '', avVa = false, avSes = false;   /* avNueva: foto elegida, todavía sin enviar a Steam · avSes: hace falta iniciar sesión */
 function renderCover(msg){
   let m = $('cmodal');
   if (!m){ m = document.createElement('div'); m.id = 'cmodal'; m.className = 'cmodal'; document.body.appendChild(m); }
-  m.hidden = !S.cmodal;
-  if (!S.cmodal){ m.innerHTML = ''; covImgs = null; covNota = ''; return; }
+  m.hidden = !S.cmodal; delete m.dataset.t;      /* lo deja puesto la última ventana propia, y el clic lo tomaría por un logro */
+  if (!S.cmodal){ m.innerHTML = ''; covImgs = null; covNota = ''; avNueva = ''; avSes = false; return; }
   const k = covTipo, q = medidas(k), g = GAMES.find(x => x.id===covId) || NULO, propia = imgPropia(covId, k), ae = m.contains(document.activeElement) ? document.activeElement.dataset.cv : null, act = imgActual(covId, k), esF = k==='fondo';
   if (msg!==undefined) covNota = msg;
   const mias = covImgs===null ? '' : `<div class="cgal ${k}"><h3>Tus imágenes recientes</h3>${covImgs.length ? `<div class="cgr">${covImgs.map(x => `<button data-cv="i${x.i}" data-img="${x.i}" title="${escA(x.n)}" aria-label="Usar ${escA(x.n)}"><img src="propia/${x.i}/mini" alt="" loading="lazy"></button>`).join('')}</div>` : '<p class="chint">No hay imágenes en tus carpetas Imágenes y Descargas.</p>'}</div>`;
   const we = esF && covWe.length ? `<div class="cgal fondo"><h3>Vídeos de Wallpaper Engine</h3><div class="cgr">${covWe.map(x => `<button data-cv="w${x.i}" data-we="${x.i}" title="${escA(x.n)}" aria-label="Usar ${escA(x.n)}"><img src="we/${x.i}" alt="" loading="lazy"><span>${escA(x.n)}</span></button>`).join('')}</div></div>` : '';
+  if (k==='avatar'){
+    m.innerHTML = `<div class="cback" data-a="coverclose"></div><div class="cdlg k-avatar${covImgs ? ' gal' : ''}" role="dialog" aria-modal="true" aria-labelledby="ctitle"><div class="cprev" style="aspect-ratio:1">${act ? `<img src="${act}" alt="${avNueva ? 'Foto nueva' : 'Foto actual'}">` : ''}</div><div class="cbody"><h2 id="ctitle">Foto de perfil</h2><p>${avNueva ? 'Al confirmar, se cambiará también en tu cuenta de Steam y la verán tus amigos.' : 'Elige una imagen. Antes de aplicarla verás cómo queda.'}</p>
+      <div class="cbtns">${avSes ? '<button class="btn primary" data-cv="avs" data-a="avsesion">Iniciar sesión en Steam</button>' : avNueva ? `<button class="btn primary" data-cv="avsi" data-a="avponer" ${avVa ? 'disabled' : ''}>${avVa ? 'Enviando a Steam…' : 'Cambiar la foto'}</button>` : ''}<button class="btn ${avNueva || avSes ? '' : 'primary'}" data-cv="mias" data-a="covermias">${avNueva ? 'Elegir otra' : 'Elegir de mis imágenes'}</button><button class="btn" data-cv="pc" data-a="coverpick">Buscar en el PC…</button><button class="btn" data-cv="x" data-a="coverclose">Cancelar</button></div><div class="cmsg" id="cmsg" role="status">${covNota}</div></div>${mias}</div><input type="file" id="cfile" accept="image/*" hidden>`;
+    const f = (msg===undefined && ae && m.querySelector(`[data-cv="${ae}"]:not(:disabled)`)) || m.querySelector('.primary:not(:disabled)') || m.querySelector('.btn:not(:disabled)'); if (f) f.focus({preventScroll:true}); return;
+  }
   m.innerHTML = `<div class="cback" data-a="coverclose"></div><div class="cdlg k-${k}${covImgs || we ? ' gal' : ''}" role="dialog" aria-modal="true" aria-labelledby="ctitle"><div class="cprev" style="aspect-ratio:${q.w}/${q.h}">${act ? `<img src="${act}" alt="Imagen actual">` : '<span>Sin fondo</span>'}</div><div class="cbody"><h2 id="ctitle">${q.t}</h2><p>${esF ? (propia ? 'Estás usando un fondo tuyo.' : 'Ahora no hay ninguno.') : `${g.title}. ${propia ? 'Imagen tuya.' : 'Imagen de Steam.'}`}</p>
     <div class="cmed"><b>${q.w} × ${q.h} píxeles</b><span>${esF ? 'Es el tamaño de tu pantalla.' : `Imagen ${q.f}. Con ese tamaño, o uno mayor de la misma proporción, encaja perfecta; si no, se recorta por el centro.`}</span></div>
     <div class="cbtns"><button class="btn primary" data-cv="mias" data-a="covermias">Elegir de mis imágenes</button><button class="btn" data-cv="pc" data-a="coverpick">Buscar en el PC…</button>${esF ? '<button class="btn" data-cv="vid" data-a="fondovid">Elegir un vídeo…</button>' : ''}<button class="btn" data-cv="st" data-a="coverreset" ${propia ? '' : 'disabled'}>${esF ? 'Quitar el fondo' : 'Usar la de Steam'}</button><button class="btn" data-cv="x" data-a="coverclose">Cerrar</button></div><div class="cmsg" id="cmsg" role="status">${covNota}</div></div>${mias}${we}</div><input type="file" id="cfile" accept="image/*" hidden>`;
@@ -57,14 +62,21 @@ function covNav(key){
   { const t = $('cmodal').querySelector('.wlic'), d = key==='ArrowDown' ? 1 : key==='ArrowUp' ? -1 : 0; if (t && d){ t.scrollBy({top:d*140, behavior:reduce() ? 'auto' : 'smooth'}); return; } }   /* con un texto largo, arriba y abajo lo recorren */
   const l = [...$('cmodal').querySelectorAll('button:not(:disabled),input:not([type=file])')], t = cercano(l, document.activeElement, key); if (t){ t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'}); } }
 function openCover(id, tipo = 'portada'){
-  if (!id && tipo!=='fondo') return; covId = tipo==='fondo' ? '0' : id; covTipo = tipo; covNota = ''; S.cmodal = true; S.nmenu = false; renderNotif(); renderCover();
+  if (!id && tipo!=='fondo' && tipo!=='avatar') return; covId = tipo==='fondo' || tipo==='avatar' ? '0' : id; covTipo = tipo; covNota = ''; S.cmodal = true; S.nmenu = false; renderNotif(); renderCover();
   if (tipo==='fondo') window.launcher.fondos().then(l => { covWe = l; if (S.cmodal && covTipo==='fondo' && l.length) renderCover(); }).catch(() => {});
 }
-function closeCover(){ if (vent){ const f = vent.alSalir; cerrarVentana(); if (f) f(); return; } S.cmodal = false; renderCover(); if (S.view==='settings') renderPanel(); const b = S.view==='settings' ? document.querySelector('#view [data-k="fondo"]') : S.det ? $('det').querySelector('[data-dn="gear"]') : S.filter==='library' ? $('row').querySelector('.tile.sel') : document.querySelector('#actions [data-a="optmenu"]'); if (b) b.focus({preventScroll:true}); if (S.det) renderDet(); }
+function closeCover(){ if (vent){ const f = vent.alSalir; cerrarVentana(); if (f) f(); return; } S.cmodal = false; renderCover(); if (S.view==='settings') renderPanel(); const b = covTipo==='avatar' && S.view!=='settings' ? $('avatar') : S.view==='settings' ? document.querySelector(`#view [data-k="${covTipo==='avatar' ? 'avatar' : 'fondo'}"]`) : S.det ? $('det').querySelector('[data-dn="gear"]') : S.filter==='library' ? $('row').querySelector('.tile.sel') : document.querySelector('#actions [data-a="optmenu"]'); if (b) b.focus({preventScroll:true}); if (S.det) renderDet(); }
 function tras(id, k){   /* la imagen nueva se ve en todas partes */
   if (k==='portada') applyCover(id); else if (k==='banner'){ BANNERS[id] = imagenDe(id, 'banner'); if (S.det) renderDet(); } else if (k==='cabecera' && S.tro) renderTro();
   save();
 }
+/* Envía la foto a Steam con la sesión de la cuenta. Nada se cambia hasta que el usuario lo confirma aquí */
+async function ponerAvatar(){
+  if (!avNueva || avVa) return; avVa = true; renderCover(''); const r = await window.launcher.avatar(avNueva).catch(() => ({ok:false, error:'red'})); avVa = false; if (!S.cmodal || covTipo!=='avatar'){ vtoast(r.ok ? 'Foto de perfil actualizada.' : 'No se pudo cambiar la foto.'); return; }
+  if (r.ok){ SND.play('done'); closeCover(); vtoast('Foto de perfil actualizada, también en Steam.'); return; }
+  avSes = r.error==='sesion'; renderCover({sesion:'Para cambiarla, Steam pide que inicies sesión en su página.', red:'No hay conexión con Steam. Inténtalo de nuevo.', formato:'Steam no admite esa imagen.', cuenta:'Primero conecta tu cuenta en Ajustes › Cuenta.'}[r.error] || (r.texto ? `Steam no aceptó la imagen: ${escA(r.texto)}` : 'Steam no aceptó la imagen.'));
+}
+async function sesionAvatar(){ const r = await window.launcher.entrar().catch(() => ({ok:false})); if (r.ok){ sesionT = true; if (!FAM.size) reintentarFamilia(); } if (!S.cmodal || covTipo!=='avatar') return; if (r.ok){ avSes = false; if (avNueva) ponerAvatar(); else renderCover(''); } else renderCover(r.error==='otra' ? 'Esa no es la cuenta de este perfil.' : 'No se inició la sesión.'); }
 function resetCover(){
   const k = covTipo;
   if (k==='fondo'){ quitarFondo(); renderCover('Fondo quitado.'); return; }
@@ -92,6 +104,7 @@ function ponerImagen(src){
       x.fillStyle = '#10172b'; x.fillRect(0, 0, W, H); x.drawImage(im, (W-w)/2, (H-h)/2, w, h);
       let j = .88, d = c.toDataURL('image/jpeg', j); const max = k==='portada' ? 220000 : 3e6;
       while (d.length > max && j > .5){ j -= .1; d = c.toDataURL('image/jpeg', j); }
+      if (k==='avatar'){ avNueva = d; covImgs = null; renderCover(''); fin(); return; }
       if (k==='portada'){ (S.covers = S.covers || {})[id] = d; COVERS[id] = d; }
       else if (!await window.launcher.imagenPropia(id, k, d).catch(() => false)){ renderCover('No se pudo guardar la imagen en el disco.'); fin(); return; }
       if (k==='fondo'){ await fondoNuevo({t:'img', v:Date.now()}, c); renderCover(encaje(im, q)); fin(); return; }

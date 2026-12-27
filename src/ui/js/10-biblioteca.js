@@ -191,7 +191,8 @@ function render(){
   save();
 }
 
-const txtJugar = id => enJuego && enJuego===id ? 'Volver al juego' : 'Jugar';
+/* «Volver al juego» solo aparece cuando se sale al menú con el juego abierto, nunca mientras se abre */
+const txtJugar = id => enJuego && enJuego===id && verVolver===id ? 'Volver al juego' : 'Jugar';
 const MAS = '<svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.6"/><path d="M12 7.6v8.8M7.6 12h8.8"/></svg>';
 function casilla(c, sel){
   if (c.nueva) return `<button class="tile colt nueva ${sel ? 'sel' : ''}" data-id="col:" role="option" aria-selected="${sel}">${MAS}<b>Crear nueva colección</b></button>`;
@@ -359,6 +360,7 @@ function act(a){
   if (a==='fondovid'){ fondoVideo('elegir'); return; }
   if (a==='coverpick'){ const f = $('cfile'); if (f) f.click(); return; }
   if (a==='coverreset'){ resetCover(); return; }
+  if (a==='avponer'){ ponerAvatar(); return; } if (a==='avsesion'){ sesionAvatar(); return; }
   if (a==='coverclose'){ closeCover(); return; }
   if (a==='trophies' || a==='tall'){ const m = sinLogros(a==='tall' ? null : current()); if (m){ vtoast(m); return; } }
   if (a==='trophies'){ S.tmenu=false; S.tro=true; S.tall=false; S.from=false; troI=0; renderTro(); return; }

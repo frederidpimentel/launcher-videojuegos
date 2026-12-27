@@ -2,22 +2,22 @@
 /* Sesión de la tienda de Steam. La clave de la API solo sirve para leer; para cambiar la lista de deseos hace falta la sesión de la cuenta.
    El usuario la inicia en la página oficial de Steam, dentro de una ventana aparte. El launcher no lee ni guarda la contraseña: solo usa
    la sesión que Steam deja en esa ventana, igual que un navegador. */
-const TIENDA = 'https://store.steampowered.com/', LOGIN = 'https://login.steampowered.com/';
+const TIENDA = 'https://store.steampowered.com/', COMUNIDAD = 'https://steamcommunity.com/', LOGIN = 'https://login.steampowered.com/';
 const DE_STEAM = /^https:\/\/([\w-]+\.)*(steampowered\.com|steamcommunity\.com)(\/|$)/;
 
 function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => null, base = '' }){
   const real = u => base ? base + '/' + u.slice(8) : u, permitida = u => DE_STEAM.test(u) || (!!base && u.startsWith(base + '/'));
   ses.setPermissionRequestHandler((_w, _p, f) => f(false)); let ventana = null;
-  async function galleta(n){ return (await ses.cookies.get({ url: real(TIENDA), name: n }))[0] || null; }
+  async function galleta(n, sitio = TIENDA){ return (await ses.cookies.get({ url: real(sitio), name: n }))[0] || null; }
   /* Cuenta de la sesión y si sigue vigente. El valor es «id||credencial», y la credencial lleva su caducidad. */
-  async function leer(){
-    const c = await galleta('steamLoginSecure'); if (!c) return null;
+  async function leer(sitio = TIENDA){
+    const c = await galleta('steamLoginSecure', sitio); if (!c) return null;
     const v = decodeURIComponent(c.value), id = (v.match(/^(\d{17})\|\|/) || [])[1]; if (!id) return null;
     let vence = Infinity; try { vence = JSON.parse(Buffer.from(v.split('||')[1].split('.')[1], 'base64url')).exp * 1000 || Infinity; } catch { /* sin fecha */ }
     return { id, vigente: vence - 60000 > Date.now() };
   }
   /* Steam renueva la sesión cada día con esta dirección, la misma que usa su web */
-  async function renovar(){ try { await ses.fetch(real(LOGIN + 'jwt/refresh?redir=' + encodeURIComponent(TIENDA)), { credentials: 'include', signal: AbortSignal.timeout(12000) }); } catch { /* sin conexión */ } }
+  async function renovar(sitio = TIENDA){ try { await ses.fetch(real(LOGIN + 'jwt/refresh?redir=' + encodeURIComponent(sitio)), { credentials: 'include', signal: AbortSignal.timeout(12000) }); } catch { /* sin conexión */ } }
   async function activa(){ let s = await leer(); if (s && s.vigente) return s; const [r] = await ses.cookies.get({ name: 'steamRefresh_steam' }); if (!s && !r) return null; await renovar(); s = await leer(); return s && s.vigente ? s : null; }
 
   function entrar(esperado){
@@ -38,9 +38,9 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
     });
   }
   const conSesion = () => ({ credentials: 'include', signal: AbortSignal.timeout(15000) });
-  async function sessionid(){
-    let c = await galleta('sessionid');
-    if (!c){ const v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); await ses.cookies.set({ url: real(TIENDA), name: 'sessionid', value: v, secure: !base }); c = { value: v }; }
+  async function sessionid(sitio = TIENDA){
+    let c = await galleta('sessionid', sitio);
+    if (!c){ const v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); await ses.cookies.set({ url: real(sitio), name: 'sessionid', value: v, secure: !base }); c = { value: v }; }
     return c.value;
   }
   /* Credenciales de corta duración que acepta la API para la cuenta de la sesión. La primera es la de la propia sesión; Steam también las
@@ -86,7 +86,16 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
     let j = null; try { j = await r.json(); } catch { /* Steam respondió con una página */ }
     return j && (j.success === true || j.success === 1) ? { ok: true } : { ok: false, error: 'rechazo' };
   }
+  /* Cambia la foto de perfil con la misma petición que hace la página «Editar perfil» de Steam. b: JPEG. Devuelve { ok, foto } o { ok:false, error, texto } */
+  async function avatar(b){
+    if (!await activa()) return { ok: false, error: 'sesion' }; let s = await leer(COMUNIDAD); if (!s || !s.vigente){ await renovar(COMUNIDAD); s = await leer(COMUNIDAD); } if (!s || !s.vigente) return { ok: false, error: 'sesion' };
+    const f = new FormData(); for (const [k, v] of Object.entries({ MAX_FILE_SIZE: String(b.length), type: 'player_avatar_image', sId: s.id, sessionid: await sessionid(COMUNIDAD), doSub: '1', json: '1' })) f.append(k, v); f.append('avatar', new Blob([b], { type: 'image/jpeg' }), 'avatar.jpg');
+    let r; try { r = await ses.fetch(real(COMUNIDAD + 'actions/FileUploader/'), { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(40000), body: f }); } catch { return { ok: false, error: 'red' }; }
+    if (r.status === 401 || r.status === 403) return { ok: false, error: 'sesion' };
+    let j = null; try { j = await r.json(); } catch { /* Steam respondió con una página: la sesión no vale */ return { ok: false, error: r.ok ? 'sesion' : 'rechazo' }; }
+    if (!j || !j.success) return { ok: false, error: 'rechazo', texto: String((j && j.message) || '').replace(/<[^>]*>/g, ' ').slice(0, 200) }; const u = String((j.images || {}).full || (j.images || {})['0'] || ''), m = (String(j.hash || '') + ' ' + u).match(/[0-9a-f]{40}/); return { ok: true, foto: m ? m[0] : '' };
+  }
   async function salir(){ await ses.clearStorageData(); await ses.cookies.flushStore(); }
-  return { leer, activa, entrar, deseo, familia, ordenar, salir };
+  return { leer, activa, entrar, deseo, familia, ordenar, avatar, salir };
 }
 module.exports = { crearSesion };

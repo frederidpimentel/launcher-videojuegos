@@ -162,7 +162,10 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: en
   }
   function ponerDeseo(id, on){ recientes.set(id, [on, ahora()]); d.deseos = conRecientes(d.deseos || []); guardarLuego(); avisar(); }
 
-  return { ponerDeseo, ordenarDeseos, ponerFamilia, quitarFamilia, probar, usar, olvidar, sincronizar, amigos, guardar,
+  /* Foto recién cambiada desde el launcher: no hace falta esperar a la próxima sincronización */
+  function ponerRetrato(h){ if (d.perfil && /^[0-9a-f]{40}$/.test(h)){ d.perfil = { ...d.perfil, foto: h }; guardarLuego(); } }
+
+  return { ponerRetrato, ponerDeseo, ordenarDeseos, ponerFamilia, quitarFamilia, probar, usar, olvidar, sincronizar, amigos, guardar,
     get conectada(){ return !!clave; },
     juegos: () => clave ? d.juegos : [], perfil: () => clave ? d.perfil : null, deseos: () => clave ? d.deseos || [] : [], deseosF: () => d.deseosF || {}, familia: () => clave && d.familia ? d.familia : null, ficha: () => clave ? d.ficha : null,
     /* Direcciones posibles de la imagen de un logro, a partir de la que Steam dio para ese logro */

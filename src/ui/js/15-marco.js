@@ -6,7 +6,9 @@ let snapT = 0, hvs = [];
 /* Al cambiar de pantalla el marco aparece ya colocado en su nuevo sitio, sin cruzar la ventana */
 function soltarMarco(){ cr = null; snapT = performance.now()+320; if (!reduce()) $('cur').animate([{opacity:0},{opacity:0, offset:.5},{opacity:1}], {duration:420, fill:'backwards'}); }
 let navT = -1e9; document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.top .nav button:not(.stb)')) navT = performance.now(); }, true);
-let sndFk = null, sndLv = null, sndChg = 0;
+let sndFk = null, sndLv = null, sndChg = 0, calla = 0;
+/* Lo próximo que haga el selector no suena. Se cuenta en fotogramas porque, con un juego delante, la interfaz está parada */
+const callarFoco = () => { calla = 24; };
 let cr = null, lastT = 0, sc = null, userT = -1e9, cm = 'row', curFixed = false;
 let indOn = false;
 function navInd(){
@@ -72,12 +74,12 @@ function chase(t){
   $('cur').classList.toggle('fila', !!fila); $('cur').classList.toggle('thin', !!ft && ft.matches('.dgi'));   /* borde fino en la lista de Biblioteca 2 */
   document.documentElement.classList.toggle('nb', !!ft && (ft===$('nbtn') || ft===$('fbtn')));
   /* Sonidos: foco que se mueve, y pantallas o menús que se abren o se cierran */
-  { const fk = ft && !fila ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.textContent||'').slice(0,16)) : '';
-    if (sndFk!==null && fk && fk!==sndFk) SND.play('nav');
+  { const fk = ft && !fila ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.dataset.a==='play' ? '' : (ft.textContent||'').slice(0,16))) : '';
+    if (calla) calla--; if (!calla && sndFk!==null && fk && fk!==sndFk) SND.play('nav');
     sndFk = fk || sndFk;
     const lv = (S.det?1:0)+(S.tro ? (!S.tall && S.from ? 2 : 1) : 0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.pmenu?1:0)+(S.tmenu?1:0)+(S.dabout && !abCierra?1:0)+(S.view==='settings'||S.view==='perfil'?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
     if (performance.now()-navT < 500) sndLv = lv;   /* cambiar de pestaña no es abrir ni retroceder */
-    if (sndLv!==null && lv!==sndLv){ SND.play(lv>sndLv ? 'open' : 'close'); sndChg = performance.now(); }
+    if (!calla && sndLv!==null && lv!==sndLv){ SND.play(lv>sndLv ? 'open' : 'close'); sndChg = performance.now(); }
     sndLv = lv; }
   /* La portada se queda agrandada si el marco está en Jugar/Instalar, Logros o los tres puntos; con cualquier otro control se encoge */
   const keepBig = !!(gen && ae.matches('[data-a="play"],[data-a="install"],[data-a="cancel"],[data-a="trophies"],[data-a="optmenu"]') && ae.closest('.actions'));

@@ -19,7 +19,8 @@ function usado(p){
 }
 function poll(){
   try{
-    if (!document.hasFocus()){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1,h:0}; bootPadHeld = true; requestAnimationFrame(poll); return; }
+    /* Con el menú encima del juego, los botones llegan por otro camino (alTecla) */
+    if (!document.hasFocus() || homeS){ pad = {l:1,r:1,u:1,d:1,a:1,b:1,x:1,y:1,o:1,L:1,R:1,h:0}; bootPadHeld = true; requestAnimationFrame(poll); return; }
     const p = padNow();
     if (p){
       if (usado(p)) ponerModo('mando', p);
