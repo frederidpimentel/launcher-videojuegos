@@ -8,6 +8,7 @@ Aplicación para Linux (Electron). Versión 0.12.0: **Beta 2**. La Beta 1 es el 
 - `npm test`: pruebas de lectura, descargas, instalación, API y tienda.
 - `npm run nativo`: compila `nativo/ayudante.c` (necesita `gcc`, `libx11-dev`, `libxfixes-dev` y `libxi-dev`).
 - `npm run deb`: compila el ayudante y genera el instalador en `dist/`.
+- `npm run prototipo`: genera en `dist-prototipo/` el prototipo web, con la misma interfaz y datos de ejemplo (`prototipo/demo.js`). Se actualiza en cada entrega.
 - F11 alterna la pantalla completa. F12 abre las herramientas de desarrollo (solo desde el código).
 
 ## Estructura

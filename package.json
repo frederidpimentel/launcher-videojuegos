@@ -12,7 +12,8 @@
     "start": "electron .",
     "test": "node --test test/*.test.js",
     "nativo": "gcc -O2 -Wall -Wextra -o nativo/ayudante nativo/ayudante.c -lX11 -lXfixes -lXi -lm",
-    "deb": "npm run nativo && electron-builder --linux deb --x64"
+    "deb": "npm run nativo && electron-builder --linux deb --x64",
+    "prototipo": "node herramientas/prototipo.js"
   },
   "devDependencies": {
     "electron": "^45.8.2",
