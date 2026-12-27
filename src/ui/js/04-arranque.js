@@ -24,7 +24,7 @@ function bootStart(mode){
   if (boot){ bootClear(); boot.el.remove(); }
   const el = document.createElement('div'); el.className = 'boot'; el.id = 'boot'; el.tabIndex = -1;
   el.setAttribute('role','dialog'); el.setAttribute('aria-label','Inicio del launcher');
-  el.innerHTML = `<div class="bbg"></div><div class="bsc"><canvas></canvas></div><svg class="bdraw" aria-hidden="true"></svg>
+  el.innerHTML = `<div class="bbg"></div><div class="bsc"></div><canvas class="bpo" aria-hidden="true"></canvas>
     <div class="bprof"><h2>¿Quién va a jugar?</h2><div class="bpfs">${PROFILES.map(q => `<button class="bpf"><i>${pface(q)}</i>${q.n}</button>`).join('')}<button class="bpf add"><i>+</i>Añadir perfil</button></div><p class="bnote" role="status"></p></div>
     <div class="bpress"><span>Pulsa cualquier botón</span></div><span class="clock bclk"></span><div class="keys bkeys">${pista(['←','→'],['dh'],'Elegir')}${pista(['Enter'],['a'],'Entrar')}${pista(['Esc'],['b'],'Volver')}</div><div class="bfr"></div>`;
   document.body.appendChild(el);
@@ -35,63 +35,45 @@ function bootStart(mode){
   if (mode==='pin'){ bootPress(); bootStage(2); boot.i = 0; bootPin(); return; }
   if (mode==='salir'){ bootPress(); return; }
   if (reduce() || (!cfg('intro') && mode!=='intro')){ bootPress(); return; }
-  /* 1. Dos estelas rectas: la izquierda entra a la altura del borde superior y la derecha a la del inferior; al llegar al centro, cada una traza media silueta del mando */
-  const NS = 'http://www.w3.org/2000/svg', sv = el.querySelector('.bdraw'), k = Math.min(.8, bootW()*.5/280), W = bootW()/2/k + 20;
-  const mk = (t, at, par) => { const e = document.createElementNS(NS, t); Object.entries(at).forEach(([n,v]) => e.setAttribute(n, v)); par.appendChild(e); return e; };
-  const root = mk('g', {transform:`translate(${bootW()/2} ${boot.el.clientHeight/2}) scale(${k}) translate(0 -${PADY})`}, sv);
-  const half = mk('path', {d:'M'+PADH, opacity:0}, root), O = half.getTotalLength(), E = W, P = E+O, D = 1700;
-  [`M${-W},-52 L${PADH}`, `M${W},34 L${PADL}`].forEach(d => {
-    const win = (x, y) => ({strokeDasharray:`${Math.max(.01, y-x)*k} ${P*2*k}`, strokeDashoffset:-x*k});   /* el trazo no escala con el dibujo: sus medidas van en píxeles */
-    const tr = mk('path', {d, 'stroke-width':3}, root), o = {duration:D, delay:300, easing:'cubic-bezier(.4,.1,.25,1)', fill:'both'}, m = E/P, T = Math.min(300, E*.5);
-    tr.animate([{...win(0,0), opacity:0},{...win(0,T), opacity:1, offset:m*T/E},{...win(E-T,E), opacity:1, offset:m},{...win(E,P), opacity:1}], o);
-  });
-  const det = mk('g', {'stroke-width':3}, root), bits = [ ['path',{d:'M-68,-24 v26 M-81,-11 h26'}], ['circle',{cx:58, cy:-3, r:5.5}], ['circle',{cx:78, cy:-19, r:5.5}] ];
-  bits.forEach(([t,at],i) => { const e = mk(t, at, det); e.style.transformBox = 'fill-box'; e.style.transformOrigin = 'center'; e.animate([{opacity:0, transform:'scale(.3)'},{opacity:1, transform:'scale(1)'}], {duration:420, delay:300+D*.88+i*90, easing:'cubic-bezier(.2,1.3,.4,1)', fill:'both'}); });
-  /* El contorno del mando se transforma en el botón */
-  bootAt(300+D+850, () => {
-    const N = 80, A = [], b = bootPill(), hw = (b.w-4)/2/k, hh = (b.h-4)/2/k, st0 = hw-hh, arc = Math.PI*hh, L = 2*st0+arc, B = [];
-    for (let i = 0; i <= N; i++){
-      const q = half.getPointAtLength(O*i/N); A.push([q.x, q.y]);
-      const u = L*i/N; B.push(u<st0 ? [u, -hh+PADY] : u<st0+arc ? [st0+Math.sin((u-st0)/hh)*hh, -Math.cos((u-st0)/hh)*hh+PADY] : [st0-(u-st0-arc), hh+PADY]);
-    }
-    [...root.children].forEach(c => { if (c!==det) c.style.display = 'none'; });
-    det.animate([{opacity:1},{opacity:0}], {duration:260, fill:'forwards'});
-    const mo = mk('path', {'stroke-width':3}, root); el.classList.add('scene');
-    let t0 = 0; const run = t => {
-      if (!boot || boot.el!==el || boot.st!==0) return;
-      if (!t0) t0 = t; const x = Math.min(1, (t-t0)/720), e = x<.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2;
-      const R = A.map((q,i) => [q[0]+(B[i][0]-q[0])*e, q[1]+(B[i][1]-q[1])*e]);
-      mo.setAttribute('d', 'M' + R.concat(R.slice(1,-1).reverse().map(q => [-q[0], q[1]])).map(q => q[0].toFixed(1)+','+q[1].toFixed(1)).join('L') + 'Z');
-      if (x<1) requestAnimationFrame(run); else bootPress();
-    };
-    requestAnimationFrame(run);
-  });
+  /* 1. Negro; una luz que se abre desde el centro; círculos desenfocados y una nube de partículas que se acerca, se abre y se reparte por la escena */
+  boot.ti = 0; bootAt(1750, () => el.classList.add('scene')); bootAt(4500, bootPress);
 }
-/* Silueta del mando: PADH es la mitad derecha (de arriba al centro a abajo al centro) y PADL la izquierda, en sentido contrario. PADY es su centro vertical. */
-const PADH = '0,-52 L64,-52 C102,-52 119,-32 127,2 C135,36 142,58 131,71 C119,84 101,75 89,56 C79,40 71,34 54,34 L0,34';
-const PADL = '0,34 L-54,34 C-71,34 -79,40 -89,56 C-101,75 -119,84 -131,71 C-142,58 -135,36 -127,2 C-119,-32 -102,-52 -64,-52 L0,-52';
-const PADY = 12;
 /* Partículas desenfocadas: dos corrientes, una desde cada lado, que ondulan y se cruzan en el centro */
 function bootDust(){
-  const el = boot.el, c = el.querySelector('.bsc canvas'), x = c.getContext('2d'), dpr = Math.min(1.5, devicePixelRatio||1);
+  const el = boot.el, c = el.querySelector('.bpo'), x = c.getContext('2d'), dpr = Math.min(1.5, devicePixelRatio||1);
   const base = AZUL.match(/[\d.]+/g).slice(0,3).map(Number), mix = q => base.map(v => Math.round(v+(255-v)*q)).join(','), COL = [mix(.35), mix(.1), mix(.65), '255,255,255'], SPR = COL.flatMap(k => [.15,.55,.85].map(h => {
     const q = document.createElement('canvas'); q.width = q.height = 64; const g = q.getContext('2d'), r = g.createRadialGradient(32,32,0,32,32,32);
     r.addColorStop(0, `rgba(${k},1)`); r.addColorStop(h, `rgba(${k},.8)`); r.addColorStop(1, `rgba(${k},0)`); g.fillStyle = r; g.fillRect(0,0,64,64); return q; }));
   const rnd = (a,b) => a+Math.random()*(b-a), gs = () => (Math.random()+Math.random()+Math.random())/1.5-1;
   const ps = Array.from({length:190}, (_,i) => { const big = Math.random()<.16; return {s:i%2 ? 1 : -1, u:Math.random(), v:rnd(.006,.02)*(big ? 1.5 : 1), o:gs(), r:big ? rnd(9,20) : rnd(1.6,6), a:big ? rnd(.12,.3) : rnd(.3,.9), p:rnd(0,6.28), w:rnd(.5,1.6), i:(Math.random()<.2 ? 3 : Math.floor(rnd(0,3)))*3 + (big ? 2 : Math.floor(rnd(0,2)))}; });
-  let last = 0;
+  /* Entrada: de dónde sale cada partícula y a qué distancia pasa. Las de cerca son mayores y se abren más */
+  ps.forEach(q => { const an = rnd(0, 6.283), z = Math.pow(Math.random(), 1.6); q.dx = Math.cos(an)*(.12+z*.6); q.dy = Math.sin(an)*(.1+z*.5); q.z = z; q.t = rnd(0, .75); });
+  const nieb = Array.from({length:9}, (_,i) => { const an = i*2.4+.6, d = .1+.36*((i*.37)%1); return {x:Math.cos(an)*d, y:Math.sin(an)*d*.75, r:.045+.055*((i*.61)%1), t:1.05+i*.06, a:.1+.12*((i*.43)%1)}; });
+  const paso = (a, b, v) => { const x = Math.max(0, Math.min(1, (v-a)/(b-a))); return x*x*(3-2*x); }, disco = document.createElement('canvas'); disco.width = disco.height = 128;
+  { const g = disco.getContext('2d'), r = g.createRadialGradient(64,64,0,64,64,64); r.addColorStop(0, `rgba(${mix(.25)},.75)`); r.addColorStop(.86, `rgba(${mix(.35)},.9)`); r.addColorStop(.93, `rgba(${mix(.6)},1)`); r.addColorStop(1, `rgba(${mix(.4)},0)`); g.fillStyle = r; g.fillRect(0,0,128,128); }
+  let last = 0, luz = 0;
   const draw = t => {
     if (!boot || boot.el!==el) return;
     const W = bootW(), H = boot.el.clientHeight, cw = Math.round(W*dpr), ch = Math.round(H*dpr), dt = last ? Math.min(.05, (t-last)/1000) : 0; last = t;
     if (c.width!==cw || c.height!==ch){ c.width = cw; c.height = ch; }
-    if (el.classList.contains('scene')){
-      x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,H); x.globalCompositeOperation = 'lighter';
+    const entra = boot.ti!==undefined && boot.ti < 6; if (entra) boot.ti += dt*(boot.st>0 ? 4 : 1);      /* si se pulsa algo antes de tiempo, termina deprisa */
+    const ti = entra ? boot.ti : 9;
+    if (entra || el.classList.contains('scene')){
+      luz = Math.min(1, luz+dt/1.3); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,H); x.globalCompositeOperation = 'lighter';
       const T = t/1000;
+      if (ti < 3.4){
+        const k = paso(.1, 1.5, ti)*(1-paso(1.7, 3.2, ti)), R = Math.hypot(W, H)*(.2+.36*paso(0, 1.9, ti)), g = x.createRadialGradient(W/2, H/2, 0, W/2, H/2, R); g.addColorStop(0, `rgba(${base.join(',')},${.42*k})`); g.addColorStop(.55, `rgba(${base.join(',')},${.24*k})`); g.addColorStop(.86, `rgba(${base.join(',')},${.07*k})`); g.addColorStop(1, `rgba(${base.join(',')},0)`); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(0,0,W,H);
+        nieb.forEach(q => { const a = q.a*paso(q.t, q.t+.45, ti)*(1-paso(q.t+.7, q.t+1.75, ti)); if (a<.003) return; const e = .75+.75*paso(q.t, q.t+2, ti), r = q.r*W*(.7+.5*e); x.globalAlpha = a; x.drawImage(disco, W/2+q.x*W*e-r, H/2+q.y*W*e-r, r*2, r*2); });
+      }
       ps.forEach(q => {
         q.u += q.v*dt; if (q.u>1.06){ q.u = -.06; q.o = gs(); }
-        const u = q.u, far = Math.abs(u-.5)*2, X = q.s>0 ? u*W : W-u*W;
-        const Y = H*(.56 - .19*Math.cos(u*3.1416) + .035*Math.sin(u*7+T*.25+q.s)) + q.o*H*(.11+.2*far) + Math.sin(T*q.w*.5+q.p)*9;
-        x.globalAlpha = q.a*(.55+.45*Math.sin(T*q.w+q.p))*(.45+.55*far); x.drawImage(SPR[q.i], X-q.r, Y-q.r, q.r*2, q.r*2);
+        const u = q.u, far = Math.abs(u-.5)*2; let X = q.s>0 ? u*W : W-u*W;
+        let Y = H*(.56 - .19*Math.cos(u*3.1416) + .035*Math.sin(u*7+T*.25+q.s)) + q.o*H*(.11+.2*far) + Math.sin(T*q.w*.5+q.p)*9, a = q.a*(.55+.45*Math.sin(T*q.w+q.p))*(.45+.55*far)*(entra ? 1 : luz), r = q.r;
+        if (ti < 5.4){
+          const e = 1-Math.pow(1-Math.max(0, Math.min(1, (ti-1.05-q.t*.5)/3)), 2.6), m = paso(2+q.t, 4.4+q.t, ti), gi = ti*.12*(1-m); const px = W/2+(q.dx*Math.cos(gi)-q.dy*Math.sin(gi))*W*e*1.15, py = H/2+(q.dy*Math.cos(gi)+q.dx*Math.sin(gi))*W*e*.8;
+          X = px+(X-px)*m; Y = py+(Y-py)*m; a = a*m+Math.min(1, q.a*1.25)*(1-m)*paso(1.05+q.t*.5, 1.6+q.t*.5, ti); r = q.r*(1+(1-m)*q.z*1.1);
+        }
+        x.globalAlpha = a; x.drawImage(SPR[q.i], X-r, Y-r, r*2, r*2);
       });
     }
     if (!reduce()) requestAnimationFrame(draw);
@@ -104,7 +86,7 @@ function bootPress(){   /* 2. Pulsa cualquier botón */
   bootStage(1); el.classList.add('scene');
   el.querySelector('.bnote').textContent = '';
   bootClock();
-  if (first){ const b = bootPill(); bootFrame(b, b.h/2, true); const d = el.querySelector('.bdraw'); d.style.opacity = 0; setTimeout(() => d.remove(), 350); } else bootPlace();
+  if (first){ const b = bootPill(); bootFrame(b, b.h/2, true); } else bootPlace();
   el.querySelector('.bfr').style.opacity = 1; el.focus({preventScroll:true});
 }
 function bootProfiles(ya){ bootStage(2); bootAyudas('Entrar','Volver'); SND.play('open'); bootPick(0, true, ya); }   /* 3. El marco rodea la foto de perfil */

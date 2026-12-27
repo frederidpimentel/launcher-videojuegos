@@ -145,11 +145,9 @@ html.boot-on .cur{visibility:hidden}
 .bsc{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease;background:radial-gradient(1100px 620px at 22% 8%,var(--glow),rgba(0,0,0,0) 70%),#000}
 .bsc::before{content:'';position:absolute;left:calc(22% - 45vw);top:0;width:90vw;height:100vh;background:linear-gradient(180deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.07) 40%,rgba(0,0,0,0) 88%),linear-gradient(180deg,var(--glow) 0%,rgba(0,0,0,0) 92%);-webkit-mask-image:conic-gradient(from 146deg at 50% -16%,transparent 0deg,#000 27deg,#000 37deg,transparent 66deg);mask-image:conic-gradient(from 146deg at 50% -16%,transparent 0deg,#000 27deg,#000 37deg,transparent 66deg);animation:bbeam 9s ease-in-out infinite}
 @keyframes bbeam{0%,100%{opacity:.5}50%{opacity:.75}}
-.bsc canvas{position:absolute;inset:0;width:100%;height:100%}
+.bpo{position:absolute;inset:0;width:100%;height:100%;transition:opacity .7s ease}
 .boot.scene .bsc{opacity:1}
 .bfr{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0;filter:drop-shadow(0 0 10px rgba(255,255,255,.6));transition:left .7s cubic-bezier(.3,.75,.25,1),top .7s cubic-bezier(.3,.75,.25,1),width .7s cubic-bezier(.3,.75,.25,1),height .7s cubic-bezier(.3,.75,.25,1),--cr .7s cubic-bezier(.3,.75,.25,1),opacity .35s ease}
-.bdraw{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 6px rgba(255,255,255,.9)) drop-shadow(0 0 22px rgba(255,255,255,.45));transition:opacity .3s ease}
-.bdraw path,.bdraw circle,.bdraw rect{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .bpress{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;min-height:52px;padding:0 60px;border-radius:999px;background:#fff;color:#0a1020;font-size:18px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .4s ease}
 .bclk{position:absolute;opacity:0;transition:opacity .6s ease}
 .bkeys{position:absolute;left:0;bottom:0;opacity:0;transition:opacity .5s ease}
@@ -168,7 +166,7 @@ html.boot-on .cur{visibility:hidden}
 .bpf.on{color:#fff}
 .bpf.on i{transform:none}
 .bnote{min-height:22px;margin:0;font-size:15px;color:#b4bfd8}
-.boot.leave .bbg,.boot.leave .bsc,.boot.leave .bprof,.boot.leave .bkeys{opacity:0}
+.boot.leave .bbg,.boot.leave .bsc,.boot.leave .bpo,.boot.leave .bprof,.boot.leave .bkeys{opacity:0}
 .boot.leave .bsc{transition-duration:.7s}
 .bfly{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;background:#f97316;color:#1a1005;font-weight:700;font-size:60px;transform-origin:0 0}
 .bfly img{width:100%;height:100%;object-fit:cover}

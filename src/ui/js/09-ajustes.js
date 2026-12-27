@@ -15,7 +15,7 @@ function panelBody(k){
     + vrow('PIN del perfil', conPin ? 'Se pide al entrar en tu perfil. Si lo olvidas, borra el archivo pin.json de la carpeta de configuración del launcher.' : 'Las cifras que quieras, para que nadie entre en tu perfil desde este PC.', conPin ? vbtn('pincambiar','Cambiar') + vbtn('pinquitar','Quitar') : vbtn('pin','Crear PIN'))
     + vrow('Preguntar quién juega al abrir','Si lo desactivas, el launcher entra directo a Juegos.', vtog('askp', cfg('askp'))); }
   if (k==='look') return `<h2>Pantalla</h2><p class="lead">Los cambios se ven al momento.</p>`
-    + vrow('Animación de entrada','Las estelas que dibujan el mando al abrir.', vbtn('intro','Ver') + vtog('intro', cfg('intro')))
+    + vrow('Animación de entrada','Luces y partículas al abrir el launcher.', vbtn('intro','Ver') + vtog('intro', cfg('intro')))
     + vrow('Fondo de pantalla', S.fondo ? S.fondo.t==='video' ? 'Vídeo. Se detiene solo cuando juegas.' : 'Imagen tuya.' : 'Una imagen o un vídeo de tu PC, detrás de toda la interfaz.', (S.fondo ? `<img class="vfon" src="${fondoImg()}" alt="">` : '') + vbtn('fondo', S.fondo ? 'Cambiar' : 'Elegir') + (S.fondo ? vbtn('sinfondo', 'Quitar') : ''))
     + (S.fondo ? vrow('Colores del fondo','La interfaz toma sus colores del fondo.', vtog('fondoCol', cfg('fondoCol'))) + vrow('Oscurecer el fondo','Para que los textos se lean bien.', vseg('fondoOsc', cfg('fondoOsc'), [['poco','Poco'],['medio','Medio'],['mucho','Mucho']])) : '')
     + vrow('Color de fondo según el juego','El resplandor toma el tono de la portada.', vtog('glowbg', cfg('glowbg')))
@@ -23,9 +23,11 @@ function panelBody(k){
     + panelCuadros()
     + vrow('Reducir animaciones','Quita transiciones y brillos en movimiento.', vtog('calm', cfg('calm')))
     + vrow('Formato de hora','', vseg('h12', cfg('h12'), [[false,'24 horas'],[true,'12 horas']]));
-  if (k==='snd') return `<h2>Sonido</h2><p class="lead">Sonidos al navegar por el launcher.</p>`
+  if (k==='snd') return `<h2>Sonido</h2><p class="lead">Sonidos y música del launcher.</p>`
     + vrow('Sonidos de la interfaz','También con la tecla M.', vtog('snd', S.snd!==false))
     + vrow('Volumen','', `<button class="vstep" data-x="vol:-10" data-k="vol-" aria-label="Bajar volumen">−</button><div class="vlev"><i style="width:${cfg('vol')}%"></i></div><span class="vval">${cfg('vol')} %</span><button class="vstep" data-x="vol:10" data-k="vol+" aria-label="Subir volumen">+</button>`)
+    + vrow('Música del menú','Suena solo en el launcher. Se detiene al abrir un juego o pasar a otra ventana.', vtog('musica', cfg('musica')))
+    + (cfg('musica') ? vrow('Volumen de la música','', `<button class="vstep" data-x="mvol:-10" data-k="mvol-" aria-label="Bajar el volumen de la música">−</button><div class="vlev"><i style="width:${cfg('musVol')}%"></i></div><span class="vval">${cfg('musVol')} %</span><button class="vstep" data-x="mvol:10" data-k="mvol+" aria-label="Subir el volumen de la música">+</button>`) : '')
     + vrow('Escuchar uno a uno','', [['nav','Navegar'],['ok','Confirmar'],['open','Abrir'],['close','Cerrar'],['play','Jugar'],['done','Descargado']].map(([v,l]) => vbtn('hear:'+v, l)).join(''));
   if (k==='pad'){ const p = padNow(); setTimeout(leerGuia, 0); return `<h2>Mando</h2><p class="lead" id="padst">${padText(p)}</p>`
     + vrow('Nombres de los botones','', vseg('pads', cfg('pads'), [['auto','Automático'],['xbox','A · B · X · Y'],['ps','✕ · ○ · □ · △']]))
@@ -133,9 +135,11 @@ function viewAct(x, el){
   if (k==='tog' && v==='enlace'){ const on = !cfg('enlace'); el.setAttribute('aria-checked', on); ponerEnlace(on).then(r => { re(); if (!r.ok) vtoast(NOENL[r.error] || NOENL.canal); else if (!on) vtoast('Integración desactivada. La interfaz local se cerrará cuando Steam se reinicie.'); }); re(); return; }
   if (k==='tog' && v==='vulkan'){ const on = el.getAttribute('aria-checked')!=='true'; el.setAttribute('aria-checked', on); ajustarSteam(on ? VUL : {enable_shader_background_processing:false}).then(re); return; }
   if (k==='enlazar'){ window.launcher.enlace('on').then(r => { re(); if (!r.ok) vtoast(NOENL[r.error] || NOENL.canal); }); return; }
+  if (k==='tog' && v==='musica'){ setCfg('musica', !cfg('musica')); musica(); re(); return; }
   if (k==='tog'){ if (v==='snd'){ S.snd = S.snd===false; save(); if (S.snd) SND.play('ok'); } else setCfg(v, !cfg(v)); el.setAttribute('aria-checked', el.getAttribute('aria-checked')!=='true'); viewGlow(); return; }
   if (k==='seg'){ const j = v.indexOf(':'), n = v.slice(0,j), q = v.slice(j+1); setCfg(n, n==='cols' ? +q : n==='h12' ? q==='true' : q); re(); return; }
   if (k==='vol'){ setCfg('vol', Math.max(0, Math.min(100, cfg('vol') + +v))); re(); return; }
+  if (k==='mvol'){ setCfg('musVol', Math.max(0, Math.min(100, cfg('musVol') + +v))); if (MUS.on) musSubir(musGan(), .15); re(); return; }
   if (k==='hear'){ SND.play(v); return; }
   if (k==='padtest'){ padTest = !padTest; padHold = 0; re(); if (padTest && !padNow()) vtoast('No detecto ningún mando. Conéctalo y pulsa uno de sus botones.'); return; }
   if (k==='pin' || k==='pincambiar' || k==='pinquitar'){ pedirPin({pin:'crear', pincambiar:'cambiar', pinquitar:'quitar'}[k]); return; }
