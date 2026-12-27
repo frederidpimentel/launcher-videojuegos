@@ -34,7 +34,9 @@ const SND = (() => {
       open:() => { [392,494,587].forEach((f,i) => { tone(f,f,i*.05,.16,.05); tone(f*3,f*3,i*.05,.04,.012); }); },
       close:() => { [587,494,392].forEach((f,i) => { tone(f,f,i*.05,.16,.045); }); },
       play:() => { [392,494,587,784,988].forEach((f,i) => { tone(f,f,i*.06,.22,.055); tone(f*3,f*3,i*.06,.04,.012); }); },
-      done:() => { [659,784,988,1319].forEach((f,i) => tone(f,f,i*.08,.3,.055)); }, tick:() => tone(784,784,0,.07,.05)
+      done:() => { [659,784,988,1319].forEach((f,i) => tone(f,f,i*.08,.3,.055)); }, tick:() => tone(784,784,0,.07,.05),
+      /* Juego completado: solo suena ahí. Una fanfarria corta que sube, un acorde abierto y un brillo al final */
+      cien:() => { [392,523,659,784].forEach((f,i) => { tone(f,f,i*.11,.34,.06); tone(f*2,f*2,i*.11,.16,.016,'triangle'); }); [523,659,784,1047].forEach(f => { tone(f,f,.52,1.5,.042); tone(f*1.003,f*1.003,.52,1.3,.018,'triangle'); }); [1568,2093,2637,3136].forEach((f,i) => tone(f,f,.7+i*.07,.7,.014)); tone(131,131,.52,1.4,.07); }
   };
   const play = (name) => {
     const fn = SONIDOS[name]; if (!on() || !fn) return;

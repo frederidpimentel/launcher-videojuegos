@@ -14,12 +14,15 @@ function renderNotif(){
   m.hidden = !S.nmenu; b.setAttribute('aria-expanded', !!S.nmenu);
   if (!S.nmenu) return;
   const baja = GAMES.filter(g => st(g.id).status==='installing'), fi = m.contains(document.activeElement) ? document.activeElement.dataset.nk : null;
-  m.innerHTML = `<div class="nh">Notificaciones<button data-a="nreadall" ${un ? '' : 'disabled'}>Marcar todo como leído</button></div>` +
+  m.innerHTML = `<div class="nh">Notificaciones<span><button data-a="nreadall" ${un ? '' : 'disabled'}>Marcar todo como leído</button><button data-a="nvaciar" ${NOTIFS.length ? '' : 'disabled'}>Vaciar</button></span></div>` +
     baja.map(g => { const x = st(g.id); return `<div class="ndl"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b>${dlLinea(g.id, x)}<i class="dlb" data-dl="${g.id}" data-fase="${x.fase||'preparando'}" style="--p:${x.progress||0}%"><b></b></i></div><button data-nc="${g.id}" data-nk="c${g.id}" ${enCancelacion(g.id) ? 'disabled' : ''}>${enCancelacion(g.id) ? 'Cancelando…' : 'Cancelar'}</button></div>`; }).join('') +
     NOTIFS.map(x => `<button class="ni ${rd.includes(x.id) ? 'rd' : ''}" data-n="${x.id}" data-nk="${x.id}"><img src="${COVERS[x.g]}" alt=""><div><b>${x.t}</b><span>${x.m} · ${x.w}</span></div><i></i></button>`).join('') +
     `<div class="nnote">${NOTIFS.length || baja.length ? '' : 'No hay notificaciones.'}</div>`;
   if (fi){ const b = m.querySelector(`[data-nk="${fi}"]`) || m.querySelector('button'); if (b) b.focus({preventScroll:true}); }
 }
+
+/* Borra todas las notificaciones del launcher. Las descargas en curso no son notificaciones: siguen a la vista */
+function vaciarAvisos(){ S.avisos = []; S.nread = []; NOTIFS.length = 0; renderNotif(); save(); }
 
 /* ===== Imágenes del usuario: portada, banner, imagen de logros y fondo de pantalla. Sin cambios, se usan las de Steam ===== */
 let covId = null, covTipo = 'portada', covNota = '';

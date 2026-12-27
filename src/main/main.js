@@ -287,15 +287,16 @@ function deSteam(t, d){
 /* Todo lo que abra Steam en segundo plano lo abre con el canal, si está activado */
 function correrSteam(cmd, ...a){ return modo.enlace && a[0] === '-silent' ? cliente.arrancar(a.slice(1)) : correr(cmd, ...a); }
 /* Avisos encima de un juego: la misma página y el mismo diseño que dentro del launcher */
-const avisos = crearLienzo({ BrowserWindow, pagina: 'app://launcher/aviso.html', tam: { an: 780, al: 200 }, anotar: registro.anotar }); let avisoT = null, avisoVa = Promise.resolve();
+const avisos = crearLienzo({ BrowserWindow, pagina: 'app://launcher/aviso.html', tam: { an: 860, al: 230 }, anotar: registro.anotar }); let avisoT = null, avisoVa = Promise.resolve();
 /* Las imágenes de los avisos se traen aquí: la interfaz no carga nada de internet */
 async function imagenAviso(u){ try { const h = new URL(u); if (h.protocol !== 'https:' || !/(^|\.)(steamstatic\.com|akamaihd\.net|steampowered\.com)$/.test(h.hostname)) return ''; const q = await net.fetch(u, { signal: AbortSignal.timeout(4000) }), b = Buffer.from(await q.arrayBuffer()), m = (q.headers.get('content-type') || '').split(';')[0]; return q.ok && /^image\/(png|jpeg|webp|gif)$/.test(m) && b.length < 6e5 ? `data:${m};base64,${b.toString('base64')}` : ''; } catch { return ''; } }
-async function avisoDeSteam(d){ const o = {}; for (const k of ['id', 'juego', 'quien', 'nombre', 'titulo', 'texto']) o[k] = String(d[k] || '').slice(0, 300); for (const k of ['tipo', 'van', 'de', 'pc', 'n']) o[k] = Number.isFinite(d[k]) ? d[k] : 0; o.hecho = d.hecho !== false; o.si = d.si !== false; o.imagen = d.imagen ? await imagenAviso(String(d.imagen)) : ''; alUi('aviso', o); }
+async function avisoDeSteam(d){ const o = {}; for (const k of ['id', 'juego', 'quien', 'nombre', 'titulo', 'texto', 'inv']) o[k] = String(d[k] || '').slice(0, 300); for (const k of ['tipo', 'van', 'de', 'pc', 'n', 'invT']) o[k] = Number.isFinite(d[k]) ? d[k] : 0; o.hecho = d.hecho !== false; o.si = d.si !== false; o.imagen = d.imagen ? await imagenAviso(String(d.imagen)) : ''; alUi('aviso', o); }
 const sobreJuego = () => !!partida.id && !!win && !win.isDestroyed() && !win.isFocused();
 /* La interfaz decide qué dice el aviso; si hay un juego delante, se dibuja encima de él. Se resuelve cuando ha desaparecido */
 const limpiaAviso = o => {
   const q = {}; for (const k of ['titulo', 'texto', 'icono', 'pila', 'imagen']) q[k] = typeof o[k] === 'string' ? o[k].slice(0, k === 'imagen' ? 9e5 : 4000) : ''; if (q.imagen && !/^(data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+|(arte|logro|amigo)\/[\w/-]+)$/.test(q.imagen)) q.imagen = '';
-  q.barra = o.barra >= 0 ? Math.min(100, +o.barra) : -1; q.ms = Math.max(1500, Math.min(12000, +o.ms || 4500)); if (o.luego && typeof o.luego === 'object') q.luego = limpiaAviso({ ...o.luego, luego: null }); return q;
+  q.pie = typeof o.pie === 'string' ? o.pie.slice(0, 80) : ''; q.clase = o.clase === 'cien' ? 'cien' : ''; q.marca = ['xbox', 'ps', 'switch'].includes(o.marca) ? o.marca : 'xbox';
+  q.barra = o.barra >= 0 ? Math.min(100, +o.barra) : -1; q.ms = Math.max(1500, Math.min(20000, +o.ms || 4500)); if (o.luego && typeof o.luego === 'object') q.luego = limpiaAviso({ ...o.luego, luego: null }); return q;
 };
 async function pintarAviso(o){
   if (!sobreJuego() || !o || typeof o !== 'object') return false; const q = limpiaAviso(o); clearTimeout(avisoT); await partida.delante();
@@ -322,6 +323,15 @@ async function enlace(que, v){
   if (!cliente.listo) return { ok: false, error: 'canal' };
   if (que === 'ajustes') return { ok: true, v: await cliente.pide('ajustes', Object.keys(DE_STEAM)) || {} };
   if (que === 'ajustar'){ const o = limpiaAjustes(v), ok = await cliente.pide('ajustar', o) === true; registro.anotar(`ajustes de Steam: ${Object.entries(o).map(([k, x]) => k + '=' + x).join(', ')}${ok ? '' : ' (no se pudo)'}`); return { ok }; }
+  if (que === 'charlas') return { ok: true, v: await cliente.pide('charlas') || null };
+  if (que === 'charla') return /^\d{17}$/.test(String(v && v.id)) ? { ok: true, v: await cliente.pide('charla', String(v.id), !!v.leida) || null } : { ok: false };
+  if (que === 'decir') return /^\d{17}$/.test(String(v && v.id)) && typeof v.texto === 'string' && v.texto.trim() ? { ok: await cliente.pide('decir', String(v.id), v.texto.trim().slice(0, 2000)) === true } : { ok: false };
+  if (que === 'invitacion'){
+    const id = String(v && v.id), app = String((v && v.app) || ''); if (!/^\d{17}$/.test(id)) return { ok: false };
+    /* El juego se abre con la invitación: se sigue igual que cuando se pulsa Jugar */
+    const abre = v.si === true && APPID.test(app) && partida.id !== app; if (abre){ colaJ = []; idJ = app; accJ = 0; partida.seguir(app, puente); await partida.preparada(); }
+    const ok = await cliente.pide('invitacion', id, +v.t || 0, v.si === true) === true; if (!ok && abre) partida.parar(); return { ok };
+  }
   if (que === 'reconectar') return { ok: await cliente.pide('reconectar') === true };
   if (que === 'licencia'){ if (!APPID.test(String(v))) return { ok: false }; const d = await cliente.evaluar(`window.__launcherPuente ? window.__launcherPuente.licencia(${+v}) : undefined`, 30000); return { ok: !!d && d.licencias.length > 0 && d.licencias.every(x => x.texto), l: d ? d.licencias : [] }; }
   if (que === 'aceptar'){ if (!v || !APPID.test(String(v.id)) || !Array.isArray(v.l)) return { ok: false }; return { ok: await cliente.pide('aceptar', +v.id, v.l.slice(0, 10).map(x => ({ id: String(x.id), version: +x.version || 0 }))) === true }; }
@@ -348,7 +358,9 @@ const puntero = on => ayudante.puntero(on && mandos.lista().length > 0);
 const alUi = (canal, d) => { if (listo && win && !win.isDestroyed()) win.webContents.send(canal, d); };
 /* En las pruebas, los mandos salen de una carpeta */
 const prueba = !app.isPackaged && process.env.LAUNCHER_MANDOS;
-const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { if (!menu.reteniendo) antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alHome: () => { if (!menu.reteniendo) home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => ayudante.mando(),
+/* Mantener el botón central acepta el aviso que se esté viendo: la interfaz decide si tiene algo que aceptar */
+const apretar = on => { alUi('home', { pulsa: on }); if (avisos.activo) avisos.ejecutar(`apretarAviso(${!!on})`); };
+const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { apretar(true); if (!menu.reteniendo) antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alSoltar: () => apretar(false), alMantener: () => { apretar(false); if (avisos.activo) avisos.ejecutar('cerrarAviso(true)'); if (!menu.reteniendo) alUi('home', { mantener: true }); }, alHome: () => { if (!menu.reteniendo) home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => ayudante.mando(),
   alCambiar: (evento, mando, lista) => {
     alUi('mandos', { evento, mando, lista }); if (partida.id && evento !== 'bateria') puntero(true);
     /* Con el juego delante lo dibuja el launcher encima; con otro programa, el escritorio */
@@ -375,12 +387,15 @@ async function abrirSobre(){
 async function quitarSobre(ms){ if (!sobre) return; sobre = false; soltadoH = Date.now(); if (!(win.isFocused() && partida.id)) menu.retener(false); await menu.fundir(0, ms); menu.ejecutar('despejar()'); if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true); }
 const traer = async () => { if (await ventanas.propia(win.getTitle()) === null) return false; await pausa(160); return win.isFocused(); };
 async function alLauncher(){ await partida.apartar({ traer }); if (!win.isFocused()){ await pausa(350); if (!win.isFocused()){ if (win.isMinimized()) win.restore(); win.focus(); } } }
+/* El negro del menú se queda puesto hasta que el launcher está delante y ha dibujado. Mientras, la ventana del juego no se ve: el escritorio
+   anima su salida y la enseñaba por encima */
+async function esconder(ir){ const v = partida.ventana; await menu.ver(v, false); try { await ir(); await pausa(260); } finally { setTimeout(() => menu.ver(v, true), 700); } }
 /* Lo que pide la interfaz: pinta (contenido del menú) · cierra (volver al juego) · ir (pasar al launcher, con un fundido a negro que tapa el cambio de ventana) */
 async function conSobre(que, v){
   if (!sobre) return false;
   if (que === 'pinta'){ if (typeof v !== 'string' || v.length > 2e6) return false; await menu.ejecutar(`ponerHome(${JSON.stringify(v)})`); if (sobre && !visto){ visto = true; await pausa(60); if (sobre) menu.fundir(256, 170); } return true; }
   if (que === 'cierra'){ guardia++; ayudante.mando(); await quitarSobre(160); return true; }
-  if (que === 'ir'){ guardia++; await menu.negro(true, 150); await alLauncher(); await pausa(140); await quitarSobre(260); return true; }
+  if (que === 'ir'){ guardia++; await menu.negro(true, 150); await esconder(alLauncher); await quitarSobre(260); return true; }
   return false;
 }
 /* Un toque del botón. En el launcher solo abre o cierra el menú; con el juego delante se dibuja encima de él */
@@ -399,7 +414,10 @@ async function home(){
 }
 /* Lo que se puede hacer con el juego abierto desde la interfaz. Al volver, un fundido tapa el momento en que el juego recupera la pantalla completa */
 async function conJuego(que){
-  if (que === 'cerrar') return partida.cerrar(); if (que !== 'volver') return false; guardia++; menu.retener(false);
+  if (que === 'cerrar') return partida.cerrar();
+  /* Del juego al launcher sin pasar por el menú, por ejemplo al aceptar un aviso */
+  if (que === 'salir'){ if (win.isFocused()) return true; if (!partida.id){ if (win.isMinimized()) win.restore(); win.focus(); return true; } guardia++; const m = await menu.preparar(''); if (m){ await menu.negro(true, 1); await menu.fundir(256, 150); } await esconder(alLauncher); if (m){ await menu.fundir(0, 240); await menu.negro(false, 1); } return true; }
+  if (que !== 'volver') return false; guardia++; menu.retener(false);
   const m = await menu.preparar(''); if (m){ await menu.negro(true, 1); await menu.fundir(256, 130); } const r = await partida.volver();
   if (m){ if (r){ await menu.llena(partida.ventana, 1600); await pausa(90); } await menu.fundir(0, 220); await menu.negro(false, 1); } if (r) ayudante.mando(); return r;
 }
@@ -563,6 +581,7 @@ app.whenReady().then(() => {
   canal('juego', conJuego); canal('volumen', v => v === undefined ? volumen.leer() : volumen.poner(v)); canal('sobre', conSobre); canal('avatar', ponerFoto); canal('seguirAviso', seguirAviso);
   canal('guia', on => on === undefined ? guia.estado() : guia.poner(!!on));
   const pin = crearPin({ archivo: datos('pin.json') }); canal('pin', (que, a, b) => que === 'hay' ? pin.hay() : que === 'probar' ? pin.probar(a) : que === 'poner' ? pin.poner(a, b) : { ok: false });
+  canal('mandos', async () => { await mandos.medir(); return mandos.lista(); });
   canal('steam', accion); canal('responder', responder); canal('enlace', enlace); canal('pintarAviso', pintarAviso);
   canal('instalacion', id => APPID.test(String(id)) ? instalador.preparar(String(id)) : null);
   canal('instalar', instalar);

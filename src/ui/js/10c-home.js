@@ -21,10 +21,10 @@ function tarjetas(){
 }
 function panelHome(){
   const t = (h, c) => `<h3>${h}</h3>${c}`;
-  if (homeP==='avisos') return t('Notificaciones', NOTIFS.slice(0,7).map(x => `<button class="ni ${(S.nread||[]).includes(x.id) ? 'rd' : ''}" data-h="aviso:${x.id}"><img src="${COVERS[x.g]}" alt=""><div><b>${x.t}</b><span>${x.m} · ${x.w}</span></div><i></i></button>`).join('') || '<p>No hay notificaciones.</p>');
-  if (homeP==='amigos') return t('Amigos', FRIENDS.filter(f => f.s!=='off').slice(0,7).map(f => `<button class="ni ${f.s==='p' ? 'fplay' : ''}" data-h="amigo:${f.id}"><span class="fa" style="background:${f.c};--fs:${f.s==='p' ? '#4ade80' : '#66c0f4'}">${f.img ? `<img src="${f.img}" alt="">` : f.n[0]}</span><div><b>${f.n}</b><span>${f.s==='p' ? 'Jugando a '+f.gn : 'En línea'}</span></div></button>`).join('') || `<p>${APIS.conectada ? 'Ahora no hay nadie en línea.' : 'Conecta tu cuenta en Ajustes › Cuenta.'}</p>`);
+  if (homeP==='avisos') return t('Notificaciones', NOTIFS.slice(0,7).map(x => `<button class="ni ${(S.nread||[]).includes(x.id) ? 'rd' : ''}" data-h="aviso:${x.id}"><img src="${COVERS[x.g]}" alt=""><div><b>${x.t}</b><span>${x.m} · ${x.w}</span></div><i></i></button>`).join('') || '<p>No hay notificaciones.</p>') + (NOTIFS.length ? '<button class="btn" data-h="vaciar">Vaciar</button>' : '');
+  if (homeP==='amigos') return panelAmigos();
   if (homeP==='sonido') return t('Sonido', !volu ? '<p>No se puede leer el volumen del sistema.</p>' : `<button class="hmv ${volu.mudo ? 'mudo' : ''}" data-h="mudo" role="slider" aria-label="Volumen" aria-valuenow="${volu.v}"><span>${volu.mudo ? 'Silenciado' : 'Volumen'}</span><b>${volu.v} %</b><i class="vlev"><i style="width:${Math.min(100, volu.v)}%"></i></i></button><p class="hmn">${pista(['←','→'],['dh'],'Subir o bajar')} ${pista(['Enter'],['a'], volu.mudo ? 'Activar' : 'Silenciar')}</p>`);
-  if (homeP==='mando') return t('Mando', (mandosL.map(m => `<div class="hmm">${hic('mando')}<b>${escA(m.nombre)}</b>${m.bat ? `<span>${m.bat.carga ? 'Cargando · ' : ''}${m.bat.pc!==null ? m.bat.pc+' %' : ''}</span>${pila(m.bat)}` : '<span>Sin datos de batería</span>'}</div>`).join('') || '<p>No hay ningún mando conectado.</p>') + '<button class="btn" data-h="ajmando">Ajustes del mando</button>');
+  if (homeP==='mando') return t('Mando', (mandosL.map(m => `<div class="hmm">${hic('mando')}<b>${escA(m.nombre)}</b>${m.bat ? `<span>${m.bat.carga ? 'Cargando · ' : ''}${m.bat.pc!==null ? m.bat.pc+' %' : ''}</span>${pila(m.bat)}` : `<span>${m.leyendo ? 'Leyendo la batería…' : 'Sin datos de batería'}</span>`}</div>`).join('') || '<p>No hay ningún mando conectado.</p>') + '<button class="btn" data-h="ajmando">Ajustes del mando</button>');
   if (homeP==='apagar') return t('¿Apagar el PC?', `<p>${enJuego ? 'Hay un juego abierto: se perderá lo que no hayas guardado.' : 'Se cerrarán todos los programas abiertos.'}</p><button class="btn" data-h="atras">Cancelar</button><button class="btn" data-h="apagarsi">Apagar</button>`);
   if (homeP==='cerrar') return t(`¿Cerrar ${(GAMES.find(x => x.id===enJuego) || NULO).title}?`, '<p>Se perderá lo que no hayas guardado.</p><button class="btn" data-h="atras">Cancelar</button><button class="btn" data-h="cerrarsi">Cerrar el juego</button>');
   return '';
@@ -34,7 +34,8 @@ function pintarHome(foco){
   const ico = {apagar:'energia'}[homeP] || homeP; e.querySelector('.hmc').innerHTML = homeP ? '' : tarjetas();
   e.querySelector('.hmb').innerHTML = barraHome().map(([q,t]) => { const un = q==='avisos' ? NOTIFS.filter(x => !(S.nread||[]).includes(x.id)).length : 0; return `<button class="hmi ${ico===q ? 'on' : ''}" data-h="${q}" aria-label="${t}">${hic(q)}${un ? `<i class="ndot">${un}</i>` : ''}<em>${t}</em></button>`; }).join('');
   e.querySelectorAll('.hmtl img').forEach(i => { i.onerror = () => i.parentNode.remove(); });
-  const p = e.querySelector('.hmp'); p.hidden = !homeP; p.innerHTML = panelHome(); e.classList.toggle('conp', !!homeP);
+  const p = e.querySelector('.hmp'); const sc = {}, tx = $('amtx') ? $('amtx').value : ''; p.querySelectorAll('[data-sc]').forEach(x => { sc[x.dataset.sc] = x.scrollTop; }); p.hidden = !homeP; p.innerHTML = panelHome(); p.classList.toggle('ancho', !!p.querySelector('.am')); e.classList.toggle('conp', !!homeP);
+  p.querySelectorAll('[data-sc]').forEach(x => { x.scrollTop = sc[x.dataset.sc] || 0; }); if (tx && $('amtx')) $('amtx').value = tx; { const c = p.querySelector('.amc.chat'); if (c && !sc.amc) c.scrollTop = c.scrollHeight; }
   if (homeP){ const b = e.querySelector('.hmi.on'); if (b){ const r = b.getBoundingClientRect(), w = p.offsetWidth; p.style.left = Math.max(24, Math.min(innerWidth-w-24, r.left+r.width/2-w/2))+'px'; } }
   e.querySelector('.hmy').innerHTML = pista(['Enter'],['a'],'Elegir') + pista(['Esc'],['b'], homeP ? 'Atrás' : enJuego && lanz ? 'Volver al juego' : 'Cerrar');
   const f = (k && [...e.querySelectorAll('[data-h]')].find(x => x.dataset.h===k)) || e.querySelector(homeP ? '.hmp button' : '.hmt') || e.querySelector('.hmi.on') || e.querySelector('.hmi'); if (f) f.focus({preventScroll:true}); espejar();
@@ -43,6 +44,8 @@ function pintarHome(foco){
 let espV = false;
 function espejar(){
   if (!homeS || espV) return; espV = true; queueMicrotask(() => { espV = false; const e = $('home'); if (!homeS || !e) return; const f = document.activeElement, c = e.cloneNode(true); if (e.contains(f)){ const i = [...e.querySelectorAll('*')].indexOf(f), q = c.querySelectorAll('*')[i]; if (q) q.classList.add('foc'); }
+    /* La copia no guarda hasta dónde se ha bajado en cada lista */
+    { const o = [...e.querySelectorAll('[data-sc]')]; [...c.querySelectorAll('[data-sc]')].forEach((x,n) => { x.dataset.y = Math.round(o[n].scrollTop); }); }
     c.dataset.pad = document.documentElement.dataset.pad || 'xbox'; if (!reduce()) c.dataset.anima = 1; window.launcher.sobre('pinta', c.outerHTML).catch(() => {}); });
 }
 const puedeHome = () => !(boot || pinMv || padTest || S.home);
@@ -72,6 +75,10 @@ async function hacerHome(x){
   if (k==='baja'){ irDesdeHome(() => { setFilter('installed'); select(v); enfocarInicio(); }); return; }
   if (k==='ajustes' || k==='ajmando'){ irDesdeHome(() => { S.sec = k==='ajmando' ? 'pad' : 'user'; if (S.view==='settings') renderView(true); else setView('settings'); vgo(document.querySelector('.vcol .on')); }); return; }
   if (k==='aviso'){ S.nread = [...new Set([...(S.nread||[]), v])]; renderNotif(); save(); pintarHome(); return; }
+  if (k==='vaciar'){ vaciarAvisos(); pintarHome('avisos'); return; }
+  if (k==='amq'){ verAmigo(v); return; } if (k==='amt'){ verAmigo(CHT.quien, v); return; } if (k==='amenv'){ enviarMensaje(); return; } if (k==='amtx') return;
+  if (k==='amesc'){ const id = CHT.quien; irDesdeHome(() => { setTimeout(() => { abrirHome(); homeP = 'amigos'; CHT.quien = id; CHT.tab = 'chat'; pintarHome('amtx'); abrirAmigos(); }, 60); }); return; }
+  if (k==='aminv'){ const [q, t, app] = v.split(':'); aceptarInvitacion(q, +t, app); return; }
   if (k==='amigo'){ irDesdeHome(() => pedirSteam('chat', v, 'Abriendo el chat en Steam…')); return; }
   if (k==='mudo'){ ponerVol('mudo'); return; }
   if (k==='apagarsi'){ if (homeS) irDesdeHome(() => energia('apagar')); else energia('apagar'); return; }
@@ -79,7 +86,8 @@ async function hacerHome(x){
   if (k==='atras'){ atrasHome(); return; }
   if (k==='sonido' && homeP!==k) volu = await window.launcher.volumen().catch(() => null);
   if (k==='energia'){ homeP = homeP==='apagar' ? '' : 'apagar'; pintarHome(homeP ? '-' : k); return; }
-  if (k==='amigos') window.launcher.amigos(); homeP = homeP===k ? '' : k; if (S.home) pintarHome(homeP ? '-' : k);
+  if (k==='mando') window.launcher.mandos().then(l => { mandosL = l; if (S.home && homeP==='mando') pintarHome(); }).catch(() => {});
+  homeP = homeP===k ? '' : k; if (S.home) pintarHome(homeP ? '-' : k); if (homeP==='amigos') abrirAmigos();
 }
 function navHome(key){
   const e = $('home'), ae = document.activeElement, dv = key==='ArrowRight' ? 1 : key==='ArrowLeft' ? -1 : 0;
@@ -88,7 +96,7 @@ function navHome(key){
   if (dv && i>=0) t = barra[(i+dv+barra.length)%barra.length];
   else if (key==='ArrowUp' && i>=0) t = e.querySelector(homeP ? '.hmp button:last-of-type' : '.hmt');
   else { const l = [...e.querySelectorAll('[data-h]')].filter(x => x.offsetParent!==null); t = cercano(l, ae, key) || (key==='ArrowDown' && i<0 ? e.querySelector('.hmi.on') || barra[0] : null); }
-  if (t){ t.focus({preventScroll:true}); SND.play('nav'); espejar(); }
+  if (t){ t.focus({preventScroll:true}); if (t.closest('[data-sc]')) t.scrollIntoView({block:'nearest'}); else if (key==='ArrowUp' || key==='ArrowDown'){ const c = ae.closest('.amd') && e.querySelector('.amc.chat'); if (c && t.closest('.hmi')) c.scrollTop = c.scrollHeight; } SND.play('nav'); espejar(); }
 }
 /* Con el juego delante, o detrás del launcher, src/main retiene el mando y manda aquí cada botón: a b x y L R o, y l r u d para la dirección */
 const manoR = {}; let repR = 0, manoV = false;
@@ -102,10 +110,12 @@ window.launcher.alTecla(({k, v}) => { manoR[k] = v; manoV = true; ponerModo('man
 document.addEventListener('click', e => { const b = S.home && e.target.closest && e.target.closest('#home [data-h]'); if (b){ e.stopImmediatePropagation(); SND.play('ok'); hacerHome(b.dataset.h); } else if (S.home && e.target.closest('#home')) { e.stopImmediatePropagation(); if (e.target.closest('.hms')) atrasHome(); } }, true);
 window.addEventListener('keydown', e => {
   if (!S.home || e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key)) return; e.stopImmediatePropagation();
+  if (e.target.id==='amtx' && !['ArrowUp','ArrowDown','Escape','Tab'].includes(e.key)){ if (e.key==='Enter' && !e.isComposing){ e.preventDefault(); enviarMensaje(); } return; }
   if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 85) return; lastMv = e.timeStamp; navHome(e.key); }
   else if (e.key==='Escape' || e.key==='Backspace'){ e.preventDefault(); atrasHome(); } else if (e.key==='h' || e.key==='H'){ e.preventDefault(); cerrarHome(); } else if (e.key==='Tab') e.preventDefault();
 }, true);
-window.launcher.alHome(({juego, foto, sobre}) => { ponerModo('mando'); if (juego && GAMES.some(g => g.id===juego)){ enJuego = juego; if (S.home) quitarHome(); if (!lanz) lanzar(juego, true); abrirHome({foto, sobre}); } else if (S.home) cerrarHome(); else abrirHome(); });
+window.launcher.alHome(({juego, foto, sobre, pulsa, mantener}) => {
+  if (pulsa!==undefined){ apretarAviso(pulsa); return; } if (mantener){ aceptarAviso(); return; } ponerModo('mando'); if (juego && GAMES.some(g => g.id===juego)){ enJuego = juego; if (S.home) quitarHome(); if (!lanz) lanzar(juego, true); abrirHome({foto, sobre}); } else if (S.home) cerrarHome(); else abrirHome(); });
 
 /* ===== Avisos del mando =====
    Al conectarlo: su nombre y, en el mismo aviso, la batería en cuanto se conoce. Mientras se usa: solo la batería, una vez al bajar de cada escalón. */
@@ -118,7 +128,7 @@ const avisoBat = (m, o) => m.bat.n ? mandoA(bateriaTxt(m), {pila:pila(m.bat), so
 const porVer = new Map();
 function avisoMando(evento, m){
   const id = 'mando:'+m.id, con = () => avisoBajo(mandoA(m.nombre, {id, texto:'Conectado', luego:m.bat ? avisoBat(m) : null})), espera = porVer.get(id);
-  if (evento==='conectado'){ if (m.bat && !m.bat.n && !m.bat.carga) porVer.set(id, setTimeout(() => { porVer.delete(id); con(); }, 2600)); else con(); }
+  if (evento==='conectado'){ if (m.poca || (m.bat && !m.bat.n && !m.bat.carga)) porVer.set(id, setTimeout(() => { porVer.delete(id); con(); }, 2600)); else con(); }
   else if (evento==='bateria'){ if (m.primera) seguirEnCola(id, avisoBat(m)); } else if (evento==='nivel') avisoBajo(avisoBat(m));
   else if (evento==='desconectado'){
     clearTimeout(espera); porVer.delete(id); if (!m.agotado){ quitarDeCola(id); avisoBajo(mandoA(m.nombre, {texto:'Desconectado', son:'close'})); return; }

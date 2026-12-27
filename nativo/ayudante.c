@@ -154,15 +154,17 @@ static void leer(Pad *p, int habla){
    Órdenes: una letra y sus enteros de 32 bits.
      M x y ancho alto [ventana]  la coloca (sobre esa ventana, si se da; con ancho 0, toda la pantalla) · P x y ancho alto + píxeles BGRA (color ya multiplicado por alfa)
      N color nivel(0…256) ms   funde los píxeles con ese color liso · F opacidad(0…256) ms   se desvanece hasta ahí
+     O ventana 0|1  deja de verse (sin cerrarla ni quitarle el foco) o vuelve a verse
      L ventana ms  espera a que esa ventana ocupe toda la pantalla · G 1|0   retiene o suelta los mandos · Q   termina
    Respuestas: «lienzo ancho alto», «lleno 1|0», «quieto» (acabó de desvanecerse), «liso» (acabó de fundirse), «mandos n», y las letras de los botones */
 static int lienzo(const char *dir){
   Display *d = XOpenDisplay(NULL); if (!d) return 2; XSetErrorHandler(nada); int sc = DefaultScreen(d), W = DisplayWidth(d, sc), H = DisplayHeight(d, sc); Window raiz = RootWindow(d, sc), w = 0, h; XVisualInfo vi; if (!XMatchVisualInfo(d, sc, 32, TrueColor, &vi)) return 4;
   int an = 0, al = 0, k = 0, k0 = 0, k1 = 0, l = 0, l0 = 0, l1 = 0, suelta = 0; uint32_t color = 0xff000000u; double t0 = 0, dur = 0, tN = 0, durN = 0, tS = 0, tL = 0, tQ = 0; Window vL = 0; uint32_t *im = NULL, *f = NULL; XImage *xi = NULL; GC g = 0;
-  uint8_t cab[32]; size_t lc = 0, falta = 0, van = 0; int32_t *A = (int32_t *)(cab + 4); int px = 0, py = 0, pa = 0, pl = 0; uint8_t *fila = NULL; size_t capF = 0;
+  uint8_t cab[32]; size_t lc = 0, falta = 0, van = 0; int32_t *A = (int32_t *)(cab + 4); int px = 0, py = 0, pa = 0, pl = 0; uint8_t *fila = NULL; size_t capF = 0; Pixmap bp = 0; Window vO = 0; Atom opac = XInternAtom(d, "_NET_WM_WINDOW_OPACITY", False);
   signal(SIGPIPE, SIG_IGN); fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
   #define MEZ(c, k) (((((c) & 0xff00ffu) * (uint32_t)(k) >> 8) & 0xff00ffu) | ((((c) >> 8 & 0xff00ffu) * (uint32_t)(k)) & 0xff00ff00u))
-  #define PINTA(x, y, a, b) do { if (w && f && (k > 0 || dur > 0)){ for (int j = (y); j < (y) + (b); j++){ uint32_t *o = f + (size_t)j * an, *q = im + (size_t)j * an; for (int i = (x); i < (x) + (a); i++){ uint32_t c = q[i]; if (l) c = l > 255 ? color : MEZ(c, 256 - l) + MEZ(color, l); if (k < 256) c = MEZ(c, k); o[i] = c; } } XPutImage(d, w, g, xi, (x), (y), (x), (y), (a), (b)); } } while (0)
+  /* Se monta en un mapa aparte y se copia de una vez: así nunca se ve a medio dibujar. El color liso no necesita mandar píxeles */
+  #define PINTA(x, y, a, b) do { if (w && f && (k > 0 || dur > 0)){ if (l > 255 && k > 255){ XSetForeground(d, g, color); XFillRectangle(d, w, g, (x), (y), (a), (b)); } else { for (int j = (y); j < (y) + (b); j++){ uint32_t *o = f + (size_t)j * an, *q = im + (size_t)j * an; for (int i = (x); i < (x) + (a); i++){ uint32_t c = q[i]; if (l) c = l > 255 ? color : MEZ(c, 256 - l) + MEZ(color, l); if (k < 256) c = MEZ(c, k); o[i] = c; } } XPutImage(d, bp, g, xi, (x), (y), (x), (y), (a), (b)); XCopyArea(d, bp, w, g, (x), (y), (a), (b), (x), (y)); } } } while (0)
   for (;;){
     double t = ahora(); int ms = -1;
     if (durN > 0){ double q = (t - tN) / durN; if (q >= 1) q = 1; int n = l0 + (int)lround((l1 - l0) * q); if (n != l){ l = n; if (!(dur > 0)) PINTA(0, 0, an, al); } if (q >= 1){ durN = 0; printf("liso\n"); fflush(stdout); } ms = 12; }
@@ -196,12 +198,13 @@ static int lienzo(const char *dir){
             Atom t1 = XInternAtom(d, "_NET_WM_WINDOW_TYPE_NOTIFICATION", False); XChangeProperty(d, w, XInternAtom(d, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32, PropModeReplace, (unsigned char *)&t1, 1); XStoreName(d, w, dir[0] == '-' ? "Aviso del launcher" : "Menú del launcher");
             XserverRegion nadie = XFixesCreateRegion(d, NULL, 0); XFixesSetWindowShapeRegion(d, w, ShapeInput, 0, 0, nadie); g = XCreateGC(d, w, 0, NULL);
           } else XMoveResizeWindow(d, w, x, y, a, b);
-          if (a != an || b != al){ if (xi){ xi->data = NULL; XDestroyImage(xi); } free(im); free(f); an = a; al = b; im = calloc((size_t)an * al, 4); f = calloc((size_t)an * al, 4); if (!im || !f) goto fin; xi = XCreateImage(d, vi.visual, 32, ZPixmap, 0, (char *)f, an, al, 32, 0); }
+          if (a != an || b != al){ if (xi){ xi->data = NULL; XDestroyImage(xi); } free(im); free(f); if (bp) XFreePixmap(d, bp); an = a; al = b; bp = XCreatePixmap(d, w, an, al, 32); im = calloc((size_t)an * al, 4); f = calloc((size_t)an * al, 4); if (!im || !f) goto fin; xi = XCreateImage(d, vi.visual, 32, ZPixmap, 0, (char *)f, an, al, 32, 0); }
           PINTA(0, 0, an, al); printf("lienzo %d %d\n", an, al); fflush(stdout); break; }
         case 'P': { px = A[0]; py = A[1]; pa = A[2]; pl = A[3]; if (pa < 1 || pl < 1 || pa > 8000 || pl > 8000) goto fin; falta = (size_t)pa * pl * 4; van = 0; if (falta > capF){ free(fila); fila = malloc(capF = falta); if (!fila) goto fin; } break; }
         case 'N': color = 0xff000000u | (uint32_t)A[0]; l0 = l; l1 = A[1] < 0 ? 0 : A[1] > 256 ? 256 : A[1]; tN = ahora(); durN = A[2] > 0 ? A[2] : 1; break;
         case 'F': if (w && A[0] > 0){ XMapRaised(d, w); PINTA(0, 0, an, al); } k0 = k; k1 = A[0] < 0 ? 0 : A[0] > 256 ? 256 : A[0]; t0 = ahora(); dur = A[1] > 0 ? A[1] : 1; break;
         case 'L': vL = (uint32_t)A[0]; tL = ahora() + A[1]; tQ = 0; if (!vL){ printf("lleno 0\n"); fflush(stdout); } break;
+        case 'O': vO = (uint32_t)A[0]; if (vO && !A[1]){ unsigned long z = 0; XChangeProperty(d, vO, opac, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&z, 1); } else if (vO){ XDeleteProperty(d, vO, opac); vO = 0; } XSync(d, False); printf("visto\n"); fflush(stdout); break;
         case 'G': if (A[0]){ if (suelta){ soltar(); suelta = 0; } if (!np) retener(dir); printf("mandos %d\n", np); fflush(stdout); } else if (np){ suelta = 1; tS = ahora(); } break;
         case 'Q': goto fin;
         default: goto fin;
@@ -209,6 +212,7 @@ static int lienzo(const char *dir){
     }
   }
 fin:
+  if (vO) XDeleteProperty(d, vO, opac);
   soltar(); if (w) XDestroyWindow(d, w); XCloseDisplay(d); return 0;
 }
 

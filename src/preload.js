@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('launcher', {
   guia: on => ipcRenderer.invoke('guia', on),
   pin: (que, a, b) => ipcRenderer.invoke('pin', que, a, b),
   alHome: f => { ipcRenderer.on('home', (_, x) => f(x)); },
+  mandos: () => ipcRenderer.invoke('mandos'),
   alMandos: f => { ipcRenderer.on('mandos', (_, x) => f(x)); },
   alJugar: f => { ipcRenderer.on('juego', (_, x) => f(x)); },
   alCambiar: f => { ipcRenderer.on('biblioteca', (_, p) => f(p)); }

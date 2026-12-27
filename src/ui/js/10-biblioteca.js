@@ -335,6 +335,7 @@ function act(a){
   if (a==='friends'){ S.fmenu = !S.fmenu; if (S.fmenu) window.launcher.amigos(); if (S.nmenu){ S.nmenu = false; renderNotif(); } renderFriends(); return; }
   if (S.fmenu){ S.fmenu = false; renderFriends(); }
   if (a==='notif'){ S.nmenu = !S.nmenu; renderNotif(); return; }
+  if (a==='nvaciar'){ vaciarAvisos(); const b = $('notifm').querySelector('button:not(:disabled)') || $('nbtn'); b.focus({preventScroll:true}); return; }
   if (a==='nreadall'){ S.nread = NOTIFS.map(x => x.id); renderNotif(); save(); return; }
   if (a==='covermias'){ misImagenes(); return; }
   if (a==='cover'){ openCover(current().id); return; }

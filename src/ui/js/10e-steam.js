@@ -8,7 +8,7 @@ async function seguirEnCola(id, o){
   if (avisando && avisando.id===id && !avisando.luego){ avisando.luego = o; if (seguirAviso(limpioA(o)) || await window.launcher.seguirAviso(limpioA(o)).catch(() => false)) return; } avisoBajo(o);
 }
 function quitarDeCola(id){ for (let i = colaA.length; i--;) if (colaA[i].id===id) colaA.splice(i, 1); }
-const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
+const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, clase:o.clase || '', pie:o.pie || '', marca:document.documentElement.dataset.pad || 'xbox', ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
 async function siguienteAviso(){
   const o = colaA.shift(); if (!o){ avisando = null; return; } avisando = o; SND.play(o.son || 'open'); const q = limpioA(o);
   if (!await window.launcher.pintarAviso(q).catch(() => false)){
@@ -16,6 +16,9 @@ async function siguienteAviso(){
   }
   siguienteAviso();
 }
+/* Mantener el botón central, o pulsar el aviso con el ratón, hace lo que ofrece */
+function aceptarAviso(){ const o = avisando; if (!o || !o.man || o.hecho) return; o.hecho = true; cerrarAviso(true); SND.play('ok'); o.man(); }
+document.addEventListener('click', e => { if (avisando && avisando.man && e.target.closest && e.target.closest('#mtoast')){ e.stopImmediatePropagation(); aceptarAviso(); } }, true);
 const AI = d => `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const ICA = {campana:HI.avisos, gente:HI.amigos, nube:'M7 18.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.3A3.9 3.9 0 0 1 17.5 18.5zM12 10.5v3.2M12 16.1v.1', disco:'M4 6.5h16v11H4zM4 13h16M7.5 15.3v.1', foto:'M4 7.5h3.5l1.5-2h6l1.5 2H20v11H4zM12 9.7a3.1 3.1 0 1 0 0 6.2a3.1 3.1 0 1 0 0-6.2z', reloj:'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2', regalo:'M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C9 7.5 7.5 6.5 7.5 5S10 3 12 7.5C14 3 16.5 3.5 16.5 5S15 7.5 12 7.5z', video:'M3.5 6.5h12v11h-12zM15.5 10.5l5-3v9l-5-3z', etiqueta:'M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5zM8 8v.1'};
 /* Imagen de un logro según los datos del launcher, por si Steam no manda la suya */
@@ -31,7 +34,8 @@ function avisoSteam(d){
     case 5: return d.hecho && !(d.de>0 && d.van<d.de) ? A('Logro desbloqueado', d.nombre || d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), son:'done', ms:6000}) : A(d.nombre || 'Progreso de un logro', d.de>0 ? `${d.van} de ${d.de}` : d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), barra:d.de>0 ? Math.round(d.van*100/d.de) : -1});
     case 6: return A('Batería del PC baja', d.pc>=0 ? `Queda un ${Math.round(d.pc*(d.pc<=1 ? 100 : 1))} %. Conéctalo pronto.` : 'Conéctalo pronto.', 'reloj', {son:'close', ms:7000});
     case 7: return A('Actualización de Steam', 'Se instalará la próxima vez que Steam se reinicie.', 'campana');
-    case 8: case 9: return A(quien, d.texto || 'Te ha enviado un mensaje', 'gente', {imagen:cara, ms:6000});
+    case 8: if (d.inv && st(d.inv).status==='installed') return A(quien, `Te invita a jugar a ${j}`, 'gente', {imagen:cara, ms:15000, pie:'para aceptar', man:() => aceptarInvitacion(d.quien, d.invT, d.inv)}); if (d.inv) return A(quien, `Te invita a jugar a ${j}, que no tienes instalado`, 'gente', {imagen:cara, ms:8000});
+    case 9: return A(quien, d.texto || 'Te ha enviado un mensaje', 'gente', {imagen:cara, ms:6000});
     case 2: case 10: return A('Solicitud de amistad', d.n>1 ? `Tienes ${d.n} solicitudes nuevas` : 'Tienes una solicitud nueva', 'gente');
     case 12: return A('Grupo familiar', `Alguien de tu familia quiere jugar. ${j} se cerrará en ${pl(min(d.n),'minuto','minutos')}.`, 'reloj', {ms:9000, son:'close'});
     case 14: return A('Captura guardada', j==='El juego' ? '' : j, 'foto');
@@ -65,7 +69,7 @@ function avisoSteam(d){
     default: return d.titulo || d.texto ? A(d.titulo || 'Steam', d.texto, 'campana') : null;
   }
 }
-window.launcher.alAviso(d => { const o = avisoSteam(d); if (o) avisoBajo(o); });
+window.launcher.alAviso(d => { const o = avisoSteam(d); if (o) avisoBajo(o); if (d.tipo===5 && d.hecho && !(d.de>0 && d.van<d.de)) marcarLogro(d.id, d.nombre); });
 
 /* ===== Conexión con Steam: con ella, sus preguntas y avisos salen aquí ===== */
 let enlaceE = 'no', ajustesS = null;

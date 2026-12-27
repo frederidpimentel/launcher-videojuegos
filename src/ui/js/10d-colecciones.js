@@ -36,5 +36,6 @@ document.addEventListener('click', e => {
 function empezarJuego(id){
   const g = GAMES.find(x => x.id===id); if (!g || lanz || abriendo===id || performance.now()-lanzT < 2500) return;
   lanzT = performance.now(); prepararLanzamiento(id); (S.played = S.played || {})[id] = 1; save(); abriendo = id; decirLanz(ENL[enlaceE] || `Iniciando ${g.title}…`);
-  window.launcher.steam('jugar', id).then(ok => { if (!ok){ abriendo = ''; decirLanz(''); vtoast('No se pudo abrir Steam. Comprueba que esté instalado.'); } });
+  const inv = invPend && invPend.app===id ? invPend : null; invPend = null;
+  (inv ? window.launcher.enlace('invitacion', {id:inv.quien, t:inv.t, si:true, app:id}).then(r => r.ok) : window.launcher.steam('jugar', id)).then(ok => { if (!ok){ abriendo = ''; decirLanz(''); vtoast(inv ? 'La invitación ya no es válida.' : 'No se pudo abrir Steam. Comprueba que esté instalado.'); } });
 }

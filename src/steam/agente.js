@@ -35,7 +35,7 @@
        Solo llegan aquí los que Steam iba a enseñar, así que se respeta lo que el usuario tenga elegido en Steam. */
     avisos(){
       const s = window.NotificationStore, ver = s.BShowToast, son = s.ChooseSound; if (typeof ver !== 'function') throw 0;
-      s.BShowToast = function(q, n){ const r = ver.apply(this, arguments); if (!vivo()) return r; if (r) try { di('aviso', avisoDe(n)); } catch { di('aviso', { tipo: n && n.eType }); } return false; };
+      s.BShowToast = function(q, n){ const r = ver.apply(this, arguments); if (!vivo()) return r; if (r) try { const a = avisoDe(n); if (a.tipo === 8) setTimeout(() => di('aviso', conInvitacion(a)), 250); else di('aviso', a); } catch { di('aviso', { tipo: n && n.eType }); } return false; };
       if (typeof son === 'function') s.ChooseSound = function(){ return vivo() ? null : son.apply(this, arguments); };
       if (s.BShowToast === ver) throw 0; bajas.push(() => { delete s.BShowToast; if (s.BShowToast !== ver) s.BShowToast = ver; if (son){ delete s.ChooseSound; if (s.ChooseSound !== son) s.ChooseSound = son; } });
     },
@@ -99,6 +99,18 @@
     return { tipo: n.eType, id: app ? t(app) : '', juego: f ? t(f.display_name) : '', quien: t(quien), nombre: t(o.name || o.game_name || o.machine || o.sender_name || o.hostname), titulo: t(o.title), texto: t(o.body || o.description), imagen: t(o.image_url), hecho: o.achieved !== false, van: +o.current_progress || 0, de: +o.max_progress || 0, pc: +(o.pct_remaining ?? -1), n: +(o.new_invite_count || o.new_item_count || o.playtime_remaining || o.seconds_remaining || 0), si: o.connected !== false };
   }
 
+  /* ===== Amigos: el chat y las invitaciones de la propia interfaz de Steam ===== */
+  const CH = () => window.g_FriendsUIApp.ChatStore, cuenta = id => Number(BigInt(id) & 0xffffffffn), largo = a => String(BigInt(a) + 76561197960265728n);
+  /* Los mensajes llevan etiquetas de Steam ([url], [emoticon]…): aquí se quedan en texto */
+  function llano(t){
+    t = String(t || ''); const i = t.match(/\[(?:game|lobby)invite[^\]]*?appid="?(\d+)/i);
+    const x = t.replace(/\[(game|lobby)invite[^\]]*\](?:[^[]*\[\/\1invite\])?/gi, '').replace(/\[emoticon\]([^[]*)\[\/emoticon\]/gi, ':$1:').replace(/\[sticker[^\]]*\](?:[^[]*\[\/sticker\])?/gi, '(sticker)').replace(/\[img[^\]]*\](?:[^[]*\[\/img\])?/gi, '(imagen)').replace(/(^|[^\\])\[\/?[a-z][^\]]*\]/gi, '$1').replace(/^\[\/?[a-z][^\]]*\]/i, '').replace(/\\\[/g, '[').trim();
+    return { x: x.slice(0, 1500), inv: i ? i[1] : '' };
+  }
+  const invitacionesDe = a => { const m = CH().GameInviteStore.m_mapGameInvites.get(a); return m ? [...m.values()].filter(i => !i.remoteplayString) : []; };
+  const inviteA = i => { const f = ficha(i.appID); return { app: String(i.appID), t: i.rtTimestamp, juego: f ? String(f.display_name || '') : '', vale: !i.bDismissed && !i.bAccepted && !i.bOld, hecha: !!i.bAccepted }; };
+  /* Steam registra la invitación al recibir el mensaje; el aviso trae solo su texto */
+  function conInvitacion(a){ try { const l = llano(a.texto), i = invitacionesDe(cuenta(a.quien)).map(inviteA).filter(q => q.vale && Date.now() / 1000 - q.t < 120).sort((p, q) => q.t - p.t)[0]; a.texto = l.x; if (i){ a.inv = i.app; a.invT = i.t; a.id = i.app; a.juego = i.juego || a.juego; } } catch { /* aviso normal */ } return a; }
   /* ===== Lo que puede pedir el launcher ===== */
   const P = {
     partes, vivo: () => { visto = Date.now(); return true; }, conexion,
@@ -117,6 +129,17 @@
     desinstalar: id => { C.Installs.OpenUninstallWizard([+id], '0', true); return true; },
     ajustes: l => { const o = {}, c = window.settingsStore.clientSettings; for (const k of l) o[k] = c[k]; return o; },
     ajustar: async o => { for (const k in o) if (window.settingsStore.clientSettings[k] !== o[k]) await window.settingsStore.GetClientSetting(k)[1](o[k]); return true; },
+    /* Con quién se ha hablado, lo que queda por leer y las invitaciones a jugar. null: esta versión de Steam no lo ofrece */
+    charlas: () => { try {
+      const c = CH(), o = {}, de = a => o[a] = o[a] || { sin: 0, ult: 0, inv: [] }; for (const h of c.FriendChatStore.m_rgFriendChats) Object.assign(de(h.accountid_partner), { sin: h.unread_message_count || 0, ult: h.time_last_message || 0 });
+      for (const a of c.GameInviteStore.m_mapGameInvites.keys()) de(a).inv = invitacionesDe(a).map(inviteA).sort((p, q) => q.t - p.t).slice(0, 8); return Object.fromEntries(Object.entries(o).map(([a, v]) => [largo(a), v]));
+    } catch { return null; } },
+    charla: async (id, leida) => { try {
+      const a = cuenta(id), h = CH().FriendChatStore.GetFriendChat(a, true); await espera(Promise.resolve(h.LoadChatLogs()), 4000); if (leida) h.OnActivate();
+      return [...h.chat_messages].slice(-80).map(m => ({ yo: m.unAccountID !== a, t: m.rtTimestamp, ...llano(m.strMessage) })).filter(m => m.x || m.inv);
+    } catch { return null; } },
+    decir: async (id, texto) => { try { await espera(CH().FriendChatStore.GetFriendChat(cuenta(id), true).SendChatMessage(String(texto).replace(/\[/g, '\\[')), 8000); return true; } catch { return false; } },
+    invitacion: (id, t, si) => { try { const l = invitacionesDe(cuenta(id)).filter(q => !q.bAccepted && !q.bDismissed && !q.bOld), i = l.find(q => q.rtTimestamp === t) || (si && l.sort((p, q) => q.rtTimestamp - p.rtTimestamp)[0]); if (!i) return false; if (si) i.AcceptGameInvite(); else i.DismissInvite(); return true; } catch { return false; } },
     fin: () => { clearInterval(reloj); visto = 0; P.soltar(); bajas.splice(0).forEach(f => { try { f(); } catch { /* ya no está */ } }); if (window.__launcherPuente === P) delete window.__launcherPuente; return true; }
   };
   reloj = setInterval(() => { if (!vivo()) P.fin(); }, 3000); window.__launcherPuente = P; return 'si';

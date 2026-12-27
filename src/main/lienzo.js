@@ -48,6 +48,8 @@ function crearLienzo({ BrowserWindow, pagina, tam = null, mandos = '-', anotar =
     preparar: (ventana, abajo) => { const p = cola.then(() => preparar(parseInt(ventana, 16) || 0, abajo)).catch(e => { anotar('lienzo: ' + e.message); return null; }); cola = p; return p; },
     ejecutar: js => v && !v.isDestroyed() ? v.webContents.executeJavaScript(js).catch(() => undefined) : Promise.resolve(undefined),
     fundir: (hasta, ms) => pide(orden('F', hasta, ms), 'quieto', ms + 1500), negro: (on, ms) => pide(orden('N', 0, on ? 256 : 0, ms), 'liso', ms + 1500),
+    /* Esconde del todo la ventana del juego mientras el escritorio la minimiza, para que no se vea su animación, y la deja como estaba */
+    ver: (ventana, si) => { const n = parseInt(ventana, 16) || 0; return n && c ? pide(orden('O', n, si ? 1 : 0), 'visto', 800) : Promise.resolve(null); },
     /* Espera a que esa ventana ocupe toda la pantalla y se quede quieta */
     llena: async (ventana, ms) => ((await pide(orden('L', parseInt(ventana, 16) || 0, ms), 'lleno', ms + 1000)) || [0])[0] === 1,
     /* Devuelve cuántos mandos retiene */

@@ -49,12 +49,12 @@ async function bateriaBt(uniq, correr = pide){
   return deBluez(await correr('gdbus', ['call', '--system', '--dest', 'org.bluez', '--object-path', '/', '--method', 'org.freedesktop.DBus.ObjectManager.GetManagedObjects']), uniq) || deUpower(await correr('upower', ['--dump']), uniq);
 }
 
-/* alHome(): toque del botón central · alPulsar(): el mismo botón, en cuanto baja · alUsar(): se ha pulsado algo
+/* alHome(): toque del botón central · alPulsar() y alSoltar(): el mismo botón, al bajar y al subir · alMantener(): se ha dejado pulsado · alUsar(): se ha pulsado algo
    alCambiar(evento, mando, lista): 'conectado' · 'desconectado' (con agotado: true si se quedó sin batería) · 'bateria' (se conoce o cambia;
    primera: true si es la primera vez que se sabe) · 'nivel' (ha bajado de escalón mientras se usa: 2, 1 o 0 rayas) */
-function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = () => {}, alPulsar = () => {}, alUsar = () => {}, alCambiar = () => {}, anotar = () => {}, paso = 35, repaso = 2000, largo = 900, cada = 30000, externa = bateriaBt } = {}){
+function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = () => {}, alPulsar = () => {}, alSoltar = () => {}, alMantener = () => {}, alUsar = () => {}, alCambiar = () => {}, anotar = () => {}, paso = 35, repaso = 2000, largo = 800, cada = 30000, dudoso = 20000, seguido = 700, externa = bateriaBt } = {}){
   const abiertos = new Map(), ultimas = new Map(); let reloj = null, buscar = null, vigia = null, primera = true, usoT = 0, bat = 0, pronto = null;
-  const publico = m => ({ id: m.id, nombre: m.nombre, marca: m.v === '054c' ? 'ps' : m.v === '057e' ? 'switch' : 'xbox', bat: m.bat, boton: m.fd !== null });
+  const publico = m => ({ id: m.id, nombre: m.nombre, poca: !m.bat && (bateria(m.dir) || {}).n === 0, marca: m.v === '054c' ? 'ps' : m.v === '057e' ? 'switch' : 'xbox', bat: m.bat, leyendo: !m.bat && Date.now() - m.t < dudoso + 5000, boton: m.fd !== null });
   const lista = () => [...abiertos.values()].map(publico);
   function repasar(){
     let l = []; try { l = fs.readdirSync(sys).filter(x => /^event\d+$/.test(x)); } catch { return; }
@@ -64,21 +64,31 @@ function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = ()
       const d = path.join(sys, k, 'device'); if (!tiene(lee(path.join(d, 'capabilities/key')), BOTON)) continue;
       const v = lee(path.join(d, 'id/vendor')).toLowerCase(), p = lee(path.join(d, 'id/product')).toLowerCase(); let dir = d; try { dir = fs.realpathSync(d); } catch { /* tal cual */ }
       if (v === '28de' && p === '11ff') continue;                                    /* el mando virtual que crea Steam repite lo que hace el de verdad */
-      const uniq = lee(path.join(d, 'uniq')), m = { id: k, v, p, dir, uniq, nombre: nombreDe(v, p, lee(path.join(d, 'name'))), fd: null, bat: bateria(dir), abajo: 0, nivel: null, intentos: 0, t: Date.now(), prueba: 0 };
-      abiertos.set(k, m); abrir(k, m); if (m.bat) m.nivel = m.bat.n; anotar(`mando: ${m.nombre} (${v}:${p})${m.bat ? ` · batería ${m.bat.pc ?? m.bat.n + '/3'}` : ''}${m.fd === null ? ' · sin acceso a sus botones' : ''}`);
-      if (!primera) alCambiar('conectado', publico(m), lista()); if (!m.bat) insistir(m);
+      const uniq = lee(path.join(d, 'uniq')), m = { id: k, v, p, dir, uniq, nombre: nombreDe(v, p, lee(path.join(d, 'name'))), fd: null, bat: null, abajo: 0, nivel: null, intentos: 0, t: Date.now(), prueba: 0 };
+      abiertos.set(k, m); abrir(k, m); anotar(`mando: ${m.nombre} (${v}:${p})${m.fd === null ? ' · sin acceso a sus botones' : ''}`);
+      if (!primera) alCambiar('conectado', publico(m), lista()); confirmar(m);
     }
-    primera = false; if (Date.now() - bat > cada){ bat = Date.now(); for (const m of abiertos.values()) medir(m).catch(() => {}); }
+    primera = false; if (Date.now() - bat > cada){ bat = Date.now(); for (const m of abiertos.values()) if (m.bat) medir(m).catch(() => {}); }
   }
   const viva = m => abiertos.get(m.id) === m;
-  async function medir(m){ const b = bateria(m.dir) || await externa(m.uniq); if (b && viva(m)) nueva(m, b); return !!b; }
-  /* Recién conectado, el mando tarda un momento en decir cuánta batería tiene */
-  async function insistir(m){ for (const ms of [250, 400, 600, 900, 1500, 2500, 5000, 10000, 20000]){ await new Promise(r => setTimeout(r, ms)); if (!viva(m) || m.bat) return; if (await medir(m).catch(() => false)) return; } }
+  const lectura = async m => bateria(m.dir) || await externa(m.uniq);
+  async function medir(m){ const b = await lectura(m); if (b && viva(m)) nueva(m, b); return !!b; }
+  /* Recién conectado, el mando tarda en decir cuánta batería tiene, y lo primero que llega puede no ser cierto: hay sistemas que dan un 50 %
+     provisional hasta que el mando contesta. Una lectura vale cuando se repite; si es justo 50, se sigue mirando un rato antes de creerla,
+     salvo que sea la última que se le conocía */
+  async function confirmar(m){
+    const t0 = Date.now(); let a = null, desde = 0;
+    for (let n = 0; viva(m) && !m.bat; n++){
+      const b = await lectura(m).catch(() => null), h = Date.now(), pasa = h - t0; if (!viva(m)) return;
+      if (b){ const u = ultimas.get(m.uniq), k = JSON.stringify([b.pc, b.n]); if (k !== a){ a = k; desde = h; } const cierta = b.pc === null || b.carga || (u && u.pc === b.pc); if (cierta || (b.pc === 50 ? pasa >= dudoso : h - desde >= seguido)){ nueva(m, b); return; } }
+      if (pasa > 9e4) return; await new Promise(r => setTimeout(r, Math.min(seguido / 2, 350) + (pasa > 25000 ? 4000 : 0)));
+    }
+  }
   function nueva(m, b){
     const a = m.bat, igual = JSON.stringify(a) === JSON.stringify(b); m.bat = b; if (m.uniq) ultimas.set(m.uniq, b); if (igual) return;
     if (!a){ m.nivel = b.n; anotar(`mando: ${m.nombre}: batería ${b.pc ?? b.n + '/3'}`); } alCambiar('bateria', { ...publico(m), primera: !a }, lista()); if (!a) return;
     /* Un aviso por escalón y descarga: vuelve a contar cuando se carga */
-    if (b.carga || b.n > m.nivel) m.nivel = b.n; else if (b.n < m.nivel){ m.nivel = b.n; alCambiar('nivel', publico(m), lista()); }
+    if (b.carga || (b.n > m.nivel && (b.pc === null || rayas(b.pc - 4) > m.nivel))) m.nivel = b.n; else if (b.n < m.nivel){ m.nivel = b.n; alCambiar('nivel', publico(m), lista()); }
   }
   function abrir(k, m){ if (m.intentos > 5) return; m.intentos++; try { m.fd = fs.openSync(path.join(dev, k), fs.constants.O_RDONLY | fs.constants.O_NONBLOCK); } catch { m.fd = null; } }
   function quitar(k, m){ if (m.fd !== null) try { fs.closeSync(m.fd); } catch { /* ya estaba cerrado */ } abiertos.delete(k); const b = m.bat || (Date.now() - m.t < 15000 && ultimas.get(m.uniq)); alCambiar('desconectado', { ...publico(m), agotado: !!b && !b.carga && (b.pc === null ? b.n === 0 : b.pc <= 3), pronto: Date.now() - m.t < 15000 }, lista()); }
@@ -91,8 +101,8 @@ function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = ()
         for (let i = 0; i + 24 <= n; i += 24){
           const t = buf.readUInt16LE(i + 16), c = buf.readUInt16LE(i + 18), x = buf.readInt32LE(i + 20);
           if ((t === EV_KEY && x === 1) || (t === EV_ABS && (c === 16 || c === 17) && x)){ const h = Date.now(); if (h - usoT > 400){ usoT = h; alUsar(); } }
-          /* Al soltar, y solo si fue un toque: mantenerlo sirve para apagar el mando */
-          if (t === EV_KEY && (c === CENTRO || c === INICIO)){ if (x === 1){ m.abajo = Date.now(); alPulsar(); } else if (x === 0 && m.abajo){ if (Date.now() - m.abajo < largo) alHome(publico(m)); m.abajo = 0; } }
+          /* El toque cuenta al soltar. Si se deja pulsado es otra cosa, y al soltar ya no abre el menú */
+          if (t === EV_KEY && (c === CENTRO || c === INICIO)){ clearTimeout(m.dejado); if (x === 1){ m.abajo = Date.now(); alPulsar(); m.dejado = setTimeout(() => { if (!m.abajo || !viva(m)) return; m.abajo = 0; alMantener(publico(m)); }, largo); } else if (x === 0){ alSoltar(); if (m.abajo && Date.now() - m.abajo < largo) alHome(publico(m)); m.abajo = 0; } }
         }
         if (n < buf.length) break;
       }
@@ -101,7 +111,7 @@ function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = ()
   return {
     empezar(){ if (reloj) return; repasar(); reloj = setInterval(leer, paso); buscar = setInterval(repasar, repaso); try { vigia = fs.watch(dev, () => { clearTimeout(pronto); pronto = setTimeout(repasar, 350); }); vigia.on('error', () => {}); } catch { /* basta con el repaso */ } },
     parar(){ clearInterval(reloj); clearInterval(buscar); clearTimeout(pronto); reloj = null; if (vigia) vigia.close(); for (const m of abiertos.values()) if (m.fd !== null) try { fs.closeSync(m.fd); } catch { /* da igual */ } abiertos.clear(); },
-    lista, repasar
+    lista, repasar, medir: () => Promise.all([...abiertos.values()].filter(m => m.bat).map(m => medir(m).catch(() => false)))
   };
 }
 module.exports = { crearMandos, bateria, deBluez, deUpower, tiene, nombreDe };

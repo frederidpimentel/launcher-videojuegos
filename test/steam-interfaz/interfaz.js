@@ -72,5 +72,12 @@ class Avisos {
   AddAppOverlayNotification(e, t, n, r){ const o = C8[n], s = { eType: n, eSource: 1, data: msg(r) }; if (this.BShowToast(o, s)) TOASTS.push('en juego ' + n); }
   probar(tipo, o){ this.ProcessNotification(C8[tipo], { eType: tipo, eSource: 1, data: msg(o) }); }
 }
+/* ===== Amigos y chat, con los nombres de la interfaz de Steam ===== */
+class Invitacion { constructor(a, t, app, c){ Object.assign(this, { unAccountIDInviter: a, rtTimestamp: t, appID: app, connectString: c, bDismissed: false, bAccepted: false }); } get bOld(){ return Date.now() / 1000 - this.rtTimestamp > 21600; } AcceptGameInvite(){ this.bAccepted = true; HECHO.push('acepta ' + this.appID + ' ' + this.connectString); } DismissInvite(){ this.bDismissed = true; HECHO.push('rechaza ' + this.appID); } }
+class Charla { constructor(a){ this.accountid_partner = a; this.m = []; this.unread_message_count = 0; } get chat_messages(){ return this.m; } get time_last_message(){ return this.m.length ? this.m.at(-1).rtTimestamp : 0; } async LoadChatLogs(){ await pausa(30); } OnActivate(){ this.unread_message_count = 0; } async SendChatMessage(t){ await pausa(40); this.m.push({ unAccountID: 1, rtTimestamp: Math.floor(Date.now() / 1000), strMessage: t }); HECHO.push('dice ' + t); } }
+const FCS = { m_rgFriendChats: [], GetFriendChat(a, c = true){ let h = this.m_rgFriendChats.find(x => x.accountid_partner === a); if (!h && c) this.m_rgFriendChats.push(h = new Charla(a)); return h || null; } }, GIS = { m_mapGameInvites: new Map() };
+window.g_FriendsUIApp = { ChatStore: { FriendChatStore: FCS, GameInviteStore: GIS } };
+/* Llega un mensaje; si lleva una invitación se apunta aparte, como hace Steam */
+window.llega = (a, t) => { const h = FCS.GetFriendChat(a), s = Math.floor(Date.now() / 1000), i = t.match(/\[gameinvite appid="?(\d+)"? connect="([^"]*)"/); h.m.push({ unAccountID: a, rtTimestamp: s, strMessage: t }); h.unread_message_count++; if (i){ if (!GIS.m_mapGameInvites.has(a)) GIS.m_mapGameInvites.set(a, new Map()); GIS.m_mapGameInvites.get(a).set(s, new Invitacion(a, s, +i[1], i[2])); } NotificationStore.probar(8, { steamid: String(BigInt(a) + 76561197960265728n), body: t, title: 'Amigo' }); };
 /* Como en Steam, los almacenes no están listos nada más cargar la página */
 setTimeout(() => { window.NotificationStore = new Avisos(); }, CONF().tardaMs || 0);
