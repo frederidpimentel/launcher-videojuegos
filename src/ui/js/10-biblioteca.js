@@ -165,6 +165,7 @@ function render(){
     if (pi>=0 && pins.length>1) items.push(opt('pinmv', 'Mover'));
   }
   items.push(opt('cover', 'Cambiar portada'));
+  if ((S.modos||{})[sel.id]!==undefined && s.status==='installed') items.push(opt('modos', 'Elegir modo de inicio'));
   if (s.status==='installed') items.push(opt('uninstall', `${ICON.trash}Desinstalar`, {cls:'danger'}));
   const MORE = `<div class="optw"><button class="btn round" data-a="optmenu" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="${!!S.omenu}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button><div class="optm" id="optm" role="menu" ${S.omenu ? '' : 'hidden'}>${items.join('')}</div></div>`;
   const af = $('actions').contains(document.activeElement) ? (document.activeElement.dataset.a || '') : null;
@@ -255,7 +256,7 @@ function renderLm(){
   if (!m){ m = document.createElement('div'); m.id = 'lmenu'; m.className = 'optm'; m.setAttribute('role','menu'); $('app').appendChild(m); }
   if (esCol(current().id)){ m.innerHTML = '<button role="menuitem" data-a="coljuegos">Elegir juegos</button><button role="menuitem" data-a="colnom">Cambiar nombre</button><button role="menuitem" data-a="colborrar" class="danger">'+ICON.trash+'Eliminar colección</button>'; ponerLm(m, t); return; }
   const g = current(), x = st(g.id), o = (a, l, c) => `<button role="menuitem" data-a="${a}"${c ? ` class="${c}"` : ''}>${l}</button>`;
-  m.innerHTML = o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (S.b1.fil==='col' && S.b1.col ? o('colquitar', 'Quitar de la colección') : '') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play', txtJugar(g.id)) + o('uninstall', ICON.trash+'Desinstalar', 'danger') : x.status==='installing' ? o('cancel', txtCancelar(g.id), 'danger') : '');
+  m.innerHTML = o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (S.b1.fil==='col' && S.b1.col ? o('colquitar', 'Quitar de la colección') : '') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play', txtJugar(g.id)) + ((S.modos||{})[g.id]!==undefined ? o('modos', 'Elegir modo de inicio') : '') + o('uninstall', ICON.trash+'Desinstalar', 'danger') : x.status==='installing' ? o('cancel', txtCancelar(g.id), 'danger') : '');
   ponerLm(m, t);
 }
 function ponerLm(m, t){
@@ -365,6 +366,7 @@ function act(a){
   if (a==='opengame'){ const g = orderedGames()[troI]; if (!g) return; S.back=troI; S.sel=g.id; S.tall=false; S.from=true; troI=0; render(); renderTro(); return; }
   if (a==='closetro'){ if (S.tro) troBack(); return; }
   if (/^pin/.test(a) && !current().id) return;
+  if (a==='modos'){ delete S.modos[current().id]; S.omenu = S.lmenu = false; save(); render(); vtoast('Te lo preguntaré la próxima vez que lo abras.'); return; }
   if (a==='pinmv'){ render(); pinStart(current().id); return; }
   if (a==='pin' || a==='pinl' || a==='pinr'){
     const id = current().id; S.pins = S.pins||[]; const i = S.pins.indexOf(id);

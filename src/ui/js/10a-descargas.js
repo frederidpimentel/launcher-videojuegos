@@ -26,7 +26,7 @@ function pintarDescargas(){
 /* ===== Ventanas propias (instalar, iniciar sesión). Comparten sitio y manejo con la de cambiar portada ===== */
 let vent = null;   /* {tipo, id, volver, …} */
 const VENTANAS = {pin:() => vPin(), instalar:() => vInstalar(), sesion:() => vSesion(), cancelar:() => vCancelar(), apagar:() => vEnergia(), reposo:() => vEnergia()};
-function abrirVentana(v){ vent = v; S.cmodal = true; S.nmenu = false; renderNotif(); pintarVentana(); const f = $('cmodal').querySelector('.btn.primary:not(:disabled)') || $('cmodal').querySelector('.btn'); if (f) f.focus({preventScroll:true}); }
+function abrirVentana(v){ vent = v; S.cmodal = true; S.nmenu = false; renderNotif(); pintarVentana(); const f = $('cmodal').querySelector('[data-foco]') || $('cmodal').querySelector('.btn.primary:not(:disabled)') || $('cmodal').querySelector('.btn'); if (f) f.focus({preventScroll:true}); }
 function cerrarVentana(){
   const v = vent; vent = null; S.cmodal = false; const m = $('cmodal'); m.hidden = true; m.innerHTML = '';
   if (v.cambio && !S.view){ S.keepY = true; render(); S.keepY = false; } else if (S.det) renderDet(); const b = v.volver && document.querySelector(v.volver) || (S.filter==='library' && !S.view ? $('row').querySelector('.tile.sel') : null) || document.querySelector('.nav .on'); if (b) b.focus({preventScroll:true});
@@ -38,9 +38,10 @@ function pintarVentana(){
   const f = k && m.querySelector(`[data-w="${k}"]`); if (f) f.focus({preventScroll:true});
 }
 document.addEventListener('click', e => { const b = vent && e.target.closest && e.target.closest('#cmodal [data-w]'); if (!b) return; const [k, i] = b.dataset.w.split(':');
-  if (k==='no'){ cerrarVentana(); return; }
+  if (k==='no'){ const f = vent.alSalir; cerrarVentana(); if (f) f(); return; }
   if (k==='esc' || k==='menu'){ vent[k] = !vent[k]; pintarVentana(); return; }
   if (k==='en'){ vent.carpeta = +i; pintarVentana(); return; }
+  if (k==='leerlic'){ leerLicencia(vent); return; }
   if (k==='instalar'){ empezarInstalacion(); return; }
   if (k==='steam'){ const id = vent.id; cerrarVentana(); pedirSteam('instalar', id, 'Abriendo la instalación en Steam…'); return; }
   if (k==='cancelar'){ cancelarDescarga(); return; }
@@ -69,14 +70,14 @@ function vInstalar(){
   const marca = (k, t) => `<button class="wck" role="checkbox" aria-checked="${vent[k]}" data-w="${k}"><i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg></i>${t}</button>`;
   const tam = p.tam ? `Ocupa ${gb(p.tam)} GB${p.bajada ? ` · Descarga de ${gb(p.bajada)} GB` : ''}` : '';
   return `<div class="whd"><img src="${cabDe(id)}" alt=""><div><h2>Instalar</h2><b>${g.title}</b>${tam ? `<span>${tam}</span>` : ''}</div></div>`
-    + (cab ? `<p class="wp">${PORQUE[cab]}</p>` : `<div class="wcks">${marca('esc','Crear acceso directo en el escritorio')}${marca('menu','Crear acceso directo en el menú de aplicaciones')}</div>
+    + (cab ? `<p class="wp">${cab==='licencia' && enlaceE==='listo' ? 'Este juego tiene su propia licencia. Léela y acéptala para poder instalarlo.' : PORQUE[cab]}</p>` : `<div class="wcks">${marca('esc','Crear acceso directo en el escritorio')}${marca('menu','Crear acceso directo en el menú de aplicaciones')}</div>
       <p class="wt">Instalar en</p><div class="wds" role="radiogroup" aria-label="Instalar en">${p.carpetas.map((x,i) => { const u = x.total ? (1-x.libre/x.total)*100 : 0, n = x.total ? p.tam/x.total*100 : 0; return `<button class="wd ${i===carpeta ? 'on' : ''}" role="radio" aria-checked="${i===carpeta}" data-w="en:${i}"><span><b>${escA(x.nombre)}</b><em>${gb(x.libre)} GB libres</em></span><i><u style="width:${u}%"></u><s style="width:${Math.min(n, 100-u)}%"></s></i></button>`; }).join('')}</div>
       <p class="wn ${error || !cabe ? 'mal' : ''}">${error ? FALLO[error] || error : !cabe ? FALLO.espacio : p.abierto ? 'Steam lo descarga en segundo plano. Puede reiniciarse un momento, sin salir de aquí.' : 'Steam se abrirá en segundo plano para descargarlo, sin salir de aquí.'}</p>`)
-    + `<div class="wb">${cab ? '<button class="btn primary" data-w="steam">Continuar en Steam</button>' : `<button class="btn primary" data-w="instalar" ${cabe ? '' : 'disabled'}>Instalar</button>`}<button class="btn" data-w="no">Cancelar</button></div>`;
+    + `<div class="wb">${cab==='licencia' && enlaceE==='listo' ? '<button class="btn primary" data-w="leerlic">Leer las condiciones</button>' : cab ? '<button class="btn primary" data-w="steam">Continuar en Steam</button>' : `<button class="btn primary" data-w="instalar" ${cabe ? '' : 'disabled'}>Instalar</button>`}<button class="btn" data-w="no">Cancelar</button></div>`;
 }
 async function empezarInstalacion(){
   const v = vent, g = GAMES.find(x => x.id===v.id) || NULO; cerrarVentana(); vtoast(`Preparando la descarga de ${g.title}…`);
-  const r = await window.launcher.instalar(v.id, {carpeta:v.carpeta, escritorio:v.esc, menu:v.menu}).catch(() => ({ok:false, error:'steam'}));
+  const r = await window.launcher.instalar(v.id, {carpeta:v.carpeta, escritorio:v.esc, menu:v.menu, licencia:!!v.lic}).catch(() => ({ok:false, error:'steam'}));
   if (r.ok || r.error==='cancelado') return;                   /* el comienzo lo anuncia avisosDescarga */
   /* Si se sigue en el mismo juego vuelve la ventana con el motivo; si no, basta con un aviso */
   const m = PORQUE[r.error] || FALLO[r.error] || PORQUE.steam;

@@ -1,7 +1,7 @@
 /* ===== Ayudas en pantalla: dicen siempre lo que hará cada botón sobre lo que está elegido en ese momento ===== */
 const ALAP = {drec1:'Responder', drec2:'Responder', drec3:'Responder'};
 const AYA = {
-  steam:'Abrir Steam', tall:'Ir a Logros', install:'Instalar', trophies:'Ver logros', cover:'Cambiar', banner:'Cambiar', cabecera:'Cambiar', pinmv:'Mover', pinl:'Mover', pinr:'Mover', uninstall:'Desinstalar',
+  steam:'Abrir Steam', tall:'Ir a Logros', install:'Instalar', trophies:'Ver logros', modos:'Elegir', cover:'Cambiar', banner:'Cambiar', cabecera:'Cambiar', pinmv:'Mover', pinl:'Mover', pinr:'Mover', uninstall:'Desinstalar',
   coljuegos:'Elegir juegos', colnom:'Cambiar nombre', colborrar:'Eliminar', colquitar:'Quitar', dcolv:'Ver colecciones', dcolb:'Volver', dcolnew:'Crear', dtab:'Abrir en Steam', nreadall:'Marcar como leído', coverpick:'Buscar imagen', covermias:'Ver imágenes', coverreset:'Restablecer', coverclose:'Cerrar',
   fondovid:'Buscar vídeo', 'pf-who':'Cambiar de perfil', 'pf-steam':'Ver perfil', 'pf-salir':'Volver al inicio', 'pf-reposo':'Reposo', 'pf-apagar':'Apagar'
 };

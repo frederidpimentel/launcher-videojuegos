@@ -834,7 +834,7 @@ html.navf .cur{z-index:65!important}
 .hmy{position:absolute;left:64px;right:64px;bottom:22px;display:flex;justify-content:center;gap:26px;font-size:15px;color:#c3cde2}
 .g-home::after{content:'';width:15px;height:15px;background:currentColor;-webkit-mask:var(--hz) center/contain no-repeat;mask:var(--hz) center/contain no-repeat;--hz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11.500L12 3.500l9 8M6 10v10.500h12V10'/%3E%3C/svg%3E")}
 /* Avisos del mando */
-.mto{z-index:9600;display:flex;align-items:center;gap:16px;padding:14px 24px 14px 20px}.mto b{display:block;font-weight:600;font-size:17px}.mto em{display:block;font-style:normal;font-size:14px;color:#b4bfd8}
+.mto{z-index:9600;display:flex;align-items:center;gap:16px;padding:14px 24px 14px 18px;max-width:min(620px,calc(100vw - 80px));text-align:left}.mto b{display:block;font-weight:600;font-size:17px}.mto em{display:block;font-style:normal;font-size:14px;line-height:1.35;color:#b4bfd8}.mto .mtx{min-width:0}.mto .mtg{display:grid;flex:none}.mto .mti{flex:none;height:52px;max-width:112px;border-radius:9px;object-fit:cover}.mto .mtb{display:block;width:220px;max-width:100%;height:6px;margin-top:8px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.18)}.mto .mtb i{display:block;height:100%;background:#fff}
 .pila{flex:none;margin-left:10px}.pila .ry{fill:#4ade80}.pila.n2 .ry{fill:#ff9f43}.pila.n1 .ry{fill:#ff5252}
 /* PIN */
 .bpin{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .3s}.boot[data-st="4"] .bpin{opacity:1;pointer-events:auto}.boot[data-st="4"] .bclk,.boot[data-st="4"] .bkeys{opacity:1}.boot.leave .bpin{opacity:0}
@@ -848,3 +848,19 @@ html.navf .cur{z-index:65!important}
 @media (max-height:740px){.bpin{gap:6px}.bpa{width:76px;height:76px}.pks{grid-template-columns:repeat(3,54px);gap:8px 16px}.pks button{width:54px;height:54px}.pok{height:46px}}
 .pks{display:grid;grid-template-columns:repeat(3,64px);gap:12px 18px}.pks button{display:grid;place-items:center;width:64px;height:64px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:25px;font-weight:500;cursor:pointer}.bpin .pks button{outline:none}
 .wpin{justify-items:center;text-align:center}.wpin .pks{grid-template-columns:repeat(3,56px);gap:8px 14px;margin-top:4px}.wpin .pks button{width:56px;height:56px;font-size:22px}.wpin .pks button:is(:focus,.hv){background:#fff;color:#0a1020;outline:none}
+
+/* ===== 0.10.0: Steam dentro del launcher ===== */
+html.sobre,html.sobre body{margin:0;background:transparent!important;overflow:hidden}html.sobre::before,html.sobre::after,html.sobre body::before,html.sobre body::after{display:none!important}
+html.sobre .mto{position:absolute;left:30px;top:26px;bottom:auto;right:auto;width:max-content;max-width:640px;transform:none;translate:none;opacity:1;transition:none}
+.wsws{display:grid;gap:8px}.wsw{display:grid;grid-template-columns:1fr 52px;align-items:center;gap:18px;padding:13px 16px;border:0;border-radius:14px;background:rgba(255,255,255,.07);color:#fff;font:inherit;text-align:left;cursor:pointer}.wsw b{display:block;font-size:17px;font-weight:600}.wsw em{display:block;margin-top:2px;font-style:normal;font-size:14px;line-height:1.35;color:#b4bfd8}
+.wsw>i{position:relative;width:52px;height:30px;border-radius:15px;background:rgba(255,255,255,.2);transition:background .18s}.wsw>i::after{content:'';position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:translate .18s}.wsw[aria-checked="true"]>i{background:#1a9fff}.wsw[aria-checked="true"]>i::after{translate:22px 0}
+.wsw:is(:focus,.hv){background:rgba(255,255,255,.16);outline:2px solid #fff;outline-offset:0}.wsw:disabled{opacity:.45;cursor:default}
+.wgira{width:64px;height:64px;border-radius:50%;border:4px solid rgba(255,255,255,.18);border-top-color:#fff;animation:wgira 1s linear infinite}@keyframes wgira{to{rotate:360deg}}.calm .wgira{animation-duration:3s}
+.wdlg:has(.wgira){min-height:320px}
+.wb.col{flex-direction:column;align-items:stretch}.wb.col .btn{width:100%;flex:none;justify-content:space-between;text-align:left;min-height:56px;padding:10px 22px}.wb .btn em{font-style:normal;font-size:14px;font-weight:400;opacity:.75}.wb.col .btn em{margin-left:16px;text-align:right}
+.wbar{display:block;height:8px;margin-top:20px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.14)}.wbar i{display:block;height:100%;border-radius:4px;background:#fff;transition:width .5s}.wpc{display:block;margin-top:8px;font-weight:600;color:#fff}
+.wp code{display:block;margin:12px 0;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.35);font:14px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;color:#dfe6f5}
+.wlic{display:block;max-height:min(46vh,380px);overflow-y:auto;padding:16px 18px;border-radius:14px;background:rgba(0,0,0,.32);font-size:15px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
+.wb.ws:not(.col) .btn{flex:1 1 auto;padding-inline:18px;white-space:nowrap}
+body:has(.vtoast.on:not(.mto)) .mto{bottom:104px}
+body:has(#lzmsg.on) .vtoast.on:not(.mto,#lzmsg){opacity:0}

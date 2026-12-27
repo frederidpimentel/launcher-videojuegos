@@ -1,0 +1,102 @@
+/* Se ejecuta dentro de la interfaz de Steam (SharedJSContext), lo envía src/main/cliente.js por el canal de depuración de Steam.
+   · Escucha los mismos eventos que ella al abrir un juego (en qué paso va, qué pregunta, qué falla) y los pasa al launcher.
+   · Mientras el launcher esté al otro lado, evita que Steam dibuje su ventana o su aviso, porque ya lo muestra el launcher.
+   · No cambia ningún archivo. Si el launcher se cierra, a los pocos segundos lo deja todo como estaba y las preguntas pendientes salen en Steam.
+   Los nombres salen del código público de esa interfaz. Cada parte se comprueba por separado: si Steam cambia una, las demás siguen. */
+(() => {
+  if (window.__launcherPuente) try { window.__launcherPuente.fin(); } catch { /* de otra versión */ }
+  const C = window.SteamClient, A = C && C.Apps; if (!A || !A.RegisterForGameActionUserRequest || typeof window.__launcherAviso !== 'function') return 'no';
+  const di = (t, d) => { try { window.__launcherAviso(JSON.stringify({ t, ...d })); } catch { /* sin nadie al otro lado */ } };
+  const PLAZO = 12000, bajas = [], partes = {}, retenidas = []; let visto = Date.now(), reloj = 0;
+  const vivo = () => Date.now() - visto < PLAZO, en = f => new RegExp('\\b' + f + '\\b').test(new Error().stack || '');
+  const oye = (f, cb) => { try { const h = f(cb); if (h && h.unregister) bajas.push(() => h.unregister()); return true; } catch { return false; } };
+  const ficha = id => { try { return window.appStore.GetAppOverviewByAppID(+id) || null; } catch { return null; } };
+  const appDe = g => { const n = parseInt(g, 10); if (ficha(n)) return n; try { const o = window.appStore.GetAppOverviewByGameID(g); return o ? o.appid : n; } catch { return n; } };
+  const espera = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  const detalles = id => espera(Promise.resolve(window.appDetailsStore.RequestAppDetails(id)).catch(() => null), 2500);
+
+  /* ===== Preguntas y errores al abrir un juego ===== */
+  /* La interfaz de Steam pide la ficha del juego justo antes de dibujar su pregunta. Si esa petición no contesta, la ventana no sale;
+     se guarda para poder dársela más tarde (soltar) */
+  try {
+    const s = window.appDetailsStore, orig = s.RequestAppDetails; if (typeof orig !== 'function') throw 0;
+    s.RequestAppDetails = function(id){ if (vivo() && en('OnGameActionUserRequest')) return new Promise(r => { retenidas.push({ id: +id, ya: () => r(orig.call(s, id)) }); }); return orig.apply(this, arguments); };
+    if (s.RequestAppDetails === orig) throw 0; bajas.push(() => { delete s.RequestAppDetails; if (s.RequestAppDetails !== orig) s.RequestAppDetails = orig; }); partes.preguntas = true;
+  } catch { partes.preguntas = false; }
+  /* Con los errores no hay nada que devolver: se corta el dibujo */
+  try {
+    const s = window.appStore, orig = s.GetAppOverviewByGameID; if (typeof orig !== 'function') throw 0;
+    s.GetAppOverviewByGameID = function(){ if (vivo() && en('ShowAppLaunchErrorDialogInternal')) throw new Error('El launcher muestra este error'); return orig.apply(this, arguments); };
+    if (s.GetAppOverviewByGameID === orig) throw 0; bajas.push(() => { delete s.GetAppOverviewByGameID; if (s.GetAppOverviewByGameID !== orig) s.GetAppOverviewByGameID = orig; }); partes.errores = true;
+  } catch { partes.errores = false; }
+  /* Datos que acompañan a cada pregunta, los mismos que enseña Steam */
+  async function datosDe(id, que, det){
+    if (que === 'SynchronizingCloud' || que === 'SynchronizingControllerConfig'){
+      const red = conexion(); if (det === 'cloudconflict'){ const f = await espera(Promise.resolve(A.GetConflictingFileTimestamps(id)).catch(() => null), 4000); return { red, local: f ? f.rtLocalTime : 0, nube: f ? f.rtRemoteTime : 0 }; }
+      return { red };
+    }
+    if (que === 'ShowLaunchOption'){ const l = await espera(A.GetLaunchOptionsForApp(id), 5000) || []; return { modos: l.map((o, i) => ({ i: o.nIndex ?? i, tipo: +o.eType || 0, texto: String(o.strDescription || ''), juego: String(o.strGameName || '') })) }; }
+    if (que === 'ShowInterstitials'){
+      const s = ficha(id) || {}, d = await detalles(id) || {}, cs = window.ControllerStore, l = cs && cs.GetControllers ? cs.GetControllers() || [] : [], r = { mandos: l.length, necesita: !!d.bGamepadRequired && s.xbox_controller_support >= 1, mejor: !!s.gamepad_preferred, vr: !!s.vr_only, ps: false };
+      try { const [a, b] = cs.BHasPSController(), siapi = s.BHasStoreCategory(59); if ((a || b) && !siapi && d.bControllerSurveyFilledOut) r.ps = cs.BPSControllerSupportMismatch(s, false) && !cs.BPSControllerSupportMismatch(s, true); } catch { /* sin datos del mando */ }
+      return r;
+    }
+    if (que === 'ShowEula'){
+      const l = await espera(A.LoadEula(id), 8000) || [], o = [];
+      for (const e of l){ let texto = ''; try { const u = new URL(String(e.url).replace('http://', 'https://')); u.searchParams.append('eulaLang', 'spanish'); u.searchParams.append('json', '1'); const j = await (await fetch(u.toString(), { credentials: 'include', signal: AbortSignal.timeout(12000) })).json(); texto = plano(String(j.content || '')); } catch { /* se verá en Steam */ } o.push({ id: String(e.id), version: +e.version || 0, texto }); }
+      return { licencias: o };
+    }
+    return {};
+  }
+  /* Solo el texto: nada de lo que mande el servidor llega como código a la interfaz del launcher */
+  function plano(h){ const d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('script,style').forEach(e => e.remove()); d.querySelectorAll('br').forEach(e => e.replaceWith('\n')); d.querySelectorAll('p,div,li,tr,h1,h2,h3,h4').forEach(e => e.append('\n')); return (d.body ? d.body.textContent : '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*/g, '\n\n').trim().slice(0, 200000); }
+  const conexion = () => { try { if (window.App.BIsOfflineMode()) return 'desconectado'; } catch { /* nombre distinto */ } try { return window.settingsStore.BIsConnectedToSteam() ? 'si' : 'no'; } catch { return ''; } };
+  oye(f => A.RegisterForGameActionStart(f), (a, g, que) => { if (que === 'LaunchApp') di('inicio', { a, id: appDe(g) }); });
+  oye(f => A.RegisterForGameActionTaskChange(f), (a, g, que, tarea, det) => { if (que === 'LaunchApp') di('tarea', { a, id: appDe(g), tarea: String(tarea || ''), det: String(det || '').slice(0, 200) }); });
+  oye(f => A.RegisterForGameActionShowError(f), (a, g, que, error, det) => { di('error', { a, id: appDe(g), error: String(error || ''), det: String(det || '').slice(0, 300) }); });
+  oye(f => A.RegisterForGameActionEnd(f), a => { di('fin', { a }); });
+  partes.juego = oye(f => A.RegisterForGameActionUserRequest(f), async (a, g, que, pide, det) => {
+    if (que !== 'LaunchApp') return; const id = appDe(g); pide = String(pide || ''); det = String(det || '');
+    if (!vivo()) return; if (pide === 'CreatingProcess'){ A.ContinueGameAction(a, pide); return; }      /* Steam lo contesta solo */
+    let datos = {}; try { datos = await datosDe(id, pide, det); } catch { /* se pregunta sin detalles */ }
+    di('pregunta', { a, id, pide, det: det.slice(0, 600), datos });
+  });
+  if (!partes.juego){ bajas.splice(0).forEach(f => { try { f(); } catch { /* nada que deshacer */ } }); return 'no'; }
+
+  /* ===== Avisos ===== */
+  /* La tienda de avisos pregunta si cada uno debe verse. Se contesta que no y se manda al launcher, que lo dibuja con su diseño.
+     Solo llegan aquí los que Steam iba a enseñar, así que se respeta lo que el usuario tenga elegido en Steam. */
+  try {
+    const s = window.NotificationStore, ver = s.BShowToast, son = s.ChooseSound; if (typeof ver !== 'function') throw 0;
+    s.BShowToast = function(q, n){ const r = ver.apply(this, arguments); if (!vivo()) return r; if (r) try { di('aviso', avisoDe(n)); } catch { di('aviso', { tipo: n && n.eType }); } return false; };
+    if (typeof son === 'function') s.ChooseSound = function(){ return vivo() ? null : son.apply(this, arguments); };
+    if (s.BShowToast === ver) throw 0; bajas.push(() => { delete s.BShowToast; if (s.BShowToast !== ver) s.BShowToast = ver; if (son){ delete s.ChooseSound; if (s.ChooseSound !== son) s.ChooseSound = son; } }); partes.avisos = true;
+  } catch { partes.avisos = false; }
+  function avisoDe(n){
+    let d = n.data; if (d && d.toObject) d = d.toObject(); d = d || {}; const srv = n.eSource === 2, it = srv ? d.item || {} : {}; let c = {}; if (srv) try { c = typeof it.body_data === 'string' ? JSON.parse(it.body_data) : it.body_data || {}; } catch { /* sin cuerpo */ }
+    const o = srv ? c : d, t = x => x === undefined || x === null || typeof x === 'object' ? '' : String(x).slice(0, 300), app = o.appid || o.app_id || 0, f = app ? ficha(app) : null, quien = o.steamid || o.steamid_sender || '';
+    return { tipo: n.eType, id: app ? t(app) : '', juego: f ? t(f.display_name) : '', quien: t(quien), nombre: t(o.name || o.game_name || o.machine || o.sender_name || o.hostname), titulo: t(o.title), texto: t(o.body || o.description), imagen: t(o.image_url), hecho: o.achieved !== false, van: +o.current_progress || 0, de: +o.max_progress || 0, pc: +(o.pct_remaining ?? -1), n: +(o.new_invite_count || o.new_item_count || o.playtime_remaining || o.seconds_remaining || 0), si: o.connected !== false };
+  }
+
+  /* ===== Lo que puede pedir el launcher ===== */
+  const P = {
+    partes, vivo: () => { visto = Date.now(); return true; }, conexion,
+    listo: id => { try { return !!window.App.BHasCurrentUser() && (!id || !!ficha(id)); } catch { return !id || !!ficha(id); } },
+    reconectar: () => { try { C.User.Reconnect(); return true; } catch { return false; } },
+    /* Un intento anterior que se quedó esperando impide abrir otro */
+    limpiar: async id => { let n = 0; try { for (const g of await A.GetActiveGameActions() || []) if (g.strActionName === 'LaunchApp' && (g.bWaitingForUI || appDe(g.gameid) === +id)){ A.CancelGameAction(g.nGameActionID); n++; } } catch { /* versión sin esa lista */ } retenidas.length = 0; return n; },
+    jugar: id => { const f = ficha(id); A.RunGame(f && f.gameid ? String(f.gameid) : String(id), '', -1, 100); return true; },
+    seguir: (a, v) => { retenidas.length = 0; A.ContinueGameAction(a, String(v)); return true; }, cancelar: a => { retenidas.length = 0; A.CancelGameAction(a); return true; },
+    licencia: id => datosDe(+id, 'ShowEula'),
+    aceptar: (id, l) => { for (const e of l) A.MarkEulaAccepted(+id, String(e.id), +e.version); return true; },
+    /* Se devuelve la pregunta a Steam para que la enseñe él */
+    soltar: () => { const n = retenidas.length; retenidas.splice(0).forEach(r => r.ya()); return n; },
+    avance: a => espera(new Promise(r => A.GetGameActionDetails(a, g => r({ hecho: parseInt(g.strNumDone, 10) || 0, total: parseInt(g.strNumTotal, 10) || 0, tarea: g.strTaskName || '', espera: !!g.bWaitingForUI }))), 1500),
+    cerrarJuego: id => { const f = ficha(id); A.TerminateApp(f && f.gameid ? String(f.gameid) : String(id), false); return true; },
+    desinstalar: id => { C.Installs.OpenUninstallWizard([+id], '0', true); return true; },
+    ajustes: l => { const o = {}, c = window.settingsStore.clientSettings; for (const k of l) o[k] = c[k]; return o; },
+    ajustar: async o => { for (const k in o) if (window.settingsStore.clientSettings[k] !== o[k]) await window.settingsStore.GetClientSetting(k)[1](o[k]); return true; },
+    fin: () => { clearInterval(reloj); visto = 0; P.soltar(); bajas.splice(0).forEach(f => { try { f(); } catch { /* ya no está */ } }); if (window.__launcherPuente === P) delete window.__launcherPuente; return true; }
+  };
+  reloj = setInterval(() => { if (!vivo()) P.fin(); }, 3000); window.__launcherPuente = P; return 'si';
+})()

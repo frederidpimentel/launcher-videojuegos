@@ -80,7 +80,7 @@ function accionReal(a, g, x){
   }
   else if (a==='install' && x.status==='available') abrirInstalar(g);
   else if (a==='cancel') pedirCancelar(g.id, S.det ? '#det [data-dn="play"]' : S.filter==='library' ? '#row .tile.sel' : '#actions [data-a="cancel"],#actions .btn');
-  else if (a==='uninstall' && x.status==='installed') if (enJuego===g.id) vtoast('Cierra el juego antes de desinstalarlo.'); else pedirSteam('desinstalar', g.id, 'Steam te pedirá confirmación.');
+  else if (a==='uninstall' && x.status==='installed') if (enJuego===g.id) vtoast('Cierra el juego antes de desinstalarlo.'); else pedirDesinstalar(g.id);
 }
 /* Cambios en las carpetas de Steam mientras el launcher está abierto */
 let pendiente = null, previa = '', ultimoP = null;

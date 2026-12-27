@@ -35,6 +35,6 @@ document.addEventListener('click', e => {
 }, true);
 function empezarJuego(id){
   const g = GAMES.find(x => x.id===id); if (!g || lanz || abriendo===id || performance.now()-lanzT < 2500) return;
-  lanzT = performance.now(); prepararLanzamiento(id); (S.played = S.played || {})[id] = 1; save(); abriendo = id; decirLanz(`Iniciando ${g.title} con Steam…`);
+  lanzT = performance.now(); prepararLanzamiento(id); (S.played = S.played || {})[id] = 1; save(); abriendo = id; decirLanz(ENL[enlaceE] || `Iniciando ${g.title}…`);
   window.launcher.steam('jugar', id).then(ok => { if (!ok){ abriendo = ''; decirLanz(''); vtoast('No se pudo abrir Steam. Comprueba que esté instalado.'); } });
 }

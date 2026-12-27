@@ -1,0 +1,67 @@
+/* Las clases GameActions, LaunchApp y Avisos siguen paso a paso la estructura del código público de Steam (ui.js), con los mismos nombres
+   de métodos y almacenes globales. Lo que Steam dibujaría se apunta en DIBUJADO. */
+const { spawn } = require('child_process'), fs = require('fs');
+const CONF = () => { try { return JSON.parse(fs.readFileSync(process.env.STEAM_ESCENA || '/nada', 'utf8')); } catch { return {}; } };
+window.DIBUJADO = []; window.HECHO = []; window.TOASTS = [];
+const cb = { start: [], end: [], task: [], req: [], err: [], ui: [], notif: [], desinst: [] }, reg = k => f0 => { const f = (...a) => { try { return f0(...a); } catch (e) { console.error(e.message); } };      /* Steam llama a cada oyente por separado */
+  cb[k].push(f); return { unregister: () => { cb[k] = cb[k].filter(x => x !== f); } }; };
+const APPS = { 774361: { appid: 774361, gameid: '774361', display_name: 'Blasphemous', xbox_controller_support: 2, gamepad_preferred: true, vr_only: false, BHasStoreCategory: () => false } };
+let n = 40; const acc = new Map();
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+async function abrir(id){
+  if ([...acc.values()].some(a => a.id === id)){ HECHO.push('ignorado'); return; }           /* un intento sin terminar bloquea los siguientes */
+  const a = { a: ++n, id, tarea: '', hecho: 0, total: 0, espera: false, sigue: null, fin: false }, e = CONF(); acc.set(a.a, a); cb.start.forEach(f => f(a.a, id, 'LaunchApp', 100));
+  const tarea = (t, d = '') => { a.tarea = t; cb.task.forEach(f => f(a.a, id, 'LaunchApp', t, d)); }, pide = (q, d = '') => new Promise(r => { a.espera = true; a.sigue = v => { a.espera = false; HECHO.push(q + '=' + v); r(v); }; cb.req.forEach(f => f(a.a, id, 'LaunchApp', q, d)); });
+  const vivo = () => acc.has(a.a);
+  tarea('Starting'); await pausa(60); tarea('SynchronizingCloud'); if (e.nubeMs) await pausa(e.nubeMs); if (!vivo()) return; if (e.nube) await pide('SynchronizingCloud', e.nube); if (!vivo()) return;
+  if (e.modos){ tarea('ShowLaunchOption'); await pide('ShowLaunchOption'); if (!vivo()) return; } if (e.eula){ tarea('ShowEula'); await pide('ShowEula'); if (!vivo()) return; }
+  tarea('ShowInterstitials'); await pide('ShowInterstitials'); if (!vivo()) return;
+  if (e.vulkan){ tarea('ProcessingShaderCache'); a.total = 100; let ya = false; pide('ProcessingShaderCache').then(() => { ya = true; }); for (let i = 0; i < e.vulkan && !ya && vivo(); i++){ a.hecho = Math.round(i * 100 / e.vulkan); await pausa(200); } a.espera = false; if (!vivo()) return; }
+  if (e.raro){ tarea('PreguntaNueva'); await pide('PreguntaNueva', 'x'); if (!vivo()) return; }
+  if (e.error){ tarea('Failed'); cb.err.forEach(f => f(a.a, id, 'LaunchApp', 'AppError_' + e.error, '')); acc.delete(a.a); cb.end.forEach(f => f(a.a)); return; }
+  tarea('CreatingProcess'); await pide('CreatingProcess'); if (e.juego){ const c = spawn('sh', ['-c', e.juego, 'SteamLaunch', 'AppId=' + id, '--', 'juego'], { detached: true, stdio: 'ignore' }); c.unref(); window.PID = c.pid; } await pausa(150); tarea('Completed'); acc.delete(a.a); cb.end.forEach(f => f(a.a));
+}
+window.fetch = async u => ({ json: async () => ({ content: u.includes('eulaLang=spanish') && u.startsWith('https:') ? '<h1>Licencia</h1><p>Texto &lt;b&gt; de prueba.</p><script>window.MALO=1<\/script>' + '<p>Otra línea de las condiciones.</p>'.repeat(60) : '' }) });
+window.SteamClient = {
+  Apps: {
+    RegisterForGameActionStart: reg('start'), RegisterForGameActionEnd: reg('end'), RegisterForGameActionTaskChange: reg('task'), RegisterForGameActionUserRequest: reg('req'), RegisterForGameActionShowError: reg('err'), RegisterForGameActionShowUI: reg('ui'),
+    RunGame: (g, o, i, s) => { HECHO.push(`RunGame ${g} ${i} ${s}`); abrir(String(g)); }, ContinueGameAction: (a, v) => { const x = acc.get(a); if (x && x.sigue) x.sigue(v); }, CancelGameAction: a => { if (!acc.has(a)) return; HECHO.push('cancelado'); acc.delete(a); cb.task.forEach(f => f(a, '774361', 'LaunchApp', 'Cancelled', '')); cb.end.forEach(f => f(a)); },
+    GetActiveGameActions: async () => [...acc.values()].map(a => ({ nGameActionID: a.a, gameid: a.id, strActionName: 'LaunchApp', strTaskName: a.tarea, bWaitingForUI: a.espera })), GetGameActionDetails: (a, f) => { const x = acc.get(a) || {}; f({ nGameActionID: a, strTaskName: x.tarea || '', strNumDone: String(x.hecho || 0), strNumTotal: String(x.total || 0), nLaunchOption: 0, bWaitingForUI: !!x.espera }); },
+    GetLaunchOptionsForApp: async () => CONF().modos || [], GetConflictingFileTimestamps: async () => ({ rtLocalTime: 1798000000, rtRemoteTime: 1798300000 }), LoadEula: async () => [{ id: '774361_eula_0', url: 'http://store.steampowered.com/eula/774361_eula_0', version: 3 }],
+    MarkEulaAccepted: (...a) => { HECHO.push('eula ' + a.join(' ')); }, TerminateApp: g => { HECHO.push('terminar ' + g); }
+  },
+  Notifications: { RegisterForNotifications: reg('notif') }, User: { Reconnect: () => { HECHO.push('reconectar'); } }, Installs: { OpenUninstallWizard: (l, r, s) => { HECHO.push(`desinstalar ${l} ${r} ${s}`); } }
+};
+/* ===== Almacenes globales ===== */
+class AppStore { GetAppOverviewByAppID(e){ return APPS[e]; } GetAppOverviewByGameID(e){ return this.GetAppOverviewByAppID(parseInt(e)); } }
+class AppDetailsStore { async RequestAppDetails(e){ return { unAppID: e, bGamepadRequired: !!CONF().necesita, bControllerSurveyFilledOut: false }; } }
+class Settings { clientSettings = { controller_guide_button_focus_steam: true, enable_shader_precache: true, enable_shader_background_processing: false, disable_all_toasts: false }; GetClientSetting(e){ return [this.clientSettings[e], async t => { this.clientSettings[e] = t; HECHO.push(`ajuste ${e}=${t}`); }]; } BIsConnectedToSteam(){ return !CONF().sinRed; } }
+window.appStore = new AppStore(); window.appDetailsStore = new AppDetailsStore(); window.settingsStore = new Settings(); window.ControllerStore = { GetControllers: () => [], BHasPSController: () => [false, false] };
+window.App = { BIsOfflineMode: () => false, BHasCurrentUser: () => !CONF().sinSesion }; const m9 = window.appStore, lj = window.appDetailsStore;
+class LaunchApp {
+  OnGameActionStart(e, t){ this.m_nGameActionID = e; this.m_gameid = t; }
+  async OnGameActionUserRequest(e, t, n, r){
+    let i = m9.GetAppOverviewByGameID(e), a = i ? i.appid : parseInt(e); await lj.RequestAppDetails(a); const c = v => SteamClient.Apps.ContinueGameAction(this.m_nGameActionID, v);
+    if (n === 'CreatingProcess'){ c(n); return; } DIBUJADO.push(n + (r ? ':' + r : '')); window.SEGUIR = c;
+  }
+  ShowAppLaunchErrorDialogInternal(e, t){ const r = m9.GetAppOverviewByGameID(e); DIBUJADO.push('error ' + t + ' ' + r.display_name); }
+  OnGameActionShowError(e, t, n, r){ if (n.startsWith('AppError_')) this.ShowAppLaunchErrorDialogInternal(e, Number.parseInt(n.slice(9)), r); }
+}
+class GameActions {
+  m_mapGameActions = new Map();
+  constructor(){ const S = SteamClient.Apps; S.RegisterForGameActionStart((...a) => this.OnGameActionStart(...a)); S.RegisterForGameActionUserRequest((...a) => this.OnGameActionUserRequest(...a)); S.RegisterForGameActionShowError((...a) => this.OnGameActionShowError(...a)); }
+  OnGameActionStart(e, t, n, r){ const i = new LaunchApp(); i.OnGameActionStart(e, t, n, r); this.m_mapGameActions.set(e, i); }
+  OnGameActionUserRequest(t, n, r, i, a){ const o = this.m_mapGameActions.get(t); if (o) o.OnGameActionUserRequest(n, r, i, a); }
+  OnGameActionShowError(e, t, n, r, i){ const a = this.m_mapGameActions.get(e); if (a) a.OnGameActionShowError(t, n, r, i); }
+}
+new GameActions();
+const msg = o => ({ toObject: () => ({ ...o }) });
+const C8 = { 5: { showToast: true, sound: 3 }, 8: { showToast: true, sound: 2 }, 15: { showToast: true, sound: 1 }, 33: { showToast: true }, 63: { showToast: () => true, sound: 1 }, 64: { showToast: () => true, sound: 1 } };
+class Avisos {
+  BShowToast(e, t){ let n = e.showToast; return (typeof n == 'boolean' && n) || (typeof n == 'function' && n(t)); }
+  ChooseSound(e){ return e.sound || null; }
+  ProcessNotification(e, t){ if (settingsStore.clientSettings.disable_all_toasts) return; const s = this.BShowToast(e, t), c = this.ChooseSound(e, t); if (s) TOASTS.push('toast ' + t.eType); else if (c) TOASTS.push('sonido ' + t.eType); }
+  AddAppOverlayNotification(e, t, n, r){ const o = C8[n], s = { eType: n, eSource: 1, data: msg(r) }; if (this.BShowToast(o, s)) TOASTS.push('en juego ' + n); }
+  probar(tipo, o){ this.ProcessNotification(C8[tipo], { eType: tipo, eSource: 1, data: msg(o) }); }
+}
+window.NotificationStore = new Avisos();

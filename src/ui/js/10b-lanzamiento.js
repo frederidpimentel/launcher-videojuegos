@@ -17,7 +17,7 @@ const PASOS = [[/Shader/i,'Preparando los gráficos (Vulkan)…'],[/Cloud/i,'Sin
 let pasoT = 0;
 function pasoLanz(id, tipo){   /* solo se cuenta un paso si dura lo bastante para leerlo */
   clearTimeout(pasoT); const g = GAMES.find(x => x.id===id), p = PASOS.find(q => q[0].test(tipo)); if (!g) return;
-  const base = `Iniciando ${g.title} con Steam…`; if (!p){ decirLanz(base); return; } pasoT = setTimeout(() => { if (abriendo===id) decirLanz(`${g.title}: ${p[1][0].toLowerCase()+p[1].slice(1)}`); }, 1500);
+  const base = `Iniciando ${g.title}…`; if (!p){ decirLanz(base); return; } pasoT = setTimeout(() => { if (abriendo===id) decirLanz(`${g.title}: ${p[1][0].toLowerCase()+p[1].slice(1)}`); }, 1500);
 }
 
 function lanzar(id, ya){
@@ -70,17 +70,21 @@ VENTANAS.lanzar = () => {
   const [t, x, b] = pideDe(vent.pide), g = GAMES.find(y => y.id===vent.id) || NULO;
   return `<div class="whd"><img src="${cabDe(vent.id)}" alt=""><div><h2>${t}</h2><b>${g.title}</b></div></div><p class="wp">${x}</p><div class="wb"><button class="btn primary" data-w="lzver">${b}</button>${vent.pide==='quieto' ? '<button class="btn" data-w="no">Seguir esperando</button>' : ''}<button class="btn" data-w="lzno">${vent.pide==='fallo' ? 'Cerrar' : 'No abrir el juego'}</button></div>`;
 };
-document.addEventListener('click', e => { const b = vent && vent.tipo==='lanzar' && e.target.closest && e.target.closest('#cmodal [data-w]'); if (!b) return; const k = b.dataset.w; if (k!=='lzver' && k!=='lzno') return; e.stopImmediatePropagation(); cerrarVentana(); if (k==='lzno'){ abriendo = ''; decirLanz(''); } window.launcher.responder(k==='lzver' ? 'ver' : 'no'); }, true);
+document.addEventListener('click', e => { const b = vent && vent.tipo==='lanzar' && e.target.closest && e.target.closest('#cmodal [data-w]'); if (!b) return; const k = b.dataset.w; if (k!=='lzver' && k!=='lzno') return; e.stopImmediatePropagation(); const id = vent.id; cerrarVentana(); if (k==='lzno') responderNo(id); else window.launcher.responder('ver'); }, true);
 
 const repintar = () => { if (S.tro || S.view || boot) return; S.keepY = true; render(); S.keepY = false; };
-window.launcher.alJugar(({id, estado, tipo, ya, hay, estaba}) => {
-  const mia = lanz && lanz.id===id, cerrarAviso = () => { if (vent && vent.tipo==='lanzar') cerrarVentana(); };
-  if (estado==='paso'){ if (abriendo===id) pasoLanz(id, tipo); }
-  else if (estado==='pregunta'){ if (!abriendo || S.cmodal || boot) return; clearTimeout(pasoT); decirLanz(''); abrirVentana({tipo:'lanzar', id, pide:tipo, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel'}); }
+window.launcher.alJugar(({id, estado, tipo, det, datos, pc, ya, hay, estaba}) => {
+  const mia = lanz && lanz.id===id, cerrarAviso = () => { clearTimeout(pregT); if (vent && (vent.tipo==='lanzar' || (vent.tipo==='steam' && vent.pide!=='fallo2'))) cerrarVentana(); };
+  if (estado==='paso'){ avanceS = 0; if (abriendo===id){ if (vent && vent.tipo==='steam' && !new RegExp(tipo).test(vent.pide)) cerrarAviso(); if (!(vent && vent.tipo==='steam')) pasoLanz(id, tipo); } }
+  else if (estado==='avance') avanceSteam(id, tipo, pc);
+  else if (estado==='fallo'){ cerrarAviso(); abriendo = ''; clearTimeout(pasoT); decirLanz(''); preguntaSteam(id, 'fallo2', tipo); }
+  else if (estado==='pregunta' && (datos!==undefined || tipo==='lento')){ if (abriendo===id) preguntaSteam(id, tipo, det, datos); }
+  else if (estado==='pregunta'){ if (!abriendo || S.cmodal || boot) return; clearTimeout(pasoT); decirLanz(''); abrirVentana({tipo:'lanzar', id, pide:tipo, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel', alSalir:tipo==='quieto' ? null : () => responderNo(id)}); }
   else if (estado==='respondida') cerrarAviso();
   else if (estado==='abierto'){ abriendo = ''; enJuego = id; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (!estaba) lanzar(id, ya); repintar(); }
   else if (estado==='ventana'){ if (mia){ lanz.hay = hay; if (hay) lanz.visto = true; } }
   else {
+    if (estado==='nada' && abriendo===id && enlaceE==='listo') vtoast(`Steam no llegó a abrir ${(GAMES.find(x => x.id===id) || NULO).title}. Inténtalo otra vez.`);
     if (abriendo===id) abriendo = ''; if (enJuego===id) enJuego = ''; clearTimeout(pasoT); decirLanz(''); cerrarAviso(); if (S.home) quitarHome(); if (mia) soltarLanzamiento(); repintar(); if (estado==='cerrado' && !mia) selectorAlJuego(id);
     if (luego && estado==='cerrado'){ const n = luego; luego = ''; lanzT = -1e9; setTimeout(() => empezarJuego(n), 1200); }
   }

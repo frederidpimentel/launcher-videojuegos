@@ -92,22 +92,19 @@ window.addEventListener('keydown', e => {
 window.launcher.alHome(({juego, foto}) => { ponerModo('mando'); if (juego && GAMES.some(g => g.id===juego)){ enJuego = juego; if (S.home) quitarHome(); if (!lanz) lanzar(juego, true); abrirHome({foto}); } else if (S.home) cerrarHome(); else abrirHome(); });
 
 /* ===== Avisos del mando: al conectarse y cuando le queda poca batería. Mismo icono para todos, con el nombre del que sea ===== */
-let mtT = 0;
-function avisoMando(m, baja){
-  let e = $('mtoast'); if (!e){ e = document.createElement('div'); e.id = 'mtoast'; e.className = 'vtoast mto'; e.setAttribute('role','status'); document.body.appendChild(e); }
-  e.innerHTML = `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="${DPAD}"/></svg><span><b>${escA(m.nombre)}</b><em>${baja ? 'Batería baja' : 'Conectado'}</em></span>${pila(m.bat)}`;
-  e.getBoundingClientRect(); e.classList.add('on'); SND.play(baja ? 'close' : 'open'); clearTimeout(mtT); mtT = setTimeout(() => e.classList.remove('on'), baja ? 7000 : 4500);
+function avisoMando(m, baja, fuera){
+  avisoBajo({titulo:m.nombre, texto:baja ? 'Batería baja' : fuera ? 'Desconectado' : 'Conectado', icono:`<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="${DPAD}"/></svg>`, pila:fuera ? '' : pila(m.bat), son:baja || fuera ? 'close' : 'open', ms:baja ? 7000 : 4500});
 }
-window.launcher.alMandos(({evento, mando, lista}) => { mandosL = lista || []; estiloMando(); if (evento==='conectado' || evento==='inicio') ofrecerGuia(); if (evento==='conectado' || evento==='baja') avisoMando(mando, evento==='baja'); if (S.home && homeP==='mando') pintarHome(); });
+window.launcher.alMandos(({evento, mando, lista}) => { mandosL = lista || []; estiloMando(); if (evento==='conectado' || evento==='inicio') ofrecerGuia(); if (['conectado','baja','desconectado'].includes(evento)) avisoMando(mando, evento==='baja', evento==='desconectado'); if (S.home && homeP==='mando') pintarHome(); });
 /* Si el sistema no deja leer los mandos, el aviso sale con lo que sabe el navegador */
 let arranque = performance.now();
 window.addEventListener('gamepadconnected', e => { if (performance.now()-arranque < 4000) return; setTimeout(() => { if (!mandosL.length) avisoMando({nombre:String(e.gamepad.id).replace(/\s*\(.*$/,'').trim() || 'Mando', bat:null}); }, 1500); });
 
 /* ===== Menú que Steam abre con el mismo botón ===== */
 let guiaE = '';
-function leerGuia(){ window.launcher.guia().then(v => { const c = guiaE!==v; guiaE = v; ofrecerGuia(); if (c && S.view==='settings' && S.sec==='pad' && !padTest) renderPanel(); }).catch(() => {}); }
+function leerGuia(){ if (ajustesS){ ofrecerGuia(); return; } window.launcher.guia().then(v => { const c = guiaE!==v; guiaE = v; ofrecerGuia(); if (c && S.view==='settings' && S.sec==='pad' && !padTest) renderPanel(); }).catch(() => {}); }
 /* Con un mando conectado y ese menú activo, se propone quitarlo una sola vez, al entrar */
-function ofrecerGuia(){ if (guiaE!=='si' || !mandosL.length || boot || S.guiaP || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo) return; S.guiaP = 1; save(); abrirVentana({tipo:'guia', on:false, primera:true, volver:'#row .tile.sel'}); }
+function ofrecerGuia(){ if (ofrecerPrep()) return; if (cfg('enlace') || guiaE!=='si' || !mandosL.length || boot || S.guiaP || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo) return; S.guiaP = 1; save(); abrirVentana({tipo:'guia', on:false, primera:true, volver:'#row .tile.sel'}); }
 VENTANAS.guia = () => `<div class="wses"><h2>${vent.primera ? 'El botón Home, solo para el launcher' : `${vent.on ? 'Activar' : 'Desactivar'} el menú de Steam`}</h2><p class="wp">${vent.on ? 'El botón central del mando volverá a abrir también el menú de Steam.' : 'El botón central del mando dejará de abrir el menú de Steam y solo abrirá el del launcher. El resto de Steam sigue igual.'}</p><p class="wp">Steam se cerrará un momento y volverá a abrirse en segundo plano. El launcher cambia una sola línea de su configuración y guarda antes una copia.${vent.primera ? ' Podrás cambiarlo en Ajustes › Mando.' : ''}</p><p class="wn mal">${vent.error || ''}</p></div><div class="wb"><button class="btn primary" data-w="guiasi" ${vent.va ? 'disabled' : ''}>${vent.va ? 'Un momento…' : vent.on ? 'Activar' : 'Desactivar'}</button><button class="btn" data-w="no">${vent.primera ? 'Ahora no' : 'Cancelar'}</button></div>`;
 document.addEventListener('click', async e => {
   const b = vent && vent.tipo==='guia' && e.target.closest && e.target.closest('#cmodal [data-w="guiasi"]'); if (!b) return; const v = vent; v.va = true; v.error = ''; pintarVentana();

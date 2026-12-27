@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { soltar } = require('./proceso');
 const { appinfo, paraInstalar } = require('./kvbin');
 const { parseVdf, dig, isObj } = require('./vdf');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -25,7 +26,7 @@ function orden(root){
   for (const d of [...(process.env.PATH || '').split(':'), '/usr/games', '/usr/bin']) if (d && existe(path.join(d, 'steam'))) return [path.join(d, 'steam')];
   return [path.join(root, 'steam.sh')];
 }
-const correr = (cmd, ...a) => new Promise(r => { const c = spawn(cmd[0], [...cmd.slice(1), ...a], { detached: true, stdio: 'ignore' }); c.once('error', () => r(false)); c.once('spawn', () => { c.unref(); r(true); }); });
+const correr = (cmd, ...a) => soltar([...cmd, ...a]);
 async function hasta(f, ms, paso = 400){ const t = Date.now(); while (Date.now() - t < ms){ if (f()) return true; await pausa(paso); } return f(); }
 
 /* ===== Carpetas ===== */
@@ -75,11 +76,11 @@ function quitarVacia(d){
 /* tiempos: se acortan en las pruebas */
 function crearInstalador({ lib, avisar = () => {}, anotar = () => {}, tiempos = {}, sistema = { vivo, jugando, orden, correr } }){
   const T = { abierto: 9000, cierre: 60000, arranque: 150000, firme: 12000, ...tiempos }; let ocupado = '', parar = false;
-  function preparar(id){
+  function preparar(id, licencia = false){
     const l = lib(), g = l.games.find(x => x.id === id), fallos = [], info = l.root ? appinfo(l.root, id, x => fallos.push(x)) : null, h = l.root ? herramienta(l.root, id) : {};
     const b = info && paraInstalar(info, !!h.propia), cs = carpetas(l.dirs || []).map(({ dir, ...c }, i) => ({ i, ...c }));
     /* Motivos por los que hay que pasar por la ventana de Steam */
-    const motivo = !b || !b.dir || /[/\\\0]|^\.+$/.test(b.dir) || !cs.length ? 'datos' : b.licencia ? 'licencia' : b.usa === 'windows' && !protonListo(l.root, l.dirs, h.propia || h.general) ? 'proton' : '';
+    const motivo = !b || !b.dir || /[/\\\0]|^\.+$/.test(b.dir) || !cs.length ? 'datos' : b.licencia && !licencia ? 'licencia' : b.usa === 'windows' && !protonListo(l.root, l.dirs, h.propia || h.general) ? 'proton' : '';
     if (motivo) anotar(`instalar ${id}: ${motivo}${motivo === 'datos' ? ` (${fallos.join('; ') || (b ? 'sin carpeta válida' : 'datos incompletos')})` : ''}`);
     return { id, tam: b ? b.tam : 0, bajada: b ? b.bajada : 0, proton: !!b && b.usa === 'windows', carpetas: cs, motivo, yaEsta: !!g, abierto: sistema.vivo() };
   }
@@ -95,9 +96,9 @@ function crearInstalador({ lib, avisar = () => {}, anotar = () => {}, tiempos = 
   }
   /* Retira el apunte solo si Steam no ha llegado a descargar nada */
   function retirar(f, d, id){ try { const a = dig(parseVdf(fs.readFileSync(f, 'utf8')), 'appstate') || {}; if ((+a.stateflags & 4) || +a.bytesdownloaded > 0 || existe(path.join(d, 'downloading', id))) return false; fs.unlinkSync(f); return true; } catch { return false; } }
-  async function instalar(id, { carpeta = 0, nombre = '' } = {}){
+  async function instalar(id, { carpeta = 0, nombre = '', licencia = false } = {}){
     if (ocupado) return { ok: false, error: 'ocupado' };
-    const p = preparar(id); if (p.yaEsta) return { ok: false, error: 'ya' }; if (p.motivo) return { ok: false, error: p.motivo };
+    const p = preparar(id, licencia); if (p.yaEsta) return { ok: false, error: 'ya' }; if (p.motivo) return { ok: false, error: p.motivo };
     const l = lib(), c = p.carpetas[carpeta], d = c && carpetas(l.dirs)[carpeta].dir; if (!d) return { ok: false, error: 'datos' };
     if (p.tam && p.tam > c.libre) return { ok: false, error: 'espacio' };
     if (sistema.jugando()) return { ok: false, error: 'jugando' };

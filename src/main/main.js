@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
-const { spawn } = require('node:child_process');
+const { soltar } = require('./proceso');
 const steam = require('./steam');
 const { leer, guardar } = require('./estado');
 const { crearTienda, GENEROS, LISTAS } = require('./tienda');
@@ -25,6 +25,9 @@ const { crearMandos } = require('./mandos');
 const { crearVolumen } = require('./volumen');
 const { crearGuia } = require('./guia');
 const { crearPin } = require('./pin');
+const { crearCliente } = require('./cliente');
+const { crearAvisos } = require('./avisos');
+const { diagnostico } = require('./diagnostico');
 
 const UI = path.join(__dirname, '../ui');
 const ARTE = { portada: ['library_600x900.jpg', 'library_capsule.jpg'], banner: ['library_hero.jpg'], cabecera: ['header.jpg', 'library_header.jpg'], logo: ['logo.png'] };
@@ -34,7 +37,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null, lib = { found: false, games: [], dirs: [] }, vigias = [], ultimo = '', reloj = null, tienda = null, api = null, sesion = null, tamanos = null, fondos = null, energia = null, paso = {}, familiaE = '';
-const medidor = crearMedidor(), instalador = crearInstalador({ lib: () => lib, avisar: (id, p) => { paso = { id, p }; revisar(); }, anotar: registro.anotar });
+const medidor = crearMedidor(), instalador = crearInstalador({ lib: () => lib, avisar: (id, p) => { paso = { id, p }; revisar(); }, anotar: registro.anotar, sistema: { vivo, jugando, orden, correr: correrSteam } });
 const datos = (...p) => path.join(app.getPath('userData'), ...p);
 const archivoEstado = () => datos('estado.json');
 let listo = false;                                             /* la interfaz ya pidió sus datos */
@@ -241,17 +244,67 @@ async function accion(nombre, id){
 }
 /* ===== Abrir un juego: sin las ventanas informativas de Steam, y con aviso propio cuando Steam necesita una respuesta ===== */
 const ayudante = crearAyudante({ anotar: registro.anotar }), volumen = crearVolumen();
-const partida = crearPartida({ anotar: registro.anotar, root: () => lib.root, ventanas, ayudante, avisar: async (id, estado, d = {}) => {
+let ordenA = Promise.resolve();      /* los estados llegan a la interfaz en el orden en que ocurren */
+const partida = crearPartida({ anotar: registro.anotar, root: () => lib.root, ventanas, ayudante, avisar: (...x) => { ordenA = ordenA.then(() => avisarUi(...x)).catch(() => {}); } });
+async function avisarUi(id, estado, d = {}){
   if (estado === 'abierto') puntero(true); else if (estado === 'cerrado' || estado === 'nada') puntero(false);
   if (!win || win.isDestroyed()) return; if (estado !== 'paso') registro.anotar(`juego ${id}: ${estado}${d.tipo ? ' ' + d.tipo : ''}`);
   /* Si algo dejó el launcher detrás, vuelve al frente, salvo que el juego ya tenga su ventana */
   if ((estado === 'abierto' && !d.ya) || estado === 'respondida' || estado === 'pregunta') if (!win.isFocused() && !win.isMinimized()) await ventanas.propia(win.getTitle());
   if (!win.isDestroyed()) win.webContents.send('juego', { id, estado, ...d });
-} });
+}
+/* ===== Conexión con la interfaz de Steam (opcional, la activa el usuario): preguntas y avisos llegan aquí en vez de dibujarlos Steam ===== */
+const modo = { enlace: false }; let colaJ = [], idJ = '', accJ = 0;
+const cliente = crearCliente({ root: () => lib.root, cmd: () => orden(lib.root), vivo, jugando, anotar: registro.anotar, alEstado: e => alUi('enlace', { estado: e }), alEvento: deSteam });
+const puente = { leer: () => colaJ.splice(0), seguir: (a, v) => cliente.pide('seguir', a, v), cancelar: a => cliente.pide('cancelar', a), soltar: () => cliente.pide('soltar'), avance: a => cliente.pide('avance', a), cerrarJuego: id => cliente.pide('cerrarJuego', id) };
+function deSteam(t, d){
+  if (t === 'aviso') return void avisoDeSteam(d).catch(() => {});
+  if (t === 'fin'){ if (accJ && d.a === accJ) colaJ.push({ que: 'fin', a: d.a }); return; }
+  /* Un juego que se abre por otro lado (un acceso directo, el propio Steam): su pregunta la enseña Steam */
+  if (String(d.id) !== idJ){ if (t === 'pregunta') cliente.pide('soltar'); return; }
+  accJ = d.a; const p = { inicio: () => ({ que: 'paso', tipo: 'Starting' }), tarea: () => ({ que: 'paso', tipo: d.tarea }), pregunta: () => ({ que: 'pregunta', tipo: d.pide, det: d.det, datos: d.datos }), error: () => ({ que: 'fallo', tipo: d.error, det: d.det }) }[t]; if (p) colaJ.push({ ...p(), a: d.a });
+}
+/* Todo lo que abra Steam en segundo plano lo abre con el canal, si está activado */
+function correrSteam(cmd, ...a){ return modo.enlace && a[0] === '-silent' ? cliente.arrancar(a.slice(1)) : correr(cmd, ...a); }
+const escritorio = () => new Promise(r => require('node:child_process').execFile('xprop', ['-root', '_NET_DESKTOP_GEOMETRY'], { timeout: 2000 }, (e, t) => { const m = String(t || '').match(/= (\d+), (\d+)/); r(m ? [+m[1], +m[2]] : null); }));
+const avisos = crearAvisos({ BrowserWindow, ayudante, anotar: registro.anotar, escritorio });
+/* Las imágenes de los avisos se traen aquí: la interfaz no carga nada de internet */
+async function imagenAviso(u){ try { const h = new URL(u); if (h.protocol !== 'https:' || !/(^|\.)(steamstatic\.com|akamaihd\.net|steampowered\.com)$/.test(h.hostname)) return ''; const q = await net.fetch(u, { signal: AbortSignal.timeout(4000) }), b = Buffer.from(await q.arrayBuffer()), m = (q.headers.get('content-type') || '').split(';')[0]; return q.ok && /^image\/(png|jpeg|webp|gif)$/.test(m) && b.length < 6e5 ? `data:${m};base64,${b.toString('base64')}` : ''; } catch { return ''; } }
+async function avisoDeSteam(d){ const o = {}; for (const k of ['id', 'juego', 'quien', 'nombre', 'titulo', 'texto']) o[k] = String(d[k] || '').slice(0, 300); for (const k of ['tipo', 'van', 'de', 'pc', 'n']) o[k] = Number.isFinite(d[k]) ? d[k] : 0; o.hecho = d.hecho !== false; o.si = d.si !== false; o.imagen = d.imagen ? await imagenAviso(String(d.imagen)) : ''; alUi('aviso', o); }
+const sobreJuego = () => !!partida.id && !!win && !win.isDestroyed() && !win.isFocused();
+/* La interfaz decide qué dice el aviso; si hay un juego delante, se dibuja encima de él */
+async function pintarAviso(o, ms){
+  if (!sobreJuego()) return false; const q = {}; for (const k of ['titulo', 'texto', 'icono', 'pila', 'imagen']) q[k] = typeof o[k] === 'string' ? o[k].slice(0, k === 'imagen' ? 9e5 : 4000) : ''; if (q.imagen && !/^(data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+|(arte|logro|amigo)\/[\w/-]+)$/.test(q.imagen)) q.imagen = ''; q.barra = o.barra >= 0 ? Math.min(100, +o.barra) : -1;
+  await partida.delante(); await avisos.pintar(q, Math.max(1500, Math.min(9000, +ms || 4500)), partida.ventana); return true;
+}
+/* Ajustes de Steam que el launcher puede cambiar en su nombre. Ninguno más */
+const DE_STEAM = { controller_guide_button_focus_steam: 'boolean', enable_shader_precache: 'boolean', enable_shader_background_processing: 'boolean' };
+const limpiaAjustes = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => Object.hasOwn(DE_STEAM, k) && typeof v === DE_STEAM[k]));
+async function enlace(que, v){
+  if (que === 'estado') return { on: modo.enlace, estado: cliente.estado, red: cliente.listo ? await cliente.pide('conexion') || '' : '' };
+  if (que === 'on'){ modo.enlace = true; const r = await cliente.asegurar({ reiniciar: v !== false }); return r.ok ? { ok: true, dentro: await cliente.dentro(0, 45000) } : r; }
+  if (que === 'off'){ modo.enlace = false; await cliente.soltar(); return { ok: true }; }
+  if (!cliente.listo) return { ok: false, error: 'canal' };
+  if (que === 'ajustes') return { ok: true, v: await cliente.pide('ajustes', Object.keys(DE_STEAM)) || {} };
+  if (que === 'ajustar'){ const o = limpiaAjustes(v), ok = await cliente.pide('ajustar', o) === true; registro.anotar(`ajustes de Steam: ${Object.entries(o).map(([k, x]) => k + '=' + x).join(', ')}${ok ? '' : ' (no se pudo)'}`); return { ok }; }
+  if (que === 'reconectar') return { ok: await cliente.pide('reconectar') === true };
+  if (que === 'licencia'){ if (!APPID.test(String(v))) return { ok: false }; const d = await cliente.evaluar(`window.__launcherPuente ? window.__launcherPuente.licencia(${+v}) : undefined`, 30000); return { ok: !!d && d.licencias.length > 0 && d.licencias.every(x => x.texto), l: d ? d.licencias : [] }; }
+  if (que === 'aceptar'){ if (!v || !APPID.test(String(v.id)) || !Array.isArray(v.l)) return { ok: false }; return { ok: await cliente.pide('aceptar', +v.id, v.l.slice(0, 10).map(x => ({ id: String(x.id), version: +x.version || 0 }))) === true }; }
+  if (que === 'desinstalar'){ if (!APPID.test(String(v))) return { ok: false }; porQuitar.add(String(v)); return { ok: await cliente.pide('desinstalar', +v) === true }; }
+  return { ok: false };
+}
 async function jugar(id, url){
+  if (modo.enlace){
+    const r = await Promise.race([cliente.asegurar(), new Promise(q => setTimeout(q, 60000, { ok: false, error: 'tarda' }))]);
+    if (r.ok && await cliente.dentro(+id, 45000)){
+      const n = await cliente.pide('limpiar', +id); if (n) registro.anotar(`juego ${id}: había ${n} intento${n > 1 ? 's' : ''} sin terminar en Steam; se cancela`);
+      colaJ = []; idJ = id; accJ = 0; partida.seguir(id, puente); await partida.preparada(); if (await cliente.pide('jugar', +id) === true) return true; partida.parar();
+    }
+    registro.anotar(`juego ${id}: sin conexión con Steam (${r.error || 'sesión'}); se abre de la forma normal`); idJ = '';
+  }
   partida.seguir(id); await partida.preparada();
   /* Con Steam cerrado se abre en segundo plano, sin su ventana principal */
-  if (lib.root && !vivo() && (app.isPackaged || !process.env.LAUNCHER_REGISTRO) && await correr(orden(lib.root), '-silent', url)) return true;
+  if (lib.root && !vivo() && (app.isPackaged || !process.env.LAUNCHER_REGISTRO) && await correrSteam(orden(lib.root), '-silent', url)) return true;
   const ok = await lanzar(url); if (!ok) partida.parar(); return ok;
 }
 /* ===== Mandos y botón Home ===== */
@@ -263,8 +316,8 @@ const prueba = !app.isPackaged && process.env.LAUNCHER_MANDOS;
 const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alHome: () => { home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => ayudante.mando(),
   alCambiar: (evento, mando, lista) => {
     alUi('mandos', { evento, mando, lista }); if (partida.id && evento !== 'bateria') puntero(true);
-    /* Con el juego delante, el aviso de batería lo muestra el escritorio */
-    if (evento === 'baja' && win && !win.isDestroyed() && !win.isFocused() && Notification.isSupported()) new Notification({ title: 'Batería baja', body: `${mando.nombre}: conéctalo pronto.`, urgency: 'critical', silent: true, icon: path.join(UI, 'img/icono.png') }).show();
+    /* Con el juego delante lo dibuja el launcher encima; con otro programa, el escritorio */
+    if (evento === 'baja' && win && !win.isDestroyed() && !win.isFocused() && !partida.id && Notification.isSupported()) new Notification({ title: 'Batería baja', body: `${mando.nombre}: conéctalo pronto.`, urgency: 'critical', silent: true, icon: path.join(UI, 'img/icono.png') }).show();
   }, ...(prueba ? { dev: path.join(prueba, 'dev'), sys: path.join(prueba, 'sys') } : {}) });
 let foto = null, homeVa = false, guardia = 0, pulsado = null, sinFoco = 0;
 /* En cuanto baja el botón se anota qué había delante, antes de que Steam reaccione, y se retira lo que Steam abra con esa pulsación */
@@ -295,9 +348,21 @@ let pausarJuego = true;
 /* Lo que se puede hacer con el juego abierto desde la interfaz */
 async function conJuego(que){ if (que === 'volver'){ guardia++; const r = await partida.volver(); if (r) ayudante.mando(); return r; } if (que === 'cerrar') return partida.cerrar(); return false; }
 const archivoLocal = () => path.join(lib.root || '/', 'userdata', lib.account ? lib.account.id32 : '0', 'config/localconfig.vdf');
-const guia = crearGuia({ archivo: archivoLocal, anotar: registro.anotar, sistema: { vivo, jugando, correr }, cmd: () => orden(lib.root) });
+const guia = crearGuia({ archivo: archivoLocal, anotar: registro.anotar, sistema: { vivo, jugando, correr: correrSteam }, cmd: () => orden(lib.root) });
+/* Antes de apagar se cierran el juego y Steam, para que las partidas guardadas lleguen a la nube y nada quede a medias */
+async function apagar(){
+  if (partida.id) await partida.cerrar({ amable: 8000, firme: 2000 });
+  if (vivo() && lib.root && (app.isPackaged || !process.env.LAUNCHER_REGISTRO)){ await correr(orden(lib.root), '-shutdown'); const t = Date.now(); while (vivo() && Date.now() - t < 20000) await new Promise(r => setTimeout(r, 300)); }
+  return energia.apagar();
+}
 /* Respuesta del usuario cuando Steam espera algo: ver su ventana o no seguir */
-async function responder(que){ if (que === 'no') return partida.descartar(); return await partida.mostrar() || alSteam('steam://open/main'); }
+async function responder(que, v){
+  if (que === 'si') return partida.contestar(String(v).slice(0, 60));
+  /* Si no se puede cancelar desde aquí, se enseña Steam para hacerlo allí: dejarlo a medias impediría abrir el juego después */
+  if (que === 'no') return await partida.descartar() || (alSteam('steam://open/main'), 'steam');
+  if (cliente.listo && partida.puente){ await partida.enSteam(); return alSteam('steam://open/main'); }
+  return await partida.mostrar() || alSteam('steam://open/main');
+}
 /* Abre algo en Steam y trae su ventana al frente, esté cerrada, minimizada o detrás */
 let turnoV = 0;
 async function alSteam(url, dialogo){
@@ -309,7 +374,7 @@ async function lanzar(url){
   if (!app.isPackaged && process.env.LAUNCHER_REGISTRO){ fs.appendFileSync(process.env.LAUNCHER_REGISTRO, url + '\n'); return true; }   /* solo para las pruebas */
   try { await shell.openExternal(url); return true; }
   catch {
-    return new Promise(r => { const c = spawn('steam', [url], { detached: true, stdio: 'ignore' }); c.once('error', () => r(false)); c.once('spawn', () => { c.unref(); r(true); }); });
+    return soltar(['steam', url]);
   }
 }
 
@@ -324,7 +389,7 @@ async function iconoDe(id){
 }
 async function instalar(id, o){
   id = String(id); if (!APPID.test(id) || !o || typeof o !== 'object') return { ok: false, error: 'datos' };
-  const g = api.juegos().find(x => x.id === id), nombre = g ? g.name : 'Juego ' + id, r = await instalador.instalar(id, { carpeta: Math.max(0, Math.floor(+o.carpeta) || 0), nombre }); revisar();
+  const g = api.juegos().find(x => x.id === id), nombre = g ? g.name : 'Juego ' + id, r = await instalador.instalar(id, { carpeta: Math.max(0, Math.floor(+o.carpeta) || 0), nombre, licencia: o.licencia === true }); revisar();
   if (r.ok && (o.escritorio || o.menu)){
     const l = crearAtajos({ id, nombre: (lib.games.find(x => x.id === id) || {}).name || nombre, cmd: orden(lib.root), icono: await iconoDe(id), escritorio: o.escritorio && app.getPath('desktop'), menu: o.menu && path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'applications') });
     if (l.length) try { guardar(archivoAtajos(), JSON.stringify({ ...leer(archivoAtajos()), [id]: l })); } catch { /* solo afecta a su limpieza */ }
@@ -354,12 +419,12 @@ async function ordenarDeseos(l){
 }
 
 /* ===== Informe de problemas: se copia al portapapeles, nada se envía ===== */
-function informe(){
+async function informe(){
   const ap = path.join(lib.root || '/', 'appcache'), hay = f => fs.existsSync(path.join(ap, f)); let n = 0; try { n = fs.readdirSync(path.join(ap, 'appinfo')).length; } catch { /* formato antiguo */ }
   let so = ''; try { so = (fs.readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME="?([^"\n]+)/m) || [])[1]; } catch { /* sin datos */ }
   const t = [`Launcher ${app.getVersion()} · Electron ${process.versions.electron}`, `Sistema: ${so} · ${process.env.XDG_CURRENT_DESKTOP || '?'} · ${process.env.XDG_SESSION_TYPE || '?'}`,
     `Steam: ${lib.found ? /flatpak|\.var\/app/.test(lib.root) ? 'flatpak' : /snap/.test(lib.root) ? 'snap' : 'nativo' : 'no encontrado'} · bibliotecas: ${lib.dirs.length} · appinfo: ${n ? n + ' archivos' : hay('appinfo.vdf') ? 'un archivo' : 'no hay'}`,
-    `API: ${api.conectada ? 'conectada' : 'sin conectar'}${api.datos().error ? ' (' + api.datos().error + ')' : ''} · familia: ${familiaE || '-'}`, '', registro.ultimas(60)].join('\n').replaceAll(os.homedir(), '~');
+    `API: ${api.conectada ? 'conectada' : 'sin conectar'}${api.datos().error ? ' (' + api.datos().error + ')' : ''} · familia: ${familiaE || '-'}`, '', `Conexión con Steam: ${modo.enlace ? cliente.estado : 'desactivada'}`, '', registro.ultimas(80), await diagnostico(lib.root).catch(() => '')].join('\n').replaceAll(os.homedir(), '~');
   clipboard.writeText(t); return true;
 }
 
@@ -386,7 +451,7 @@ function crearVentana(){
   if (v.max) win.maximize(); if (v.full) win.setFullScreen(true);
   /* La ventana aparece cuando la interfaz avisa de que ya está dibujada: antes se veía un instante la cabecera sin preparar */
   setTimeout(mostrar, 5000);
-  win.on('close', () => { try { guardar(datos('ventana.json'), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() })); } catch { /* no impide cerrar */ } });
+  win.on('closed', () => avisos.cerrar()); win.on('close', () => { try { guardar(datos('ventana.json'), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() })); } catch { /* no impide cerrar */ } });
   win.on('focus', () => { revisar(); alVolver(); }); win.on('blur', () => { sinFoco = Date.now(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
@@ -400,7 +465,11 @@ function crearVentana(){
 
 app.on('second-instance', () => { if (win){ if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { partida.parar(); mandos.parar(); ayudante.cerrar(); if (api && api.conectada) api.guardar(); });
+let saliendo = false;
+app.on('before-quit', e => {
+  /* Antes de salir, Steam vuelve a mostrar sus ventanas y avisos */
+  if (!saliendo && cliente.listo){ saliendo = true; e.preventDefault(); cliente.soltar().finally(() => app.quit()); return; }
+  partida.parar(); mandos.parar(); avisos.cerrar(); ayudante.cerrar(); if (api && api.conectada) api.guardar(); });
 app.whenReady().then(() => {
   /* Solo para las pruebas: un servidor local en lugar de Steam */
   if (!app.isPackaged && process.env.LAUNCHER_API){ const f = net.fetch.bind(net), base = process.env.LAUNCHER_API; net.fetch = (u, o) => f(/^https:/.test(u) ? base + '/' + u.slice(8) : u, o); }
@@ -429,11 +498,11 @@ app.whenReady().then(() => {
   canal('juego', conJuego); canal('volumen', v => v === undefined ? volumen.leer() : volumen.poner(v)); canal('pausarJuego', on => { pausarJuego = !!on; return true; });
   canal('guia', on => on === undefined ? guia.estado() : guia.poner(!!on));
   const pin = crearPin({ archivo: datos('pin.json') }); canal('pin', (que, a, b) => que === 'hay' ? pin.hay() : que === 'probar' ? pin.probar(a) : que === 'poner' ? pin.poner(a, b) : { ok: false });
-  canal('steam', accion); canal('responder', responder);
+  canal('steam', accion); canal('responder', responder); canal('enlace', enlace); canal('pintarAviso', pintarAviso);
   canal('instalacion', id => APPID.test(String(id)) ? instalador.preparar(String(id)) : null);
   canal('instalar', instalar);
   canal('deseo', deseo); canal('ordenarDeseos', ordenarDeseos); canal('cancelar', cancelar); canal('informe', informe);
-  canal('energia', q => q === 'reposo' ? energia.reposo() : q === 'apagar' ? energia.apagar() : { ok: false });
+  canal('energia', q => q === 'reposo' ? energia.reposo() : q === 'apagar' ? apagar() : { ok: false });
   canal('imagenPropia', (id, tipo, t) => t === null ? fondos.quitar(String(id), String(tipo)) : fondos.guardar(String(id), String(tipo), t));
   canal('fondos', () => fondos.wallpaperEngine(lib.dirs));
   /* Fondo en vídeo: null lo quita, un número elige uno de Wallpaper Engine y 'elegir' abre el selector del sistema */

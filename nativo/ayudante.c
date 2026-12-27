@@ -1,5 +1,8 @@
 /* Ayudante del launcher: lo que Node no puede hacer por sí mismo. Solo usa X11 y señales sobre los procesos que se le indican.
      ayudante captura <ventana>   escribe en la salida ancho, alto (uint32) y los píxeles BGRA de esa ventana
+     ayudante cierra <ventana>    le pide que se cierre, como con la X; sirve también si está oculta
+     ayudante aviso <ancho> <alto> <ms> [ventana]   lee de la entrada esos píxeles BGRA (color ya multiplicado por alfa) y los enseña abajo,
+                                  centrados sobre esa ventana, sin recibir ratón ni teclado; termina al desaparecer
      ayudante vigila              lee órdenes por la entrada, una por línea:
         puntero 1|0   oculta el puntero sobre las ventanas X11 (los juegos) hasta que se use el ratón o el teclado
         mando         se acaba de usar el mando: el puntero vuelve a ocultarse
@@ -8,6 +11,8 @@
    Si el launcher termina, aunque sea de golpe, la entrada se cierra: se reanuda todo y el puntero vuelve. */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/Xatom.h>
+#include <X11/extensions/shape.h>
 #include <X11/extensions/XInput2.h>
 #include <X11/extensions/Xfixes.h>
 #include <math.h>
@@ -15,6 +20,7 @@
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/resource.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -85,7 +91,45 @@ static int vigila(void){
   seguir(); ENSENA; return 0;
 }
 
+static int cierra(const char *s){
+  Display *d = XOpenDisplay(NULL); if (!d) return 2; XSetErrorHandler(nada); XEvent e; memset(&e, 0, sizeof e);
+  e.xclient.type = ClientMessage; e.xclient.window = strtoul(s, NULL, 0); e.xclient.message_type = XInternAtom(d, "WM_PROTOCOLS", False); e.xclient.format = 32;
+  e.xclient.data.l[0] = XInternAtom(d, "WM_DELETE_WINDOW", False); e.xclient.data.l[1] = CurrentTime; XSendEvent(d, e.xclient.window, False, NoEventMask, &e); XSync(d, False); XCloseDisplay(d); return 0;
+}
+
+/* Aviso sobre el juego: ventana sin gestor (como un menú), por eso queda encima de los juegos a pantalla completa */
+static int aviso(int an, int al, int ms, const char *sobre){
+  if (an < 1 || al < 1 || an > 4000 || al > 2000) return 1;
+  size_t tam = (size_t)an * al * 4, l = 0; uint8_t *im = malloc(tam), *f = malloc(tam);
+  if (!im || !f) return 2;
+  while (l < tam){ ssize_t k = read(0, im + l, tam - l); if (k <= 0) return 3; l += k; }
+  Display *d = XOpenDisplay(NULL); if (!d) return 2; XSetErrorHandler(nada); int sc = DefaultScreen(d); Window raiz = RootWindow(d, sc), h; XVisualInfo vi; if (!XMatchVisualInfo(d, sc, 32, TrueColor, &vi)) return 4;
+  int x0 = 0, y0 = 0, W = DisplayWidth(d, sc), H = DisplayHeight(d, sc); XWindowAttributes a; Window sb = sobre ? strtoul(sobre, NULL, 0) : 0;
+  if (sb && XGetWindowAttributes(d, sb, &a) && a.width > an){ XTranslateCoordinates(d, sb, raiz, 0, 0, &x0, &y0, &h); W = a.width; H = a.height; }
+  XSetWindowAttributes sa; memset(&sa, 0, sizeof sa); sa.override_redirect = True; sa.colormap = XCreateColormap(d, raiz, vi.visual, AllocNone); int x = x0 + (W - an) / 2, y = y0 + H - al - H / 18;
+  Window w = XCreateWindow(d, raiz, x, y, an, al, 0, 32, InputOutput, vi.visual, CWOverrideRedirect | CWColormap | CWBackPixel | CWBorderPixel, &sa);
+  Atom t = XInternAtom(d, "_NET_WM_WINDOW_TYPE_NOTIFICATION", False); XChangeProperty(d, w, XInternAtom(d, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32, PropModeReplace, (unsigned char *)&t, 1); XStoreName(d, w, "Aviso del launcher");
+  XserverRegion nadie = XFixesCreateRegion(d, NULL, 0); XFixesSetWindowShapeRegion(d, w, ShapeInput, 0, 0, nadie);
+  GC g = XCreateGC(d, w, 0, NULL); XImage *xi = XCreateImage(d, vi.visual, 32, ZPixmap, 0, (char *)f, an, al, 32, 0); memset(f, 0, tam); XMapRaised(d, w); double t0 = ahora(); const double E = 240, S = 260;
+  for (int quieto = 0;;){
+    double q = ahora() - t0, k = q < E ? q / E : q > ms - S ? (ms - q) / S : 1; if (q >= ms) break; if (k < 0) k = 0; k = 1 - (1 - k) * (1 - k);
+    if (k < 1 || !quieto){ int m = (int)(k * 256); for (size_t i = 0; i < tam; i++) f[i] = (uint8_t)((im[i] * m) >> 8); XMoveWindow(d, w, x, y + (int)((1 - k) * 22)); XPutImage(d, w, g, xi, 0, 0, 0, 0, an, al); XRaiseWindow(d, w); XSync(d, True); quieto = k >= 1; }
+    usleep(k < 1 ? 16000 : 60000);
+  }
+  XDestroyWindow(d, w); XCloseDisplay(d); return 0;
+}
+
+/* abre <programa> <argumentos…>: lo abre sin que herede los archivos y conexiones que el launcher tiene abiertos (Electron no los cierra),
+   y con prioridad normal. Si los heredara, el sistema creería que el launcher sigue en marcha después de cerrarlo */
+static int abre(char **v){
+  int m = (int)sysconf(_SC_OPEN_MAX); if (m < 256 || m > 65536) m = 65536; for (int f = 3; f < m; f++) close(f);
+  if (getpriority(PRIO_PROCESS, 0) < 0) setpriority(PRIO_PROCESS, 0, 0);
+  execvp(v[0], v); return 127;
+}
 int main(int c, char **v){
+  if (c > 2 && !strcmp(v[1], "abre")) return abre(v + 2);
+  if (c == 3 && !strcmp(v[1], "cierra")) return cierra(v[2]);
+  if ((c == 5 || c == 6) && !strcmp(v[1], "aviso")) return aviso(atoi(v[2]), atoi(v[3]), atoi(v[4]), c == 6 ? v[5] : NULL);
   if (c == 3 && !strcmp(v[1], "captura")) return captura(v[2]);
   if (c == 2 && !strcmp(v[1], "vigila")) return vigila();
   return 1;

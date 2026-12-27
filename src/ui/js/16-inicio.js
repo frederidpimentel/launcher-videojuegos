@@ -16,6 +16,6 @@ function start(data){
   if (cfg('askp') || conPin) bootStart(cfg('askp') ? undefined : 'pin'); else { enfocarInicio(); stackTiles(); }
   /* Todo está en su sitio: se descubre la interfaz y se pide que aparezca la ventana */
   document.documentElement.classList.remove('cargando');
-  requestAnimationFrame(() => requestAnimationFrame(() => window.launcher.lista())); arranque = performance.now(); leerGuia();
+  requestAnimationFrame(() => requestAnimationFrame(() => window.launcher.lista())); arranque = performance.now(); leerGuia(); if (cfg('enlace')) window.launcher.enlace('on').catch(() => {});
 }
 abrir();

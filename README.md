@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.9.1: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.10.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
@@ -23,8 +23,12 @@ Aplicación para Linux (Electron). Versión 0.9.1: **Beta 2**. La Beta 1 es el p
 | `src/main/energia.js` | Reposo (también con descargas en marcha) y apagado |
 | `src/main/fondos.js` | Banner, imagen de logros y fondo de pantalla del usuario; vídeos de Wallpaper Engine |
 | `src/main/juego.js` | Sigue un juego desde que se pulsa Jugar hasta que se cierra (registro de Steam, `/proc` y lista de ventanas) |
+| `src/main/cliente.js`, `src/steam/agente.js` | Conexión con la interfaz de Steam: sus preguntas y avisos llegan al launcher (opcional) |
+| `src/main/avisos.js`, `src/ui/aviso.html` | Avisos del launcher por encima de un juego |
+| `src/main/proceso.js` | Abre otros programas sin que hereden nada del launcher |
+| `src/main/diagnostico.js` | Registros de Steam y del sistema para el informe de problemas |
 | `src/main/mandos.js` | Mandos conectados: nombre, batería y botón central, leídos de `/sys` y `/dev/input` (solo lectura) |
-| `src/main/ayudante.js`, `nativo/ayudante.c` | Captura del juego, puntero oculto y pausa de sus procesos |
+| `src/main/ayudante.js`, `nativo/ayudante.c` | Captura del juego, puntero oculto, pausa de sus procesos y dibujo de avisos encima de él |
 | `src/main/guia.js` | Ajuste de Steam que abre su menú con el botón central |
 | `src/main/volumen.js` | Volumen del sistema (PipeWire o PulseAudio) |
 | `src/main/pin.js` | PIN del perfil |
@@ -40,6 +44,7 @@ Aplicación para Linux (Electron). Versión 0.9.1: **Beta 2**. La Beta 1 es el p
 | `src/ui/js/10b-lanzamiento.js` | Abrir un juego: mensajes, animación y avisos propios |
 | `src/ui/js/10c-home.js` | Menú Home y avisos del mando |
 | `src/ui/js/10d-colecciones.js` | Colecciones y confirmación al abrir un juego |
+| `src/ui/js/10e-steam.js` | Preguntas, avisos, preparación y conexión de Steam |
 | `src/ui/js/04a-pin.js` | PIN: al entrar y en Ajustes |
 | `src/ui/js/12a-secciones.js` | L1 y R1: salto entre secciones sin perder el sitio |
 | `src/ui/js/12b-ayudas.js` | Textos de ayuda: qué hace cada botón sobre lo que está elegido |
@@ -59,7 +64,7 @@ Los datos de cada juego salen de `appcache/appinfo/` (256 archivos, formato 42, 
 
 - Si Steam está abierto y no recoge el apunte, se reinicia en segundo plano. No se hace nada si hay un juego en marcha.
 - Si Steam no lo acepta o se cierra, el apunte se retira y se ofrece la ventana de Steam.
-- Pasan siempre por la ventana de Steam los juegos con licencia propia, los de Windows cuando falta Proton y los que Steam todavía no conoce en este PC.
+- Pasan por la ventana de Steam los juegos con licencia propia (salvo con la conexión activa: se leen y aceptan en el launcher), los de Windows cuando falta Proton y los que Steam todavía no conoce en este PC.
 
 ### Cancelar una descarga
 
@@ -68,6 +73,20 @@ Solo para juegos que nunca llegaron a instalarse, y siempre con confirmación. C
 ## Abrir un juego
 
 Mientras Steam prepara un juego, sus ventanas nuevas se ocultan sin cerrarse y el launcher muestra un mensaje propio. El registro de Steam (`logs/console_log.txt` o `console-linux.txt`, solo lectura) indica en qué paso va y si espera una respuesta: en ese caso sale un aviso del launcher y, si el usuario continúa, la ventana de Steam, que es donde se registra la respuesta. Con el juego en marcha, un fondo negro queda detrás hasta que se cierra.
+
+### Con la conexión con Steam
+
+La interfaz de Steam es una página web. Abierto con `-cef-enable-debugging -devtools-port <puerto>`, Steam ofrece en `127.0.0.1` el canal de las herramientas de desarrollo, el mismo que usan programas como Decky Loader. `cliente.js` se enlaza con la página `SharedJSContext` y le envía `agente.js`, que:
+
+- recibe las preguntas que hace Steam al abrir un juego (nube, modos de inicio, sombreadores, licencias, mando…) y sus errores, y evita que Steam los dibuje;
+- lleva a Steam la respuesta del usuario; cerrar la ventana del launcher cancela también el intento en Steam;
+- pasa al launcher los avisos que Steam iba a enseñar. Con un juego delante, se dibujan encima de él.
+
+Se activa en la pantalla de preparación, al entrar por primera vez, o en Ajustes › Steam. El puerto se elige al azar en cada arranque de Steam y no es accesible desde la red, pero cualquier programa del usuario en este PC podría usarlo mientras Steam siga abierto. No se cambia ningún archivo de Steam. Si el launcher se cierra, Steam recupera sus ventanas y avisos en unos segundos. Una pregunta que el launcher no conozca se puede ver en la ventana de Steam. Si la conexión falla, los juegos se abren como antes.
+
+Siguen siendo de Steam: el inicio de sesión, sus actualizaciones y las páginas que el usuario abre a propósito (tienda, chat, perfil).
+
+`test/steam-interfaz/` imita esa página para probarlo sin Steam.
 
 ## Menú Home
 
