@@ -12,11 +12,11 @@ function bootFrame(r, rad, now){ const e = boot.el.querySelector('.bfr'), f = e.
    f.left = r.x+'px'; f.top = r.y+'px'; f.width = r.w+'px'; f.height = r.h+'px'; f.setProperty('--cr', rad+'px'); }
 function bootPill(){ const b = boot.el.querySelector('.bpress'), w = b.offsetWidth, h = b.offsetHeight; return {x:bootW()/2-w/2-3, y:boot.el.clientHeight/2-h/2-3, w:w+6, h:h+6}; }
 function bootClock(){ const c = boot.el.querySelector('.bclk'), o = $('clock'), r = o.getBoundingClientRect(); c.textContent = o.textContent; c.style.left = r.left+'px'; c.style.top = r.top+'px'; }   /* la hora, en el mismo sitio que en la cabecera */
-function bootPlace(){   /* coloca el marco en el elemento de la fase actual */
+function bootPlace(ya){   /* coloca el marco en el elemento de la fase actual. ya: aparece allí, sin desplazarse */
   if (!boot) return;
   bootClock();
   if (boot.st===1){ const b = bootPill(); bootFrame(b, b.h/2); }
-  else if (boot.st===2){ const i = boot.el.querySelectorAll('.bpf i')[boot.i], r = i.getBoundingClientRect(), cx = r.left+r.width/2, cy = r.top+r.height/2, d = i.offsetWidth+14; bootFrame({x:cx-d/2, y:cy-d/2, w:d, h:d}, d/2); }
+  else if (boot.st===2){ const i = boot.el.querySelectorAll('.bpf i')[boot.i], r = i.getBoundingClientRect(), cx = r.left+r.width/2, cy = r.top+r.height/2, d = i.offsetWidth+14; bootFrame({x:cx-d/2, y:cy-d/2, w:d, h:d}, d/2, ya===true); }
   else if (boot.st===4){ const b = boot.el.querySelector('.pks .on,.pok.on'); if (b){ const r = b.getBoundingClientRect(); bootFrame({x:r.left-5, y:r.top-5, w:r.width+10, h:r.height+10}, r.height/2+5); } }
 }
 function bootStage(n){ bootClear(); boot.st = n; boot.el.dataset.st = n; }
@@ -26,12 +26,12 @@ function bootStart(mode){
   el.setAttribute('role','dialog'); el.setAttribute('aria-label','Inicio del launcher');
   el.innerHTML = `<div class="bbg"></div><div class="bsc"><canvas></canvas></div><svg class="bdraw" aria-hidden="true"></svg>
     <div class="bprof"><h2>¿Quién va a jugar?</h2><div class="bpfs">${PROFILES.map(q => `<button class="bpf"><i>${pface(q)}</i>${q.n}</button>`).join('')}<button class="bpf add"><i>+</i>Añadir perfil</button></div><p class="bnote" role="status"></p></div>
-    <div class="bpress"><span>Pulsa cualquier botón</span></div><span class="clock bclk"></span><div class="keys bkeys">${pista(['←','→'],['dh'],'Elegir')}${pista(['Intro'],['a'],'Entrar')}${pista(['Esc'],['b'],'Volver')}</div><div class="bfr"></div>`;
+    <div class="bpress"><span>Pulsa cualquier botón</span></div><span class="clock bclk"></span><div class="keys bkeys">${pista(['←','→'],['dh'],'Elegir')}${pista(['Enter'],['a'],'Entrar')}${pista(['Esc'],['b'],'Volver')}</div><div class="bfr"></div>`;
   document.body.appendChild(el);
   document.documentElement.classList.add('boot-on'); $('app').inert = true;
   boot = {el, st:0, i:0, T:[]}; el.dataset.st = 0; bootPadHeld = true; el.focus({preventScroll:true});
   bootDust();
-  if (mode==='who'){ bootPress(); bootProfiles(); return; }
+  if (mode==='who'){ bootPress(); bootProfiles(true); return; }
   if (mode==='pin'){ bootPress(); bootStage(2); boot.i = 0; bootPin(); return; }
   if (mode==='salir'){ bootPress(); return; }
   if (reduce() || (!cfg('intro') && mode!=='intro')){ bootPress(); return; }
@@ -107,11 +107,11 @@ function bootPress(){   /* 2. Pulsa cualquier botón */
   if (first){ const b = bootPill(); bootFrame(b, b.h/2, true); const d = el.querySelector('.bdraw'); d.style.opacity = 0; setTimeout(() => d.remove(), 350); } else bootPlace();
   el.querySelector('.bfr').style.opacity = 1; el.focus({preventScroll:true});
 }
-function bootProfiles(){ bootStage(2); bootAyudas('Entrar','Volver'); SND.play('open'); bootPick(0, true); }   /* 3. El marco rodea la foto de perfil */
-function bootPick(i, quiet){
+function bootProfiles(ya){ bootStage(2); bootAyudas('Entrar','Volver'); SND.play('open'); bootPick(0, true, ya); }   /* 3. El marco rodea la foto de perfil */
+function bootPick(i, quiet, ya){
   const b = [...boot.el.querySelectorAll('.bpf')]; i = Math.max(0, Math.min(b.length-1, i));
   if (!quiet && i!==boot.i) SND.play('nav');
-  boot.i = i; b.forEach((x,k) => x.classList.toggle('on', k===i)); b[i].focus({preventScroll:true}); bootPlace();
+  boot.i = i; b.forEach((x,k) => x.classList.toggle('on', k===i)); b[i].focus({preventScroll:true}); bootPlace(ya);
   boot.el.querySelector('.bkeys .pi:nth-child(2) em').textContent = i>=PROFILES.length ? 'Añadir' : 'Entrar';
 }
 function bootEnter(){
@@ -120,9 +120,10 @@ function bootEnter(){
   /* 4. La foto viaja a la cabecera y el marco, a la portada seleccionada */
   const q = PROFILES[boot.i], el = boot.el, a = (boot.pinOk ? el.querySelector('.bpa') : el.querySelectorAll('.bpf i')[boot.i]).getBoundingClientRect(), z = $('avatar').getBoundingClientRect(), t = $('row').querySelector('.tile.sel');
   bootStage(3); SND.play('play');
-  const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; el.remove(); boot = null; cr = null; snapT = performance.now()+120; enfocarInicio(); setTimeout(ofrecerGuia, 900); };
+  const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; $('avatar').style.visibility = ''; el.remove(); boot = null; cr = null; snapT = performance.now()+120; enfocarInicio(); setTimeout(ofrecerGuia, 900); };
   $('avatar').innerHTML = pface(q); $('avatar').setAttribute('aria-label', 'Perfil de '+q.n);
   if (reduce()){ done(); return; }
+  $('avatar').style.visibility = 'hidden';      /* la foto no está en su sitio hasta que llega */
   const fl = document.createElement('div'); fl.className = 'bfly'; fl.innerHTML = pface(q); Object.assign(fl.style, {left:a.left+'px', top:a.top+'px', width:a.width+'px', height:a.height+'px'}); el.appendChild(fl);
   fl.animate([{transform:'none'},{transform:`translate(${z.left-a.left}px,${z.top-a.top}px) scale(${z.width/a.width})`}], {duration:750, easing:'cubic-bezier(.5,0,.2,1)', fill:'forwards'});
   el.classList.add('leave');
@@ -150,4 +151,4 @@ window.addEventListener('click', e => {
   else if (boot.st===2){ const b = e.target.closest && e.target.closest('.bpf'); if (b){ bootPick([...boot.el.querySelectorAll('.bpf')].indexOf(b), true); bootEnter(); } }
   else if (boot.st===4){ const b = e.target.closest && e.target.closest('[data-pk]'); if (b){ pinFoco(b.dataset.pk==='ok' ? 12 : TECLAS.indexOf(b.dataset.pk)); pinTecla(b.dataset.pk); } }
 }, true);
-window.addEventListener('resize', bootPlace);
+window.addEventListener('resize', () => bootPlace());

@@ -5,7 +5,7 @@ function start(data){
   /* Filtros y orden de cada biblioteca. La primera vez se heredan los que había, que eran comunes */
   { const viejo = {fil:S.onlyfav ? 'fav' : ({in:'fam', out:'mine', fam:'fam', mine:'mine'})[S.dfam] || 'all', col:'', sort:S.sort==='za' ? 'az' : S.sort || 'bought', rev:{...S.rev, ...(S.sort==='za' ? {az:true} : {})}};
     S.b1 = S.b1 || JSON.parse(JSON.stringify(viejo)); S.b2 = S.b2 || {...JSON.parse(JSON.stringify(viejo)), fil:S.dfil==='inst' ? 'inst' : S.dfil==='avail' ? 'avail' : viejo.fil, col:(S.cols||{})[S.dcolf] ? S.dcolf : ''};
-    ['sort','rev','dfam','onlyfav','dfil','dcolf'].forEach(k => delete S[k]); ['b1','b2'].forEach(k => { if (S[k].col && !(S.cols||{})[S[k].col]) S[k].col = ''; }); }
+    ['sort','rev','dfam','onlyfav','dfil','dcolf'].forEach(k => delete S[k]); ['b1','b2'].forEach(k => { if (S[k].col && !(S.cols||{})[S[k].col]) S[k].col = ''; pasarFiltros(S[k]); }); S.orden = Array.isArray(S.orden) ? S.orden : []; }
   ['tro','tall','from','menu','nmenu','fmenu','pmenu','cmodal','omenu','lmenu','det','dmenu','dcolv','dorg','home'].forEach(k => { S[k] = false; }); S.cols = S.cols || {};
   setTimeout(() => { S.games.filter(x => x.status==='installed').forEach(x => { prep(COVERS[x.id]); prep(BANNERS[x.id]); }); }, 600);
   renderNotif(); renderFriends();

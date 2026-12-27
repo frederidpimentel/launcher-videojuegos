@@ -58,8 +58,7 @@ function poll(){
       }
       if (now.o && !pad.o && !pinMv && !S.tro && !S.view){ pad = {...now}; opciones(); requestAnimationFrame(poll); return; }
       if (pinMv){
-        if (now.l && !pad.l) pinStep(-1);
-        if (now.r && !pad.r) pinStep(1);
+        const go2 = repetir(now), k = go2.l ? 'ArrowLeft' : go2.r ? 'ArrowRight' : go2.u ? 'ArrowUp' : go2.d ? 'ArrowDown' : ''; if (k) pinTecla(k);
         if (now.a && !pad.a) pinEnd(true); else if (now.b && !pad.b) pinEnd(false);
         pad = {...now}; requestAnimationFrame(poll); return;
       }

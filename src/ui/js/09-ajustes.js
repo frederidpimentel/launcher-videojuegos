@@ -192,15 +192,3 @@ function padShow(p, now){
 ['gamepadconnected','gamepaddisconnected'].forEach(n => window.addEventListener(n, () => { const e = $('padst'); if (e) e.innerHTML = padText(padNow()); }));
 
 const FILTERS = [['installed','Instalados'],['library','Biblioteca']];
-
-const SORTS = [['recent','Recién jugados'],['bought','Recién agregados'],['az','Nombre (A–Z)'],['size','Tamaño (mayor)'],['hours','Horas jugadas (mayor)']];
-const REVL = {recent:'Jugados hace más tiempo', bought:'Agregados hace más tiempo', az:'Nombre (Z–A)', size:'Tamaño (menor)', hours:'Horas jugadas (menor)'};
-const RVSVG = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
-function sortRows(sk, detail){
-  return SORTS.map(([k,l]) => {
-    const rv = !!((detail ? S.b2 : S.b1).rev||{})[k], lab = rv && REVL[k] ? REVL[k] : l, on = sk===k;
-    const b = detail ? `<button role="menuitemradio" aria-checked="${on}" class="${on ? 'on' : ''}" data-dn="o-${k}" data-s="${k}">${lab}</button>` : `<button data-s="${k}" class="${on?'on':''}">${lab}</button>`;
-    if (!REVL[k]) return b;
-    return `<div class="srow">${b}<button class="rv ${rv?'flip':''}" data-rv="${k}" ${detail ? `data-dn="rv-${k}"` : ''} aria-label="Invertir orden: ${rv ? l : REVL[k]}" title="Invertir orden">${RVSVG}</button></div>`;
-  }).join('');
-}

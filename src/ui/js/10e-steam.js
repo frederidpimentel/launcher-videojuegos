@@ -136,7 +136,7 @@ function preguntaDe(v){
     case 'ShowInterstitials': return d.vr ? ['Hacen falta gafas de realidad virtual', 'Este juego solo se puede jugar con unas gafas de realidad virtual, y Steam no detecta ninguna.', [['si:ShowInterstitials','Abrir igualmente'], no]]
       : d.necesita ? ['Este juego necesita un mando', 'No detecto ninguno conectado. Conéctalo antes de abrirlo.', [['si:ShowInterstitials','Abrir igualmente'], ['nunca','No volver a avisar'], no]]
       : ['Se juega mejor con mando', 'El desarrollador recomienda usar un mando con este juego.', [['si:ShowInterstitials','Abrir'], ['nunca','No volver a avisar'], no]];
-    case 'ProcessingShaderCache': return ['Preparando los gráficos', `Steam está procesando los sombreadores de Vulkan. Solo tarda la primera vez o tras una actualización. Si lo omites, el juego puede dar tirones al principio.<i class="wbar"><i style="width:${v.pc || 0}%"></i></i><b class="wpc">${v.pc || 0} %</b>`, [['esperar','Seguir esperando'], ['si:skip','Omitir'], no]];
+    case 'ProcessingShaderCache': return ['Preparando los gráficos', `Steam está procesando los sombreadores de Vulkan. Solo tarda la primera vez o tras una actualización. Si lo omites, el juego puede dar tirones al principio.<i class="wprog"><i style="width:${v.pc || 0}%"></i></i><b class="wpc">${v.pc || 0} %</b>`, [['esperar','Seguir esperando'], ['si:skip','Omitir'], no]];
     case 'lento': return /Cloud/.test(v.det) ? ['Steam tarda en sincronizar', `Está comprobando tus partidas guardadas en la nube.${redS(d.red)}`, [['esperar','Seguir esperando'], ...(d.red && d.red!=='si' ? [['recon','Reconectar Steam']] : []), no]]
       : ['Steam está tardando', `Todavía está preparando el juego.${redS(d.red)}`, [['esperar','Seguir esperando'], ...(d.red && d.red!=='si' ? [['recon','Reconectar Steam']] : []), no]];
     case 'fallo2': return ['No se pudo abrir', falloDe(v.det), [['reint','Reintentar'], ['cerrar','Cerrar']]];
@@ -163,7 +163,7 @@ async function preguntaSteam(id, pide, det, datos){
 }
 function responderNo(id){ if (abriendo===id) abriendo = ''; decirLanz(''); return window.launcher.responder('no').then(r => { if (r==='steam') vtoast('Cancélalo también en la ventana de Steam.'); return r; }); }
 let avanceS = 0;
-function avanceSteam(id, tipo, pc){ avanceS = pc; if (vent && vent.tipo==='steam' && vent.pide==='ProcessingShaderCache'){ vent.pc = pc; const m = $('cmodal'), i = m.querySelector('.wbar i'), t = m.querySelector('.wpc'); if (i) i.style.width = pc+'%'; if (t) t.textContent = pc+' %'; } else if (abriendo===id && $('lzmsg')) decirLanz(`${(GAMES.find(x => x.id===id) || NULO).title}: ${/Shader/.test(tipo) ? 'preparando los gráficos' : 'descargando'}, ${pc} %`); }
+function avanceSteam(id, tipo, pc){ avanceS = pc; if (vent && vent.tipo==='steam' && vent.pide==='ProcessingShaderCache'){ vent.pc = pc; const m = $('cmodal'), i = m.querySelector('.wprog i'), t = m.querySelector('.wpc'); if (i) i.style.width = pc+'%'; if (t) t.textContent = pc+' %'; } else if (abriendo===id && $('lzmsg')) decirLanz(`${(GAMES.find(x => x.id===id) || NULO).title}: ${/Shader/.test(tipo) ? 'preparando los gráficos' : 'descargando'}, ${pc} %`); }
 document.addEventListener('click', e => {
   const b = vent && vent.tipo==='steam' && e.target.closest && e.target.closest('#cmodal [data-w^="st:"]'); if (!b) return; e.stopImmediatePropagation(); const v = vent, k = b.dataset.w.slice(3), i = k.indexOf(':'), a = i<0 ? k : k.slice(0,i), x = i<0 ? '' : k.slice(i+1);
   if (a==='rec'){ v.rec = !v.rec; pintarVentana(); return; }

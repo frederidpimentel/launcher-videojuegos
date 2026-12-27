@@ -1,6 +1,8 @@
 /* Ayudas en pantalla según lo que se esté usando: teclas con teclado y ratón, botones con el mando. Se cambian solas (estilos.css) */
 /* teclas: textos de teclado · botones: a b x y, m (menú), l y r (L1 y R1), dh y dv (cruceta), home (botón central). Los textos de cada pantalla los decide 12b-ayudas.js */
-const pista = (teclas, botones, texto) => `<span class="pi"><span class="kt">${teclas.map(k => `<kbd>${k}</kbd>`).join('')}</span><span class="kp">${botones.map(b => `<kbd class="gb g-${b}"></kbd>`).join('')}</span><em>${texto}</em></span>`;
+/* Las cuatro flechas se dibujan: la letra de la interfaz solo trae dos y las otras salían con otro diseño */
+const FLECHA = {'↑':0, '→':90, '↓':180, '←':270}, tecla = k => FLECHA[k]===undefined ? `<kbd>${k}</kbd>` : `<kbd class="fle" aria-label="${k}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${FLECHA[k]}deg)"><path d="M12 20.500V4M5 11l7-7 7 7"/></svg></kbd>`;
+const pista = (teclas, botones, texto) => `<span class="pi"><span class="kt">${teclas.map(tecla).join('')}</span><span class="kp">${botones.map(b => `<kbd class="gb g-${b}"></kbd>`).join('')}</span><em>${texto}</em></span>`;
 let modo = 'raton', padVisto = '';
 /* modo: raton, teclado o mando. Con el mando se oculta el puntero; al mover el ratón vuelve */
 function ponerModo(m, p){

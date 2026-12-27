@@ -1,18 +1,4 @@
-/* ===== Filtros y orden. Biblioteca 1 (S.b1) y Biblioteca 2 (S.b2) llevan cada una los suyos, y se guardan ===== */
-const FIL = [['all','Todos los juegos'],['mine','Mis juegos'],['fam','Grupo familiar'],['fav','Favoritos'],['inst','Instalados'],['avail','No instalados']];
-const FIL1 = FIL.concat([['col','Colecciones']]);
-const vista = () => S.det ? S.b2 : S.b1;
-const filNom = k => (FIL1.find(f => f[0]===k) || FIL1[0])[1];
-const pasaFil = (g, k) => k==='mine' ? !FAM.has(g.id) : k==='fam' ? FAM.has(g.id) : k==='fav' ? !!(S.favs||{})[g.id] : k==='inst' ? st(g.id).status==='installed' : k==='avail' ? st(g.id).status!=='installed' : true;
-function ordenar(l, v){
-  const num = x => parseFloat(String(x).replace(',','.')) || 0, m = v.sort || 'bought';
-  if (m==='recent') l.sort((a,b) => (AGO[a.id]??1e9)-(AGO[b.id]??1e9));
-  else if (m==='az') l.sort((a,b) => a.title.localeCompare(b.title,'es'));
-  else if (m==='size') l.sort((a,b) => num(b.size)-num(a.size));
-  else if (m==='hours') l.sort((a,b) => num(b.hours)-num(a.hours));
-  else l.sort((a,b) => BOUGHT.indexOf(a.id)-BOUGHT.indexOf(b.id));
-  if ((v.rev||{})[m]) l.reverse(); return l;
-}
+/* ===== Lo que se ve en Juegos y en Biblioteca. Los filtros y el orden están en 09c-filtros.js ===== */
 const busca = (l, q) => { q = (q||'').trim().toLowerCase(); return q ? l.filter(g => g.title.toLowerCase().includes(q)) : l; };
 /* Colecciones: en su filtro ocupan el sitio de las portadas. La primera casilla crea una nueva */
 const esCol = id => String(id||'').startsWith('col:');
@@ -24,7 +10,7 @@ function casillas(){
 function visible(){
   if (S.filter==='library'){
     if (enCols()) return casillas(); const v = S.b1, c = v.fil==='col' ? (S.cols||{})[v.col] || [] : null;
-    return ordenar(busca(GAMES.filter(g => c ? c.includes(g.id) : pasaFil(g, v.fil)), S.q), v);
+    return ordenar(busca(GAMES.filter(g => c ? c.includes(g.id) && pasaCasillas(g, v) : pasaFil(g, v)), S.q), v);
   }
   const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status));
   /* En Juegos, lo que se está descargando va delante y lo recién descargado cuenta como reciente */
@@ -34,23 +20,16 @@ function visible(){
   return l;
 }
 /* Lista lateral de Biblioteca 2 */
-const lista2 = () => ordenar(busca(GAMES.filter(g => pasaFil(g, S.b2.fil) && (!S.b2.col || ((S.cols||{})[S.b2.col]||[]).includes(g.id))), S.q2), S.b2);
-/* Botones «Filtrar» y de orden de Biblioteca 1. S.menu: false, 'ord' o 'fil' */
+const lista2 = () => ordenar(busca(GAMES.filter(g => pasaFil(g, S.b2) && (!S.b2.col || ((S.cols||{})[S.b2.col]||[]).includes(g.id))), S.q2), S.b2);
+/* Botón de filtrar y ordenar de Biblioteca 1. S.menu: false u 'ord' */
 function renderSort(){
-  const m = $('sortm'), f = $('filtm'), lib = S.filter==='library', v = S.b1; if (!lib) S.menu = false; if (S.menu===true) S.menu = 'ord';
-  const cols = enCols(), ab = S.menu==='fil' ? f : m, fi = [...ab.querySelectorAll('button')].indexOf(document.activeElement), den = m.contains(document.activeElement) || f.contains(document.activeElement);
-  $('sortb').parentElement.hidden = !lib || cols; $('filb').parentElement.hidden = !lib;
-  m.hidden = S.menu!=='ord'; f.hidden = S.menu!=='fil'; $('sortb').setAttribute('aria-expanded', S.menu==='ord'); $('filb').setAttribute('aria-expanded', S.menu==='fil'); $('filb').classList.toggle('on', v.fil!=='all');
-  m.innerHTML = sortRows(v.sort||'bought', false); f.innerHTML = filas(FIL1, v.fil);
+  const m = $('sortm'), lib = S.filter==='library', v = S.b1; if (!lib) S.menu = false; if (S.menu) S.menu = 'ord';
+  const cols = enCols(), den = m.contains(document.activeElement), fo = den ? document.activeElement.dataset.fo : '', y = m.scrollTop;
+  $('sortb').parentElement.hidden = !lib; m.hidden = !S.menu; $('sortb').setAttribute('aria-expanded', !!S.menu); $('sortb').classList.toggle('on', hayFiltro(v));
+  m.innerHTML = S.menu ? foPanel(v, false) : ''; m.scrollTop = y;
   const n = lib ? visible().length - (cols ? 1 : 0) : 0, un = (k, a, b) => `${k} ${k===1 ? a : b}`;
   $('filt').textContent = !lib ? '' : cols ? un(n, 'colección', 'colecciones') : (v.fil==='col' ? v.col+' · ' : v.fil==='all' ? '' : filNom(v.fil)+' · ')+un(n, 'juego', 'juegos');
-  if (den){ const b = S.menu ? ab.querySelectorAll('button')[Math.max(0,fi)] : null; if (b) b.focus({preventScroll:true}); else if (!S.menu) $(f.contains(document.activeElement) ? 'filb' : 'sortb').focus({preventScroll:true}); }
-}
-const filas = (l, act, dn) => l.map(([k,t]) => `<button role="menuitemradio" aria-checked="${act===k}" class="${act===k ? 'on' : ''}" data-fl="${k}"${dn ? ` data-dn="fl-${k}"` : ''}>${t}</button>`).join('');
-function ponerFil(k){
-  const v = vista(), det = S.det; v.fil = k; v.col = ''; S.menu = S.dorg = false; cr = null; S.keepY = true;
-  if (!det){ const l = visible(); if (!l.some(g => g.id===S.sel)) S.sel = l[0] ? l[0].id : S.sel; window.scrollTo({top:0, behavior:'instant'}); }
-  render(); S.keepY = false; if (!det){ stackTiles(); $('filb').focus({preventScroll:true}); } else { const b = $('det').querySelector('[data-dn="dfilm"]'); if (b) b.focus({preventScroll:true}); } save();
+  if (den){ const b = S.menu ? [...m.querySelectorAll('[data-fo]')].find(x => x.dataset.fo===fo) : null; (b || $('sortb')).focus({preventScroll:true}); }
 }
 /* Abrir una colección y volver a la lista de todas */
 function abrirCol(id){ if (id==='col:'){ abrirVentana({tipo:'col', volver:'#row .tile.sel'}); return; } S.b1.col = id.slice(4); S.sel = ''; const f = visible()[0]; S.sel = f ? f.id : ''; cr = null; window.scrollTo({top:0, behavior:'instant'}); render(); stackTiles(); enfocarInicio(); }
@@ -115,7 +94,7 @@ function render(){
     if (isNew && badge) badge = badge.replace('class="badge"','class="badge stk"');
     if (isNew) badge = '<span class="newb">Recién agregado</span>' + badge;
     if (x.status==='installing') badge = dlPortada(g, x);
-    return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':x.status==='installing'?'dl':''}" data-id="${g.id}" ${S.filter!=='library' && (S.pins||[]).includes(g.id) ? 'draggable="true"' : ''} role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt="" draggable="false" loading="lazy"><span class="scrim"></span><span class="tname">${g.title}</span>${badge}</button>`;
+    return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':x.status==='installing'?'dl':''}" data-id="${g.id}" role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt="" draggable="false" loading="lazy"><span class="scrim"></span><span class="tname">${g.title}</span>${badge}</button>`;
   });
   if (same){
     list.forEach((g,i) => {
@@ -123,7 +102,6 @@ function render(){
       n.innerHTML = html[i];
       const nb = n.firstElementChild;
       el.className = nb.className;
-      if (nb.getAttribute('draggable')) el.setAttribute('draggable','true'); else el.removeAttribute('draggable');
       el.setAttribute('aria-selected', nb.getAttribute('aria-selected'));
       el.setAttribute('aria-label', nb.getAttribute('aria-label'));
       const baja = el.querySelector('.dlc') && nb.querySelector('.dlc'), q = baja ? '.badge,.newb' : '.badge,.dlc,.newb';   /* la barra de descarga se queda en su sitio */
@@ -202,7 +180,7 @@ function casilla(c, sel){
 function filaVacia(){
   const v = (t, d, x, b) => `<div class="vacio"><h2>${t}</h2><p>${d}</p>${b ? `<button class="btn primary" data-v0="${x}">${b}</button>` : ''}</div>`;
   if (S.filter==='library' && S.b1.fil==='col' && S.b1.col && !(S.q||'').trim()) return v(escA(S.b1.col), 'Esta colección todavía no tiene juegos.', 'coladd', 'Añadir juegos');
-  if (S.filter==='library' && GAMES.length){ const f = sinFamilia(); return f ? v(f.t, f.d, f.x, f.b) : `<p class="empty">${(S.q||'').trim() ? 'Ningún juego coincide con la búsqueda.' : S.b1.fil==='fav' ? 'Todavía no has marcado ningún juego como favorito.' : 'No hay juegos con este filtro.'}</p>`; }
+  if (S.filter==='library' && GAMES.length){ const f = sinFamilia(); return f ? v(f.t, f.d, f.x, f.b) : `<p class="empty">${(S.q||'').trim() ? 'Ningún juego coincide con la búsqueda.' : S.b1.fil==='fav' && !cuantas(S.b1) ? 'Todavía no has marcado ningún juego como favorito.' : 'No hay juegos con estos filtros.'}</p>`; }
   if (GAMES.length) return v('No hay juegos instalados', 'Elige uno en tu Biblioteca para instalarlo.', 'library', 'Ir a Biblioteca');
   if (APIS.conectada) return v(APIS.trabajando ? 'Leyendo tu biblioteca…' : 'Tu biblioteca está vacía', APIS.trabajando ? 'Tus juegos de Steam aparecerán aquí en un momento.' : APIS.error ? ERR[APIS.error] : 'Los juegos que consigas en Steam aparecerán aquí.', 'store', APIS.trabajando ? '' : 'Ir a la Tienda');
   return v('Todavía no hay juegos', STEAM ? 'Conecta tu cuenta de Steam para ver tu biblioteca, o instala un juego.' : 'No encuentro Steam en este PC. Instálalo e inicia sesión para ver aquí tus juegos.', 'cuenta', 'Conectar con Steam');
@@ -217,7 +195,7 @@ function renderOpt(){
   const m = $('optm'), b = document.querySelector('[data-a="optmenu"]');
   if (m){ m.hidden = !S.omenu; cuadrar(m); }
   if (b) b.setAttribute('aria-expanded', !!S.omenu);
-  if (!S.omenu){ const t = optDesde==='tile' && $('row').querySelector('.tile.sel'); optDesde = ''; if (m && b && m.contains(document.activeElement)) (t || b).focus({preventScroll:true}); }
+  if (!S.omenu){ const t = optDesde==='tile' && $('row').querySelector('.tile.sel'); optDesde = ''; if (m && b && m.contains(document.activeElement)){ if (t) soltarMarco(); (t || b).focus({preventScroll:true}); } }
 }
 function select(id){ S.sel = id; S.toast = ''; S.omenu = false; render(); }
 function move(d){
@@ -244,10 +222,11 @@ function nextFilter(){ const i = FILTERS.findIndex(f => f[0]===S.filter); setFil
 function opciones(){
   if (S.cmodal || S.tro || S.view || boot || pinMv || !current().id) return;
   if (S.filter==='library' && S.sel==='col:' && !S.det) return;
-  if (S.det){ act('dmenu'); const f = $('det').querySelector('.dinfo2 .optm button'); if (f) f.focus({preventScroll:true}); return; }
+  if (S.det){ const r = document.activeElement.closest && document.activeElement.closest('.dgi'); if (r && moverEnLado(r.dataset.g)) return; act('dmenu'); const f = $('det').querySelector('.dinfo2 .optm button'); if (f) f.focus({preventScroll:true}); return; }
   if (S.filter==='library'){ S.lmenu = !S.lmenu; renderLm(); return; }
   if (S.omenu){ S.omenu = false; renderOpt(); return; }
   const enJuego = document.activeElement.classList.contains('tile') || document.activeElement===document.body;
+  if (enJuego) soltarMarco();      /* desde la portada, el marco aparece en los tres puntos sin viajar hasta ellos */
   S.omenu = true; renderOpt(); optDesde = enJuego ? 'tile' : '';
   const f = $('optm') && $('optm').querySelector('button:not(:disabled)'); if (f) f.focus({preventScroll:true}); if ($('optm')) $('optm').scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'});
 }
@@ -257,7 +236,7 @@ function renderLm(){
   if (!m){ m = document.createElement('div'); m.id = 'lmenu'; m.className = 'optm'; m.setAttribute('role','menu'); $('app').appendChild(m); }
   if (esCol(current().id)){ m.innerHTML = '<button role="menuitem" data-a="coljuegos">Elegir juegos</button><button role="menuitem" data-a="colnom">Cambiar nombre</button><button role="menuitem" data-a="colborrar" class="danger">'+ICON.trash+'Eliminar colección</button>'; ponerLm(m, t); return; }
   const g = current(), x = st(g.id), o = (a, l, c) => `<button role="menuitem" data-a="${a}"${c ? ` class="${c}"` : ''}>${l}</button>`;
-  m.innerHTML = o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (S.b1.fil==='col' && S.b1.col ? o('colquitar', 'Quitar de la colección') : '') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play', txtJugar(g.id)) + ((S.modos||{})[g.id]!==undefined ? o('modos', 'Elegir modo de inicio') : '') + o('uninstall', ICON.trash+'Desinstalar', 'danger') : x.status==='installing' ? o('cancel', txtCancelar(g.id), 'danger') : '');
+  m.innerHTML = (movible() && visible().length>1 ? o('orden','Mover') : '') + o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (S.b1.fil==='col' && S.b1.col ? o('colquitar', 'Quitar de la colección') : '') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play', txtJugar(g.id)) + ((S.modos||{})[g.id]!==undefined ? o('modos', 'Elegir modo de inicio') : '') + o('uninstall', ICON.trash+'Desinstalar', 'danger') : x.status==='installing' ? o('cancel', txtCancelar(g.id), 'danger') : '');
   ponerLm(m, t);
 }
 function ponerLm(m, t){
@@ -297,7 +276,7 @@ async function pedirSteam(accion, id, msg){ const ok = await window.launcher.ste
 /* Filtro «Grupo familiar» sin juegos: se explica por qué y se puede arreglar ahí mismo */
 let famVa = false;
 function sinFamilia(){
-  if (vista().fil!=='fam' || (S.det ? S.q2 : S.q || '') || FAM.size) return null;
+  if (vista().fil!=='fam' || cuantas(vista()) || (S.det ? S.q2 : S.q || '') || FAM.size) return null;
   if (!APIS.conectada) return {t:'Tu grupo familiar', d:'Conecta tu cuenta de Steam para ver los juegos que comparte tu familia.', x:'cuenta', b:'Conectar con Steam'};
   if (famVa) return {t:'Leyendo los juegos de tu familia…', d:'Aparecerán aquí en un momento.', x:'', b:''};
   const re = (t, d) => ({t, d, x:'famre', b:'Reintentar'});
@@ -320,13 +299,11 @@ function act(a){
   if (a==='detclose'){ closeDet(); return; }
   if (a==='dabout'){ if (abCierra) return; S.dmenu = false; S.dorg = false; if (S.dabout){ cerrarDetalles(); return; } S.dabout = true; abT = performance.now(); renderDet(); const b = $('det').querySelector('[data-dn="about"]'); if (b) b.focus({preventScroll:true}); return; }
   if (a==='dmenu'){ S.dmenu = !S.dmenu; S.dcolv = false; S.dorg = false; renderDet(); if (S.dmenu) enMenu($('det').querySelector('.dinfo2 .optm')); return; }
-  if (a==='dfilm'){ S.dorg = S.dorg==='fil' ? false : 'fil'; S.dmenu = false; S.dcolv = false; renderDet(); if (S.dorg) enMenu($('det').querySelector('.dorgm')); return; }
-  if (a==='filmenu'){ S.menu = S.menu==='fil' ? false : 'fil'; renderSort(); if (S.menu) enMenu($('filtm')); return; }
   if (a==='colquitar'){ const c = (S.cols||{})[S.b1.col] || [], i = c.indexOf(current().id), t = current().title; if (i>=0) c.splice(i, 1); S.keepY = true; render(); S.keepY = false; save(); vtoast(`${t} quitado de «${S.b1.col}».`); enfocarInicio(); return; }
   if (a==='coljuegos'){ elegirJuegos(S.sel.slice(4)); return; }
   if (a==='colnom'){ abrirVentana({tipo:'col', antes:S.sel.slice(4), volver:'#row .tile.sel'}); return; }
   if (a==='colborrar'){ abrirVentana({tipo:'colx', col:S.sel.slice(4), volver:'#row .tile.sel'}); return; }
-  if (a==='dorg'){ S.dorg = S.dorg==='ord' ? false : 'ord'; S.dmenu = false; S.dcolv = false; renderDet(); if (S.dorg) enMenu($('det').querySelector('.dorgm')); return; }
+  if (a==='dorg'){ S.dorg = S.dorg ? false : 'ord'; S.dmenu = false; S.dcolv = false; renderDet(); if (S.dorg) enMenu($('det').querySelector('.dorgm')); return; }
   if (a==='dcolv' || a==='dcolb'){
     S.dcolv = a==='dcolv'; renderDet();
     const f = $('det').querySelector(a==='dcolv' ? '.optm [data-dn]' : '.optm [data-dn="m3"]'); if (f) f.focus({preventScroll:true});
@@ -369,6 +346,7 @@ function act(a){
   if (a==='closetro'){ if (S.tro) troBack(); return; }
   if (/^pin/.test(a) && !current().id) return;
   if (a==='modos'){ delete S.modos[current().id]; S.omenu = S.lmenu = false; save(); render(); vtoast('Te lo preguntaré la próxima vez que lo abras.'); return; }
+  if (a==='orden'){ if (S.det){ S.dmenu = false; renderDet(); moverEnLado(current().id); } else pinStart(current().id, 'rejilla'); return; }
   if (a==='pinmv'){ render(); pinStart(current().id); return; }
   if (a==='pin' || a==='pinl' || a==='pinr'){
     const id = current().id; S.pins = S.pins||[]; const i = S.pins.indexOf(id);

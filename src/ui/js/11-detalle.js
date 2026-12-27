@@ -45,6 +45,7 @@ function renderDet0(){
     } else if (d.hidden) document.documentElement.classList.remove('det-on');
     return;
   }
+  if (pinMv && pinMv.tipo==='lado' && d.querySelector('.dsl')) return;      /* no se redibuja mientras se mueve un juego de la lista */
   clearTimeout(dTo); d.classList.remove('out'); d.hidden = false; document.documentElement.classList.add('det-on');
   const g = current(), x = st(g.id), ae = document.activeElement, keep = d.contains(ae) ? ae.dataset.dn : null;
   const caret = (ae && (ae.id==='dq' || ae.id==='dcn')) ? [ae.selectionStart, ae.selectionEnd] : null, dcv = (d.querySelector('#dcn') || {}).value || '';
@@ -58,33 +59,27 @@ function renderDet0(){
   const menuUn = inst ? `<button role="menuitem" data-dn="m2" data-a="uninstall" class="danger">${ICON.trash}Desinstalar</button>` : '';
   const cols = S.cols || {}, cn = Object.keys(cols);
   const menu = !S.dmenu ? '' : !S.dcolv
-    ? `<div class="optm" role="menu"><button role="menuitem" data-dn="m1" data-a="cover">Cambiar portada</button><button role="menuitem" data-dn="m4" data-a="banner">Cambiar banner</button><button role="menuitem" data-dn="m5" data-a="cabecera">Cambiar imagen de logros</button><button role="menuitem" data-dn="m3" data-a="dcolv">Añadir a una colección</button>${menuUn}</div>`
+    ? `<div class="optm" role="menu">${movible() ? '<button role="menuitem" data-dn="m0" data-a="orden">Mover en la lista</button>' : ''}<button role="menuitem" data-dn="m1" data-a="cover">Cambiar portada</button><button role="menuitem" data-dn="m4" data-a="banner">Cambiar banner</button><button role="menuitem" data-dn="m5" data-a="cabecera">Cambiar imagen de logros</button><button role="menuitem" data-dn="m3" data-a="dcolv">Añadir a una colección</button>${menuUn}</div>`
     : `<div class="optm" role="menu"><button role="menuitem" data-dn="mb" data-a="dcolb">‹ Volver</button><p class="og">Añadir a una colección</p>`
       + cn.map((n,i) => { const on = (cols[n]||[]).includes(g.id); return `<button role="menuitemcheckbox" aria-checked="${on}" data-dn="c${i}" data-c="${escA(n)}"><span class="ck">${on ? '✓' : ''}</span>${escA(n)}</button>`; }).join('')
       + `<div class="dnew"><input id="dcn" data-dn="dcn" type="text" maxlength="30" placeholder="Nueva colección" aria-label="Nombre de la nueva colección" autocomplete="off" value="${escA(dcv)}"><button data-dn="dcc" data-a="dcolnew">Crear</button></div></div>`;
   const recCard = hrs>=1 ? `<div class="dcard drec"><div><h3 style="margin-bottom:6px">Has jugado ${hrs} ${hrs===1 ? 'hora' : 'horas'}</h3><p>¿Recomendarías este juego a otros jugadores?</p></div><div class="drb">${rb('drec1','Sí')}${rb('drec2','No')}${rb('drec3','Quizás más tarde')}</div></div>` : '';
   const heart = `<svg width="22" height="22" viewBox="0 0 24 24" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg>`;
-  const fk = S.b2.fil, cf = S.b2.col || '', sk = S.b2.sort || 'bought', list = lista2(), tag = cf;
+  const fk = S.b2.fil, cf = S.b2.col || '', sk = S.b2.sort || 'bought', list = lista2(), tag = cf, fp = d.querySelector('.fop'), fY = fp ? fp.scrollTop : 0;
   const side = list.length ? list.map(q => { const y = st(q.id), on = q.id===g.id, fm = FAM.has(q.id) ? 'Grupo familiar' : '', state = y.status==='installed' ? (fm ? `<span>${fm}</span>` : '') : y.status==='installing' ? dlLinea(q.id, y) : (fm ? `<span>${fm}</span>` : '');
     return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${tsrc(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : sinFamilia() ? `<p class="dnone">${sinFamilia().d}</p>${sinFamilia().b ? `<button class="dchip" data-dn="famb" data-v0="${sinFamilia().x}">${sinFamilia().b}</button>` : ''}` : '<p class="dnone">Ningún juego coincide.</p>';
   const qv = escA(String(S.q2 || ''));
   const art = BANNERS[g.id], bsrc = art || COVERS[g.id] || ''; prep(bsrc); const pi = SM.get(bsrc), banner = (pi && pi.url) || bsrc;
-  const filM = S.dorg!=='fil' ? '' : `<div class="optm dorgm dfilm" role="menu">${filas(FIL, fk, true)}</div>`;
-  const orgm = S.dorg!=='ord' ? '' : `<div class="optm dorgm" role="menu"><p class="og">Ordenar por</p>` + sortRows(sk, true)
-    + (cn.length ? `<p class="og">Colección</p><button role="menuitemradio" aria-checked="${!cf}" class="${!cf ? 'on' : ''}" data-dn="cf-" data-cf="">Todas</button>` + cn.map((n,i) => `<button role="menuitemradio" aria-checked="${cf===n}" class="${cf===n ? 'on' : ''}" data-dn="cf-${i}" data-cf="${escA(n)}">${escA(n)}</button>`).join('') : '')
-    + `</div>`;
-  const filBtn = `<div class="optw dsortw dfw"><button class="btn dfilb ${fk!=='all' ? 'on' : ''}" data-dn="dfilm" data-a="dfilm" aria-haspopup="menu" aria-expanded="${S.dorg==='fil'}">${FILSVG}Filtrar</button>${filM}</div>`;
-  const orgBtn = `<div class="optw dsortw"><button class="btn round dsortb ${cf ? 'on' : ''}" data-dn="dorg" data-a="dorg" aria-label="Ordenar juegos" aria-haspopup="menu" aria-expanded="${S.dorg==='ord'}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>${orgm}</div>`;
+  const orgBtn = `<div class="optw dsortw"><button class="btn round dsortb ${hayFiltro(S.b2) ? 'on' : ''}" data-dn="dorg" data-a="dorg" aria-label="Filtrar y ordenar" title="Filtrar y ordenar" aria-haspopup="menu" aria-expanded="${!!S.dorg}">${FOSVG}</button>${S.dorg ? `<div class="optm dorgm fop" role="menu">${foPanel(S.b2, true)}</div>` : ''}</div>`;
   const cambia = !same && !!d.dataset.gid; if (cambia) detT = performance.now();
   d.innerHTML = `<div class="dbg" aria-hidden="true"></div>`
-  + `<aside class="dside"><div class="dsr"><label class="srch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" data-dn="dq" type="text" placeholder="Buscar juegos" aria-label="Buscar juegos" autocomplete="off" value="${qv}"></label></div>`
-  + `<div class="dsr dsr2">${filBtn}${orgBtn}</div>`
+  + `<aside class="dside"><div class="dsr"><label class="srch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" data-dn="dq" type="text" placeholder="Buscar juegos" aria-label="Buscar juegos" autocomplete="off" value="${qv}"></label>${orgBtn}</div>`
   + `<div class="dsc">${filNom(fk)} (${list.length})${tag ? ' · ' + escA(tag) : ''}</div><div class="dsl">${side}</div></aside>`
   + `<div class="dmainc"><div class="dhero"></div>`
   + `<div class="dinfo2"><div class="meta"><span>Tienda: <b>${srcOf(g)}</b></span><span>Tamaño: <b>${g.size}</b></span><span>Última sesión: <b>${g.last}</b></span><span>Tiempo de juego: <b>${g.hours}</b></span></div>`
   + `<div class="actions">${play}<button class="btn" data-dn="logrosb" data-a="trophies">Logros</button>`
   + `<button class="btn round dfav ${fav ? 'on' : ''}" data-dn="fav" data-a="dfav" aria-pressed="${fav}" aria-label="Favorito">${heart}</button>`
-  + `<button class="btn round" data-dn="about" data-a="dabout" aria-pressed="${!!S.dabout}" aria-controls="dabout" aria-label="Detalles del juego" title="Detalles del juego">${INFOSVG}</button>`
+  + `<button class="btn round" data-dn="about" data-a="dabout" aria-pressed="${!!S.dabout && !abCierra}" aria-controls="dabout" aria-label="Detalles del juego" title="Detalles del juego">${INFOSVG}</button>`
   + `<div class="optw"><button class="btn round" data-dn="gear" data-a="dmenu" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="${!!S.dmenu}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>${menu}</div></div></div>`
   + (S.dabout ? aboutCard(g) : '')
   + `<div class="dchips">${DTABS.map((l,i) => `<button class="dchip" data-dn="tab${i}" data-a="dtab">${l}</button>`).join('')}</div>`
@@ -93,12 +88,11 @@ function renderDet0(){
   + columnaReal(g, u, t, pct) + '</div></div>';
   ponerArte(d, g, banner, pi && pi.bg, !d.dataset.gid); d.dataset.gid = g.id; entrarDet(d); cuadrar(d.querySelector('.dinfo2 .optm'));
   const nl = d.querySelector('.dsl'), nm = d.querySelector('.dmainc');
-  if (nl) nl.scrollTop = sT;
-  { const k = [fk, cf, sk, JSON.stringify(S.b2.rev||{})].join('|'); if (k!==ladoK){ if (ladoK) ladoT = performance.now(); ladoK = k; } escalonar(); }
+  if (nl) nl.scrollTop = sT; { const q = d.querySelector('.fop'); if (q) q.scrollTop = fY; }
+  { const k = [fk, cf, sk, JSON.stringify([S.b2.rev||{}, S.b2.f||{}])].join('|'); if (k!==ladoK){ if (ladoK) ladoT = performance.now(); ladoK = k; } escalonar(); }
   if (nm) nm.scrollTop = same ? mT : 0;
   if (keep){ const el = d.querySelector(`[data-dn="${keep}"]`); if (el){ el.focus({preventScroll:true}); if (caret && (el.id==='dq' || el.id==='dcn')) try{ el.setSelectionRange(caret[0], caret[1]); }catch(e){} } }
 }
-const FILSVG = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4V18l-3.6 2v-7.6z"/></svg>';
 /* ===== Cambio de juego: el banner nuevo aparece encima del anterior y el resto entra con un fundido =====
    La ficha se redibuja varias veces mientras llegan sus datos. El banner y el fondo son siempre los mismos elementos, así que su fundido no
    se corta; lo demás retoma la animación por donde iba. */
@@ -116,8 +110,8 @@ function ponerArte(d, g, src, bg, primera){
     if (ya) A.ban.replaceChildren(im); else im.onload = () => { if (A.src===src) capa(A.ban, im, 640); }; im.src = src;
   }
   if (bg && A.fon!==bg){ const e = document.createElement('div'); e.style.backgroundImage = `url('${bg}')`; capa(A.bg, e, 760, !A.fon); A.fon = bg; }
-  const k = g.id+'|'+g.dev; if (A.k!==k){
-    A.k = k; const h = document.createElement('div'), b = document.createElement('div'); b.className = 'dev'; b.textContent = g.dev; h.append(b);
+  const k = g.id; if (A.k!==k){
+    A.k = k; const h = document.createElement('div');
     const texto = () => { const t = document.createElement('h1'); t.textContent = g.title; h.append(t); }, entra = () => { if (A.k!==k) return; A.tit.replaceChildren(h); if (otro && !primera && !reduce()) h.animate([{opacity:0, translate:'0 10px'},{opacity:1, translate:'0 0'}], {duration:460, easing:LENTO}); };
     /* El nombre va con el logotipo del juego. Solo si Steam no tiene ninguno se escribe */
     if (LOGOS[g.id]===false){ texto(); entra(); } else { if (otro) A.tit.replaceChildren(); const im = new Image(); im.className = 'dlogo'; im.alt = g.title; im.onload = () => { LOGOS[g.id] = true; h.append(im); entra(); }; im.onerror = () => { LOGOS[g.id] = false; texto(); entra(); }; im.src = `arte/${g.id}/logo`; }
@@ -136,7 +130,7 @@ function desplegar(e, cerrar){
 }
 function cerrarDetalles(){
   const e = $('det').querySelector('.dabout'), fin = () => { abCierra = false; S.dabout = false; if (!S.det) return; renderDet(); }; if (!e || reduce()){ fin(); return; }
-  abCierra = true; desplegar(e, true); setTimeout(fin, 300);
+  abCierra = true; { const b = $('det').querySelector('[data-dn="about"]'); if (b) b.setAttribute('aria-pressed', 'false'); } desplegar(e, true); setTimeout(fin, 300);
 }
 /* Al ir a otra sección desde la ficha (por ejemplo, desde sus logros) la ficha se cierra del todo: antes seguía debajo y volvía a aparecer */
 function soltarDet(){
@@ -211,9 +205,7 @@ $('det').addEventListener('input', e => {
 });
 function primary(){
   if (S.view || !current().id) return;
-  if (S.filter==='library' && !S.det){ if (esCol(current().id)) abrirCol(current().id); else openDet(); return; }
-  const x = st(current().id);
-  act(x.status==='installed' ? 'play' : x.status==='available' ? 'install' : 'cancel');
+  if (S.filter==='library' && !S.det){ if (esCol(current().id)) abrirCol(current().id); else openDet(); }      /* en Juegos, A y Enter sobre la portada no hacen nada: se juega con el botón */
 }
 
 document.addEventListener('click', e => {
@@ -237,38 +229,10 @@ document.addEventListener('click', e => {
   if (S.tmenu && !e.target.closest('.tsw')) menuTro(false);
   const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall){ troI=+tr.dataset.t; act('opengame'); } else { const ya = +tr.dataset.t===troI; troSet(+tr.dataset.t); if (ya) revelar(); } return; }
   const dcc = e.target.closest('#det [data-c]'); if (dcc){ toggleCol(dcc.dataset.c); return; }
-  const dcf = e.target.closest('#det [data-cf]'); if (dcf){ S.b2.col = dcf.dataset.cf; S.dorg = false; renderDet(); save(); const b = $('det').querySelector('[data-dn="dorg"]'); if (b) b.focus({preventScroll:true}); return; }
-  const fl = e.target.closest('[data-fl]'); if (fl){ ponerFil(fl.dataset.fl); return; }
-  const rvb = e.target.closest('[data-rv]'); if (rvb){ const k = rvb.dataset.rv, v = vista(); v.rev = v.rev || {}; v.rev[k] = !v.rev[k]; v.sort = k; cr = null; S.keepY = true; render(); S.keepY = false; if (S.det) renderDet(); save(); const nb = (S.det ? $('det') : document).querySelector(`[data-rv="${k}"]`); if (nb) nb.focus({preventScroll:true}); return; }
-  const so = e.target.closest('[data-s]'); if (so){ vista().sort = so.dataset.s; S.menu = false; cr = null; S.keepY = true; if (S.det){ S.dorg = false; } render(); S.keepY = false; if (S.det){ renderDet(); save(); const b = $('det').querySelector('[data-dn="dorg"]'); if (b) b.focus({preventScroll:true}); } return; }
-  if (e.target.closest('[data-a="sortmenu"]')){ S.menu = S.menu==='ord' ? false : 'ord'; renderSort(); if (S.menu) enMenu($('sortm')); return; }
+  if (e.target.closest('[data-a="sortmenu"]')){ S.menu = S.menu ? false : 'ord'; renderSort(); if (S.menu) enMenu($('sortm')); return; }
   if (S.menu && !e.target.closest('.sortw')){ S.menu = false; renderSort(); }
   const gg = e.target.closest('[data-g]'); if (gg){ select(gg.dataset.g); return; }
   const t = e.target.closest('[data-id]'), f = e.target.closest('[data-f]'), a = e.target.closest('[data-a]');
-  if (t){ select(t.dataset.id); if (S.filter==='library') primary(); } else if (f) setFilter(f.dataset.f); else if (a) act(a.dataset.a);
+  if (t){ select(t.dataset.id); if (S.filter==='library') primary(); else if (st(t.dataset.id).status==='installed'){ SND.play('play'); sndChg = performance.now(); act('play'); } } else if (f) setFilter(f.dataset.f); else if (a) act(a.dataset.a);
 });
-let dragId = null;
-document.addEventListener('dragstart', e => {
-  const t = e.target.closest && e.target.closest('.tile[draggable="true"]');
-  if (!t){ return; }
-  dragId = t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
-});
-document.addEventListener('dragover', e => {
-  if (!dragId) return;
-  const t = e.target.closest && e.target.closest('.tile[draggable="true"]');
-  document.querySelectorAll('.tile.dropt').forEach(x => { if (x!==t) x.classList.remove('dropt'); });
-  if (t && t.dataset.id!==dragId){ e.preventDefault(); e.dataTransfer.dropEffect = 'move'; t.classList.add('dropt'); }
-});
-document.addEventListener('drop', e => {
-  if (!dragId) return;
-  const t = e.target.closest && e.target.closest('.tile[draggable="true"]');
-  if (t && t.dataset.id!==dragId){
-    e.preventDefault();
-    const p = S.pins||[], a = p.indexOf(dragId), b = p.indexOf(t.dataset.id);
-    if (a>=0 && b>=0){ p.splice(b, 0, p.splice(a,1)[0]); S.toast = ''; S.sel = dragId; }
-  }
-  dragId = null; document.querySelectorAll('.tile.dropt').forEach(x => x.classList.remove('dropt'));
-  render();
-});
-document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.tile.dropt').forEach(x => x.classList.remove('dropt')); });
 let lastMv = 0;

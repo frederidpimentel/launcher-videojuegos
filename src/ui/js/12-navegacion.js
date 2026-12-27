@@ -1,5 +1,6 @@
 /* Flechas dentro de un menú abierto: arriba y abajo recorren las opciones; izquierda y derecha, el botón de invertir orden */
 function menuNav(box, key){
+  if (box.classList.contains('fop')){ foNav(box, key); return; }
   const ae = document.activeElement, row = ae && ae.closest ? ae.closest('.srow') : null, onRv = !!(ae && ae.classList && ae.classList.contains('rv'));
   if (key==='ArrowRight' || key==='ArrowLeft'){ if (row && box.contains(row)){ const t = key==='ArrowRight' ? row.querySelector('.rv') : row.firstElementChild; if (t) t.focus(); } return; }
   const its = [...box.querySelectorAll('button:not(:disabled):not(.rv), input')].filter(x => x.offsetParent!==null); if (!its.length) return;
@@ -11,8 +12,8 @@ function menuNav(box, key){
 /* Botón al que pertenece el menú abierto: el marco no sale de él hasta que el menú se cierra */
 function menuOwner(){
   if (S.cmodal) return null;
-  const q = S.det && !S.tro ? (S.dmenu ? '#det [data-dn="gear"]' : S.dorg ? `#det [data-dn="${S.dorg==='fil' ? 'dfilm' : 'dorg'}"]` : '')
-    : S.nmenu ? '#nbtn' : S.fmenu ? '#fbtn' : S.pmenu ? '#avatar' : S.tro ? (S.tmenu ? '.tsw .sortb' : '') : S.menu ? (S.menu==='fil' ? '#filb' : '#sortb') : S.omenu ? '#actions [data-a="optmenu"]' : '';
+  const q = S.det && !S.tro ? (S.dmenu ? '#det [data-dn="gear"]' : S.dorg ? '#det [data-dn="dorg"]' : '')
+    : S.nmenu ? '#nbtn' : S.fmenu ? '#fbtn' : S.pmenu ? '#avatar' : S.tro ? (S.tmenu ? '.tsw .sortb' : '') : S.menu ? '#sortb' : S.omenu ? '#actions [data-a="optmenu"]' : '';
   const el = q && document.querySelector(q);
   return el && el.offsetParent!==null ? el : null;
 }
@@ -70,7 +71,7 @@ function hoverAt(t){
 /* Cruceta: las flechas recorren todo el launcher (cabecera, filtros, juegos y botones), como la cruceta de un mando */
 function dpad(key){
   const ae = document.activeElement;
-  const mm = [[S.menu, $(S.menu==='fil' ? 'filtm' : 'sortm')], [S.nmenu, $('notifm')], [S.fmenu, $('friendm')], [S.pmenu, $('profm')], [S.omenu, $('optm')], [S.lmenu, $('lmenu')]].find(m => m[0] && m[1] && !m[1].hidden);
+  const mm = [[S.menu, $('sortm')], [S.nmenu, $('notifm')], [S.fmenu, $('friendm')], [S.pmenu, $('profm')], [S.omenu, $('optm')], [S.lmenu, $('lmenu')]].find(m => m[0] && m[1] && !m[1].hidden);
   if (mm){
     menuNav(mm[1], key); return;
   }
@@ -79,7 +80,7 @@ function dpad(key){
   const tiles = [...$('row').querySelectorAll('.tile')];
   const zones = [
     [...document.querySelectorAll('.nav button'), $('fbtn'), $('nbtn'), $('sbtn'), $('avatar')].filter(ok),
-    S.filter==='library' ? [$('q'), $('filb'), $('sortb')].filter(ok) : [],
+    S.filter==='library' ? [$('q'), $('sortb')].filter(ok) : [],
     tiles,
     [...document.querySelectorAll('#row .vacio button,#actions button')].filter(ok)
   ];
@@ -116,7 +117,7 @@ function dpad(key){
 $('q').addEventListener('input', e => { S.q = e.target.value; S.toast = ''; S.sel = current().id; render(); });
 document.addEventListener('focusin', e => { const t = $('tro'); if (t) t.classList.toggle('away', !!(S.tro && e.target.closest && e.target.closest('.nav,.right,.tsw'))); });
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('button,.tile,[data-a],[role=menuitem]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('button,.tile,[data-a],[role=menuitem]'); if (!b || pinMv) return;      /* al colocar un juego, cada paso ya suena */
   const a = b.dataset && b.dataset.a;
   if (a==='play') { SND.play('play'); return; }
   setTimeout(() => { if (performance.now() - sndChg > 140) SND.play('ok'); }, 70);   /* si algo se abrió o se cerró, ya ha sonado */
@@ -158,7 +159,7 @@ document.addEventListener('keydown', e => {
   if (S.det && !S.tro){
     if (e.key==='Escape' || e.key==='Backspace'){
       e.preventDefault();
-      if (S.dmenu || S.dorg){ const wo = S.dorg; S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); const gb = $('det').querySelector(wo ? `[data-dn="${wo==='fil' ? 'dfilm' : 'dorg'}"]` : '[data-dn="gear"]'); if (gb) gb.focus(); }
+      if (S.dmenu || S.dorg){ const wo = S.dorg; S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); const gb = $('det').querySelector(wo ? '[data-dn="dorg"]' : '[data-dn="gear"]'); if (gb) gb.focus(); }
       else closeDet();
       return;
     }
@@ -166,7 +167,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (S.lmenu && e.key==='Escape'){ e.preventDefault(); S.lmenu = false; renderLm(); return; }
-  if (S.menu && e.key==='Escape'){ e.preventDefault(); const mb = S.menu==='fil' ? 'filb' : 'sortb'; S.menu = false; renderSort(); $(mb).focus({preventScroll:true}); return; }
+  if (S.menu && e.key==='Escape'){ e.preventDefault(); S.menu = false; renderSort(); $('sortb').focus({preventScroll:true}); return; }
   if (S.omenu && e.key==='Escape'){ e.preventDefault(); S.omenu = false; renderOpt(); return; }
   if (S.fmenu && e.key==='Escape'){ e.preventDefault(); S.fmenu = false; renderFriends(); $('fbtn').focus(); return; }
   if (S.pmenu && e.key==='Escape'){ e.preventDefault(); S.pmenu = false; renderPerfil(); $('avatar').focus(); return; }

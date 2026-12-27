@@ -17,7 +17,7 @@ function espacio(d){ const m = JSON.stringify([d.pc_requirements, d.linux_requir
 function reducir(d){
   return {
     dev: limpio((d.developers || [])[0]), editor: limpio((d.publishers || [])[0]),
-    fecha: limpio(d.release_date && d.release_date.date), generos: (d.genres || []).slice(0, 2).map(g => limpio(g.description)),
+    fecha: limpio(d.release_date && d.release_date.date), generos: (d.genres || []).slice(0, 2).map(g => limpio(g.description)), gens: (d.genres || []).map(g => limpio(g.description)).filter(Boolean),
     resumen: limpio(d.short_description), cats: (d.categories || []).map(c => +c.id).filter(Number.isFinite), tam: espacio(d)
   };
 }
@@ -60,7 +60,7 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
   let urgente = Promise.resolve();
   const consultar = id => json(`${TIENDA}api/appdetails?appids=${id}&l=spanish`).then(j => { const x = j && j[id]; return x && x.success && x.data ? x.data : null; });
   const traer = async id => {
-    const c = cache[id]; if (c && ahora() - c.t < DIAS && (!c.d || 'tam' in c.d)) return c.d;
+    const c = cache[id]; if (c && ahora() - c.t < DIAS && (!c.d || 'gens' in c.d)) return c.d;
     try {
       await urgente.catch(() => {});
       const x = await consultar(id), d = x ? reducir(x) : null; cache[id] = { t: ahora(), d }; guardar(file, cache);
