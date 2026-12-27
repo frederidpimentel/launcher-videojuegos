@@ -19,6 +19,10 @@ test('portada: recomienda sin repetir lo que ya se tiene y guarda copia para abr
   s.caido = true; const b = crearTienda({ dir, espera: 0, pedir: async () => { throw new Error('sin red'); } }); assert.equal((await b.inicio()).viejo, true);
   const c = crearTienda({ dir: dir + 'x', espera: 0, pedir: async () => { throw new Error('sin red'); } }); assert.equal(await c.inicio(), null); await assert.rejects(c.lista('ofertas')); s.cerrar();
 });
+test('fichas: idioma, sistema y etiquetas de la biblioteca', async () => {
+  const { reducir } = require('../src/main/tienda'), e = t => reducir({ supported_languages: t }).esp; assert.equal(e('Inglés<strong>*</strong>, Español de España<strong>*</strong>, Francés<br><strong>*</strong>idiomas con localización de audio'), 2); assert.equal(e('Inglés<strong>*</strong>, Español de Hispanoamérica, Francés<br><strong>*</strong>español'), 1); assert.equal(e('Inglés<strong>*</strong>'), 0); assert.equal(e(undefined), 0); assert.equal(reducir({ platforms: { linux: true } }).lin, true);
+  const { s, t } = await montar(), m = await t.marcas(['205', '101']); assert.deepEqual(m['205'].et, ['Metroidvania', 'Acción']); s.cerrar();
+});
 test('ficha, capturas, deseos e imágenes con y sin datos de GetItems', async () => {
   const { s, t } = await montar(), g = await t.juego('774361');
   assert.deepEqual([g.p, g.p0, g.off, g.tam, g.rate, g.caps, g.et, g.linux], ['$38.99', '$59.99', 35, '5 GB', 94, 4, '19,122', true]);

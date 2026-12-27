@@ -5,16 +5,21 @@ const FIL = [['all','Todos los juegos'],['mine','Mis juegos'],['fam','Grupo fami
 const CASI = {
   inst:[['si','Instalados'],['no','No instalados']], jug:[['si','Jugados'],['no','Sin jugar']],
   modo:[['2','Un jugador'],['1,36,49,20,37','Multijugador'],['9,38','Cooperativo'],['24,37,39','Multijugador local']],
-  car:[['22','Logros'],['18,28','Compatible con mando'],['23','Partidas en la nube'],['62','Préstamo familiar'],['29','Cromos'],['30','Workshop']]
+  car:[['22','Logros'],['23','Partidas en la nube'],['62','Préstamo familiar'],['44','Remote Play Together'],['29','Cromos'],['30','Workshop']],
+  eq:[['28','Mando: total'],['18','Mando: parcial'],['linux','Nativo de Linux'],['deck','Steam Deck'],['31,53,54','Realidad virtual']],
+  idi:[['1','Textos en español'],['2','Voces en español']]
 };
-const CATID = {}, GENS = {};      /* de la ficha de la tienda: qué ofrece cada juego y sus géneros */
+const CATID = {}, GENS = {}, IDIOMA = {}, LINUX = new Set();      /* de la ficha de la tienda: qué ofrece cada juego, géneros, español (1 textos, 2 voces) y si es nativo */
+let MARCAS = null, marcasT = 0;      /* etiquetas de la tienda y Steam Deck: se piden la primera vez que se abre el panel */
+async function pedirMarcas(){ if (MARCAS || Date.now()-marcasT < 6e4) return; marcasT = Date.now(); const r = await window.launcher.tienda('marcas').catch(() => null); if (!r || !r.ok || !r.v) return; MARCAS = r.v; if (S.menu) renderSort(); else if (S.det && S.dorg) renderDet(); }
+const etiqDe = id => ((MARCAS || {})[id] || {}).et || [], tieneEq = (id, k) => k==='linux' ? LINUX.has(id) : k==='deck' ? ((MARCAS || {})[id] || {}).deck>=2 : tieneCat(id, k);
 const vista = () => S.det ? S.b2 : S.b1;
 const filNom = k => (FIL1.find(f => f[0]===k) || FIL1[0])[1];
 const marcadas = (v, g) => (v.f || {})[g] || [];
 const cuantas = v => Object.values(v.f || {}).reduce((a,l) => a+l.length, 0), hayFiltro = v => !!(cuantas(v) || v.fil!=='all' || (v===S.b2 && v.col));
 const tieneCat = (id, k) => k.split(',').some(c => (CATID[id] || []).includes(+c));
 const pasaCasillas = (g, v) => { const m = q => marcadas(v, q), si = (q, x) => !m(q).length || m(q).includes(x ? 'si' : 'no');
-  return si('inst', st(g.id).status==='installed') && si('jug', g.min>0) && (!m('modo').length || m('modo').some(k => tieneCat(g.id, k))) && m('car').every(k => tieneCat(g.id, k)) && (!m('gen').length || m('gen').some(k => (GENS[g.id] || []).includes(k))); };
+  return si('inst', st(g.id).status==='installed') && si('jug', g.min>0) && (!m('modo').length || m('modo').some(k => tieneCat(g.id, k))) && m('car').every(k => tieneCat(g.id, k)) && m('eq').every(k => tieneEq(g.id, k)) && m('idi').every(k => (IDIOMA[g.id]||0) >= +k) && (!m('gen').length || m('gen').some(k => (GENS[g.id] || []).includes(k))) && (!m('et').length || m('et').some(k => etiqDe(g.id).includes(k))); };
 const pasaFil = (g, v) => (v.fil==='mine' ? !FAM.has(g.id) : v.fil==='fam' ? FAM.has(g.id) : v.fil==='fav' ? !!(S.favs||{})[g.id] : true) && pasaCasillas(g, v);
 
 /* ===== Orden personalizado: uno solo para las dos bibliotecas. Lo que se añada después va al final ===== */
@@ -42,14 +47,17 @@ function foPanel(v, det){
   const dn = k => det ? ` data-dn="fo-${escA(k)}"` : '', uno = (k, t, on) => `<button class="foo ${on ? 'on' : ''}" role="menuitemradio" aria-checked="${on}" data-fo="${escA(k)}"${dn(k)}>${t}</button>`, sk = v.sort || 'bought';
   const chk = (g, l) => l.map(([k,t]) => { const on = marcadas(v, g).includes(k); return `<button class="foc2" role="menuitemcheckbox" aria-checked="${on}" data-fo="c:${g}:${escA(k)}"${dn('c:'+g+':'+k)}>${FOCHK}<span>${t}</span></button>`; }).join('');
   const orden = SORTS.map(([k,l]) => { const rv = !!(v.rev||{})[k], b = uno('s:'+k, rv && REVL[k] ? REVL[k] : l, sk===k); return REVL[k] ? `<div class="srow">${b}<button class="rv ${rv ? 'flip' : ''}" data-fo="r:${k}"${dn('r:'+k)} aria-label="Invertir orden: ${rv ? l : REVL[k]}" title="Invertir orden">${RVSVG}</button></div>` : b; }).join('');
-  const gs = {}; GAMES.forEach(g => (GENS[g.id] || []).forEach(k => { gs[k] = (gs[k] || 0)+1; })); marcadas(v, 'gen').forEach(k => { gs[k] = gs[k] || 0; }); const gen = Object.keys(gs).sort((a,b) => gs[b]-gs[a]).slice(0, 11).sort((a,b) => a.localeCompare(b,'es')).map(k => [k, escA(k)]);
+  pedirMarcas(); /* los más repetidos en la biblioteca, por orden alfabético */
+  const masDe = (de, grupo, no = []) => { const c = {}; GAMES.forEach(g => de(g.id).forEach(k => { if (!no.includes(k)) c[k] = (c[k] || 0)+1; })); marcadas(v, grupo).forEach(k => { c[k] = c[k] || 0; }); return Object.keys(c).sort((a,b) => c[b]-c[a] || a.localeCompare(b,'es')).slice(0, 11).sort((a,b) => a.localeCompare(b,'es')); };
+  const gl = masDe(id => GENS[id] || [], 'gen'), gen = gl.map(k => [k, escA(k)]), eti = masDe(etiqDe, 'et', gl).map(k => [k, escA(k)]);
   const cn = det ? Object.keys(S.cols || {}).sort((a,b) => a.localeCompare(b,'es')) : [], h = t => `<h3>${t}</h3>`, n = det ? lista2().length : visible().length - (enCols() ? 1 : 0);
   return `<div class="foh"><b>Filtrar y ordenar</b><span>${enCols() && !det ? `${n} ${n===1 ? 'colección' : 'colecciones'}` : `${n} ${n===1 ? 'juego' : 'juegos'}`}</span><button class="dchip" data-fo="x"${dn('x')} ${hayFiltro(v) ? '' : 'disabled'}>Quitar filtros</button></div><div class="fog">`
     + `<section>${h('Ordenar por')}${orden}</section>`
-    + `<section>${h('Mostrar')}${(det ? FIL : FIL1).map(([k,t]) => uno('f:'+k, t, v.fil===k && !(det && v.col))).join('')}${cn.length ? h('Colección') + cn.map(c => uno('k:'+c, escA(c), v.col===c)).join('') : ''}</section>`
+    + `<section>${h('Mostrar')}${(det ? FIL : FIL1).map(([k,t]) => uno('f:'+k, t, v.fil===k && !(det && v.col))).join('')}${cn.length ? h('Colección') + cn.map(c => uno('k:'+c, escA(c), v.col===c)).join('') : ''}${h('Idioma')}${chk('idi', CASI.idi)}</section>`
     + `<section>${h('Estado del juego')}${chk('inst', CASI.inst)}${chk('jug', CASI.jug)}${h('Jugadores')}${chk('modo', CASI.modo)}</section>`
-    + `<section>${h('Características')}${chk('car', CASI.car)}</section>`
-    + `<section>${h('Género')}${gen.length ? chk('gen', gen) : '<p>Se están leyendo de la tienda.</p>'}</section></div>`;
+    + `<section>${h('Características')}${chk('car', CASI.car)}${h('Equipo')}${chk('eq', CASI.eq)}</section>`
+    + `<section>${h('Género')}${gen.length ? chk('gen', gen) : '<p>Se están leyendo de la tienda.</p>'}</section>`
+    + `<section>${h('Etiquetas')}${eti.length ? chk('et', eti) : `<p>${MARCAS ? 'No hay etiquetas.' : 'Se están leyendo de la tienda.'}</p>`}</section></div>`;
 }
 function elegirFo(x){
   const v = vista(), det = S.det, i = x.indexOf(':'), k = i<0 ? x : x.slice(0,i), q = i<0 ? '' : x.slice(i+1), antes = visible().map(g => g.id); v.f = v.f || {};

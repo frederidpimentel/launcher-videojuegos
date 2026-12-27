@@ -16,7 +16,7 @@ function crearCarrito({ sesion, tienda, anotar = () => {} }){
   async function ver(){ const r = await pide('GetCart', {}); return r.ok ? { ok: true, v: await presentar(r.v.cart) } : r; }
   async function poner(id){
     const o = await tienda.opcion(id, await sesion.pais()).catch(() => null); if (!o) return { ok: false, error: 'red' }; if (o.gratis) return { ok: false, error: 'gratis' }; if (!o.packageid && !o.bundleid) return { ok: false, error: 'venta' };
-    const r = await pide('AddItemsToCart', { items: [{ ...(o.bundleid ? { bundleid: o.bundleid } : { packageid: o.packageid }), gift_info: null, flags: { is_gift: false, is_private: false } }] }, true); if (!r.ok) return r;
+    const r = await pide('AddItemsToCart', { items: [{ ...(o.bundleid ? { bundleid: o.bundleid } : { packageid: o.packageid }), flags: { is_gift: false, is_private: false } }] }, true); if (!r.ok) return r;
     if (!(r.v.line_item_ids || []).length && !((r.v.cart || {}).line_items || []).length) return { ok: false, error: 'rechazo' }; return r.v.cart ? { ok: true, v: await presentar(r.v.cart) } : ver();
   }
   async function quitar(linea){ if (!NUM.test(String(linea))) return { ok: false, error: 'rechazo' }; const r = await pide('RemoveItemFromCart', { line_item_id: String(linea) }, true); return r.ok ? r.v.cart ? { ok: true, v: await presentar(r.v.cart) } : ver() : r; }

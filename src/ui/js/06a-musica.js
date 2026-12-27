@@ -6,7 +6,8 @@ const RELEVO = 8.5, musGan = () => Math.pow(cfg('musVol')/100, 1.5)*.75;
 const tocaMusica = () => !!(abierto && cfg('musica') && cfg('musVol')>0 && document.hasFocus() && !document.hidden && !enJuego && !abriendo && !lanz);
 function musMontar(){
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; MUS.ctx = new AC(); MUS.bus = MUS.ctx.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(MUS.ctx.destination);
-  for (let i = 0; i < 2; i++){ const a = new Audio('audio/menu.ogg'); a.preload = 'auto'; MUS.ctx.createMediaElementSource(a).connect(MUS.bus); a.addEventListener('timeupdate', () => { if (MUS.on && MUS.cual===i && a.duration-a.currentTime < RELEVO){ MUS.cual = 1-i; const b = MUS.l[1-i]; b.currentTime = 0; b.play().catch(() => {}); } }); MUS.l.push(a); }
+  for (let i = 0; i < 2; i++){ const a = new Audio('audio/menu.ogg'); a.preload = 'auto'; MUS.ctx.createMediaElementSource(a).connect(MUS.bus); const releva = () => { if (!MUS.on || MUS.cual!==i) return; MUS.cual = 1-i; const b = MUS.l[1-i]; b.currentTime = 0; b.play().catch(() => {}); };
+    a.addEventListener('timeupdate', () => { if (isFinite(a.duration) && a.duration > 60 && a.duration-a.currentTime < RELEVO) releva(); }); a.addEventListener('ended', releva); MUS.l.push(a); }
   return true;
 }
 function musSubir(a, seg){ const g = MUS.bus.gain, t = MUS.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(a, t+seg); }

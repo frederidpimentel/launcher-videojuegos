@@ -1,7 +1,10 @@
 /* ===== Imágenes cuadradas de la lista de Biblioteca 2 =====
    Se componen una vez con el arte apaisado y el logotipo de cada juego, y quedan guardadas (src/main/cuadros.js). Mientras llega, se ve la portada. */
 const CUA = {}, cuaCola = []; let cuaVa = false, cuaV = 0;
-const cuadroDe = id => { if (CUA[id]) return CUA[id]; if (CUA[id]===undefined){ CUA[id] = ''; cuaCola.push(id); hacerCuadros(); } return tsrc(id); };
+const cuadroDe = id => CUA[id] || tsrc(id);
+/* Solo se preparan los juegos que están a la vista en la lista: con una biblioteca grande no se baja el arte de todos de golpe */
+const cuaOjo = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; cuaOjo.unobserve(e.target); const id = e.target.dataset.g; if (CUA[id]===undefined){ CUA[id] = ''; cuaCola.push(id); hacerCuadros(); } }), {rootMargin:'120px 0px'});
+function mirarCuadros(){ cuaOjo.disconnect(); document.querySelectorAll('#det .dgi').forEach(e => { if (CUA[e.dataset.g]===undefined) cuaOjo.observe(e); }); }
 const carga = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
 /* Trozo cuadrado del arte con más que ver: contornos y color, sin contar el borde superior ni el inferior, que suelen quedar tapados */
 function mejorTrozo(im){

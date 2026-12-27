@@ -89,7 +89,7 @@ function renderDet0(){
   + columnaReal(g, u, t, pct) + '</div></div>';
   ponerArte(d, g, banner, pi && pi.bg, !d.dataset.gid); d.dataset.gid = g.id; entrarDet(d); cuadrar(d.querySelector('.dinfo2 .optm'));
   const nl = d.querySelector('.dsl'), nm = d.querySelector('.dmainc');
-  if (nl) nl.scrollTop = sT; { const q = d.querySelector('.fop'); if (q) q.scrollTop = fY; }
+  if (nl) nl.scrollTop = sT; mirarCuadros(); { const q = d.querySelector('.fop'); if (q) q.scrollTop = fY; }
   { const k = [fk, cf, sk, JSON.stringify([S.b2.rev||{}, S.b2.f||{}])].join('|'); if (k!==ladoK){ if (ladoK) ladoT = performance.now(); ladoK = k; } escalonar(); }
   if (nm) nm.scrollTop = same ? mT : 0;
   if (keep){ const el = d.querySelector(`[data-dn="${keep}"]`); if (el){ el.focus({preventScroll:true}); if (caret && (el.id==='dq' || el.id==='dcn')) try{ el.setSelectionRange(caret[0], caret[1]); }catch(e){} } }

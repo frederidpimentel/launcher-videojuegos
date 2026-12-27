@@ -864,11 +864,11 @@ html.sobre .home:not(.foto) .hms{backdrop-filter:none}
 /* ===== 0.12.0 ===== */
 kbd.fle{display:inline-grid;place-items:center;vertical-align:middle;padding:5px 6px}kbd.fle svg{display:block}
 /* Filtrar y ordenar: un panel con todo a la vista, igual en las dos bibliotecas */
-:is(#sortm,.fop){left:-272px;right:auto;top:52px;bottom:auto;width:min(1210px,calc(100vw - 128px));max-height:min(74vh,620px);overflow-y:auto;scrollbar-width:none;padding:18px 20px 20px;border-radius:22px;z-index:12;border:1px solid rgba(255,255,255,.08)}
+:is(#sortm,.fop){left:-272px;right:auto;top:52px;bottom:auto;width:min(1400px,calc(100vw - 128px));max-height:min(80vh,680px);overflow-y:auto;scrollbar-width:none;padding:18px 20px 20px;border-radius:22px;z-index:12;border:1px solid rgba(255,255,255,.08)}
 :is(#sortm,.fop)::-webkit-scrollbar{display:none}
-.dside:has(.fop){z-index:5}.det .fop{left:-239px;right:auto;width:min(1210px,calc(100vw - 48px))}
+.dside:has(.fop){z-index:5}#det .fop{left:-233px;right:auto;width:min(1400px,calc(100vw - 48px))}
 .foh{display:flex;align-items:baseline;gap:14px;padding:0 8px 14px}.foh b{font-size:21px;font-weight:600}.foh span{flex:1;font-size:15px;color:#b4bfd8}
-.fog{display:grid;grid-template-columns:1.25fr 1fr 1fr 1.1fr 1fr;gap:4px 14px}.fog section{min-width:0}.fog p{margin:4px 12px;font-size:15px;color:#b4bfd8}
+.fog{display:grid;grid-template-columns:1.18fr .95fr 1fr 1.12fr 1fr 1.1fr;gap:4px 10px}.fog section{min-width:0}.fog p{margin:4px 12px;font-size:15px;color:#b4bfd8}
 .fog h3{margin:0 12px 6px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#9fb0cf}.fog button+h3,.fog .srow+h3{margin-top:18px}
 :is(.filters #sortm,.fop) .fog button:not(.rv){display:flex;align-items:center;gap:11px;width:100%;min-height:40px;padding:8px 12px;border:0;border-radius:10px;background:none;color:#dfe6f5;font-size:16px;font-weight:500;line-height:1.2;text-align:left;cursor:pointer}
 :is(.filters #sortm,.fop) .fog button.on{background:rgba(255,255,255,.45)!important;color:#fff!important}

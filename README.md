@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.11.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). Versión 0.12.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
 
 ## Uso
 
@@ -20,7 +20,7 @@ Aplicación para Linux (Electron). Versión 0.11.0: **Beta 2**. La Beta 1 es el 
 | `src/main/descargas.js` | Progreso real de las descargas |
 | `src/main/instalar.js` | Instalar y cancelar descargas sin la ventana de Steam; accesos directos |
 | `src/main/tamanos.js` | Tamaño de los juegos sin instalar |
-| `src/main/energia.js` | Reposo (también con descargas en marcha) y apagado |
+| `src/main/energia.js` | Apagado. El reposo sigue en el código, sin botón en la interfaz |
 | `src/main/fondos.js` | Banner, imagen de logros y fondo de pantalla del usuario; vídeos de Wallpaper Engine |
 | `src/main/juego.js` | Sigue un juego desde que se pulsa Jugar hasta que se cierra (registro de Steam, `/proc` y lista de ventanas) |
 | `src/main/cliente.js`, `src/steam/agente.js` | Conexión con la interfaz de Steam: sus preguntas y avisos llegan al launcher (opcional) |
@@ -37,10 +37,19 @@ Aplicación para Linux (Electron). Versión 0.11.0: **Beta 2**. La Beta 1 es el 
 | `src/main/sesion.js` | Sesión de la tienda: lista de deseos, grupo familiar y foto de perfil |
 | `src/main/api.js` | API web de Steam: biblioteca, logros y amigos, con copia en disco |
 | `src/main/tienda.js` | Tienda de Steam: listas, precios, búsqueda, fichas e imágenes |
+| `src/main/carrito.js` | Carrito de la cuenta de Steam: leer, añadir y quitar. Nunca paga |
+| `src/main/cuadros.js` | Imágenes cuadradas de la lista de la Biblioteca (propias o de SteamGridDB) |
+| `src/main/actualizar.js` | Busca en Descargas un instalador más nuevo y lo instala con el gestor del sistema |
 | `src/main/imagenes.js` | Imágenes propias recientes para usar como portada |
 | `src/main/estado.js` | Guardado de preferencias, fijados, favoritos y colecciones |
 | `src/preload.js` | Único puente entre la interfaz y el sistema |
 | `src/ui/` | Interfaz. Los scripts se cargan en el orden de su número |
+| `src/ui/js/06a-musica.js`, `herramientas/musica.py` | Música del menú y el programa que la compone |
+| `src/ui/js/08b-carrito.js` | Carrito y contenido descargable |
+| `src/ui/js/09c-filtros.js` | Panel de filtrar y ordenar, y orden personalizado |
+| `src/ui/js/09d-cuadros.js` | Compone las imágenes cuadradas |
+| `src/ui/js/10f-amigos.js` | Chat, invitaciones y juego completado |
+| `src/ui/js/13-fijados.js` | Mover juegos: fijados y orden personalizado, con teclas, mando o ratón |
 | `src/ui/js/10b-lanzamiento.js` | Abrir un juego: mensajes, animación y avisos propios |
 | `src/ui/js/10c-home.js` | Menú Home y avisos del mando |
 | `src/ui/js/10d-colecciones.js` | Colecciones y confirmación al abrir un juego |
@@ -80,7 +89,8 @@ La interfaz de Steam es una página web. Abierto con `-cef-enable-debugging -dev
 
 - recibe las preguntas que hace Steam al abrir un juego (nube, modos de inicio, sombreadores, licencias, mando…) y sus errores, y evita que Steam los dibuje;
 - lleva a Steam la respuesta del usuario; cerrar la ventana del launcher cancela también el intento en Steam;
-- pasa al launcher los avisos que Steam iba a enseñar. Con un juego delante, se dibujan encima de él.
+- pasa al launcher los avisos que Steam iba a enseñar. Con un juego delante, se dibujan encima de él;
+- lee y envía los mensajes del chat y acepta invitaciones a jugar, solo cuando el usuario lo pide desde Home › Amigos o desde el aviso (`g_FriendsUIApp`).
 
 Se activa en la pantalla de preparación, al entrar por primera vez, o en Ajustes › Steam. El puerto se elige al azar en cada arranque de Steam y no es accesible desde la red, pero cualquier programa del usuario en este PC podría usarlo mientras Steam siga abierto. No se cambia ningún archivo de Steam. Si el launcher se cierra, Steam recupera sus ventanas y avisos en unos segundos. Una pregunta que el launcher no conozca se puede ver en la ventana de Steam. Si la conexión falla, los juegos se abren como antes.
 
@@ -99,7 +109,9 @@ Se abre con el botón central del mando o con la tecla H, desde cualquier secci�
 
 Mientras el menú está abierto, el ayudante retiene los mandos (`EVIOCGRAB`), para que ni el juego ni Steam reciban lo que se pulsa, y manda cada botón a la interfaz. Antes de retenerlos los deja en reposo. También los retiene mientras el launcher está delante con un juego abierto detrás. Si no se pueden retener, el menú se abre en el launcher sobre una imagen del juego.
 
-Al pasar al menú principal y al volver al juego, un fundido a negro tapa el cambio de ventana: algunos juegos salen de la pantalla completa al perder el foco.
+Al pasar al menú principal y al volver al juego, un fundido a negro tapa el cambio de ventana: algunos juegos salen de la pantalla completa al perder el foco. Mientras el escritorio minimiza el juego, su ventana se deja transparente (`_NET_WM_WINDOW_OPACITY`) para que no se vea su animación; después se quita esa marca.
+
+Mantener pulsado el botón central acepta lo que ofrezca el aviso que se esté viendo: unirse a una partida o ver los logros de un juego recién completado.
 
 El menú que Steam abre con ese botón depende de un ajuste suyo. En Ajustes › Mando se puede desactivar: con Steam cerrado se cambia `Controller_CheckGuideButton` en `userdata/<cuenta>/config/localconfig.vdf` y se deja una copia en `localconfig.vdf.copia-launcher`. Se propone una vez, al entrar con un mando conectado. Aunque siga activo, el launcher retira lo que Steam abra con ese botón: cierra Big Picture y aparta su ventana.
 
@@ -107,14 +119,30 @@ El menú que Steam abre con ese botón depende de un ajuste suyo. En Ajustes ›
 
 Se elige en el menú del perfil o en Ajustes › Cuenta, y no cambia nada hasta que el usuario lo confirma. Se envía a Steam con la misma petición que hace su página «Editar perfil» (`actions/FileUploader`), con la sesión de la tienda.
 
+## Carrito, DLC y páginas de Steam
+
+El carrito es el de la cuenta (`IAccountCartService`), con la sesión de la tienda. El launcher lee, añade y quita; el pago se termina siempre en la página de Steam (`checkout.steampowered.com`). Los precios son los del país de la cuenta.
+
+Los DLC salen de la ficha de la tienda y se ordenan por número de reseñas y después por precio, porque Steam no da un orden de importancia. Para saber cuáles tiene la cuenta se usa la sesión de la tienda (`dynamicstore/userdata`) y, sin ella, los que ya están descargados. Los gratuitos de un juego propio se dan por incluidos.
+
+Tienda, carrito, comunidad, perfil y chat se abren en la aplicación de Steam o en el navegador, según se elija al entrar por primera vez o en Ajustes › Steam.
+
+## Imágenes cuadradas
+
+Steam no tiene arte cuadrado. El launcher compone cada imagen con el arte apaisado (el trozo con más contornos y color) y el logotipo del juego, y la guarda en `cuadros/`. Con una clave gratuita de SteamGridDB, en Ajustes › Pantalla, se usan las de su comunidad. La clave se guarda en `steamgriddb.json`, igual que la de Steam.
+
+## Actualizaciones
+
+El launcher no se publica todavía en ningún servidor. Ajustes › Actualizaciones busca en Descargas un `launcher-videojuegos_X.Y.Z_amd64.deb` más nuevo, comprueba el nombre del paquete y la versión con `dpkg-deb` y, si el usuario confirma, lo instala con `pkexec apt-get install`. La contraseña la pide el sistema en su propia ventana.
+
 ## PIN del perfil
 
 El usuario elige cuántas cifras tiene (hasta 32). Se guarda su huella (scrypt con sal) en `pin.json`, dentro de la carpeta de datos. Evita que otra persona entre en el launcher; no cifra nada ni protege la sesión de Linux. Si se olvida, basta con borrar ese archivo.
 
 ## Estado
 
-Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, reposo y apagado, jugar y desinstalar a través de Steam, menú Home, avisos del mando, colecciones, filtros propios de cada biblioteca y PIN.
+Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, apagado, jugar y desinstalar a través de Steam, menú Home, chat e invitaciones, avisos del mando, colecciones, filtros y orden propios de cada biblioteca, carrito, DLC, música del menú y PIN.
 
-El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios: un círculo junto al botón de orden se llena de azul al completar el juego.
+El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios: al completar un juego sale un aviso con su propia animación y sonido.
 
-Pendiente: animación al cerrar un juego, nombre definitivo del botón Home, icono definitivo de la rareza, más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), carrito propio, juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).
+Pendiente: mods, publicar las versiones en un servidor, animación al cerrar un juego, nombre definitivo del botón Home, icono definitivo de la rareza, más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).

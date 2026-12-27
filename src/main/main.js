@@ -146,6 +146,13 @@ function limpiarTienda(){
   let l = []; try { l = fs.readdirSync(datos(TI)); } catch { return; }
   for (const f of l) try { const q = datos(TI, f); if (Date.now() - fs.statSync(q).mtimeMs > 14 * 864e5) fs.unlinkSync(q); } catch { /* ya no está */ }
 }
+/* La música va con su tamaño y por trozos: si no, el reproductor no sabe cuánto dura ni puede enlazar el final con el principio */
+let musicaB = null;
+function servirMusica(rango){
+  try { musicaB = musicaB || fs.readFileSync(path.join(UI, 'audio/menu.ogg')); } catch { return new Response(null, { status: 404 }); }
+  const t = musicaB.length, m = String(rango || '').match(/^bytes=(\d*)-(\d*)$/), a = m && m[1] ? +m[1] : 0, b = m && m[2] ? Math.min(t - 1, +m[2]) : t - 1; if (a >= t || b < a) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${t}` } });
+  return new Response(musicaB.subarray(a, b + 1), { status: m ? 206 : 200, headers: { 'content-type': 'audio/ogg', 'content-length': String(b - a + 1), 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${a}-${b}/${t}` } : {}) } });
+}
 function atender(req){
   const u = new URL(req.url); if (u.host !== 'launcher') return new Response(null, { status: 404 });
   const p = decodeURIComponent(u.pathname), m = p.match(/^\/arte\/(\d+)\/(portada|banner|cabecera|logo)$/);
@@ -155,6 +162,7 @@ function atender(req){
   const mi = p.match(/^\/mia\/(\d{1,10})\/(banner|cabecera|fondo)$/), de = p.match(/^\/perfil\/(fondo|marco)$/), we = p.match(/^\/we\/(\d{1,3})$/);
   if (mi){ const q = fondos.ruta(mi[1], mi[2]); return q ? archivo(q) : no(); }
   if (p === '/foto') return foto ? new Response(foto.b, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' } }) : no();
+  if (p === '/audio/menu.ogg') return servirMusica(req.headers.get('range'));
   if (p === '/fondo/video') return fondos.servirVideo(req.headers.get('range'));
   if (we){ const q = fondos.deWe(+we[1]); return q && q.im ? archivo(q.im) : no(); }
   if (de){ const v = (api.ficha() || {})[de[1]]; return v ? unaDe('perfil_' + v.replace(/[^\w.]/g, '_'), direccionesComunidad('https://cdn.akamai.steamstatic.com/steamcommunity/public/images/' + v)).then(r => r || no()) : no(); }
@@ -226,7 +234,8 @@ const TIENDAS = {
   buscar: q => typeof q === 'string' && q.trim() ? tienda.texto(q.trim().slice(0, 80)) : [],
   recomendados: () => tienda.recomendados(jugados(), tuyos()),
   juego: id => APPID.test(String(id)) ? tienda.juego(String(id)) : null,
-  deseos: () => tienda.deseos(api.deseos(), api.deseosF()), generos: () => GENEROS
+  deseos: () => tienda.deseos(api.deseos(), api.deseosF()), generos: () => GENEROS,
+  marcas: () => tienda.marcas([...tuyos()].filter(x => APPID.test(x)))
 };
 async function pedirTienda(q, v){ if (!Object.hasOwn(TIENDAS, q)) return { ok: false }; try { return { ok: true, v: await TIENDAS[q](v) }; } catch { return { ok: false }; } }
 

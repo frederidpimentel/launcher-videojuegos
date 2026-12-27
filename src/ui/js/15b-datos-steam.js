@@ -37,7 +37,7 @@ function ponerFicha(id, f){
   if (!f) return;
   const g = GAMES.find(x => x.id===id), anio = (String(f.fecha).match(/\d{4}/) || ['—'])[0];
   INFO[id] = [f.generos.join(' y ') || '—', anio, f.resumen]; FICHA[id] = [f.editor || '—', f.fecha || '—'];
-  CATID[id] = f.cats; GENS[id] = (f.gens || f.generos).filter(Boolean);
+  IDIOMA[id] = f.esp || 0; if (f.lin) LINUX.add(id); CATID[id] = f.cats; GENS[id] = (f.gens || f.generos).filter(Boolean);
   FEATS[id] = CATS.filter(c => c[0].some(k => f.cats.includes(k))).map(c => [c[1], c[2]]);
   FICHA_DEV[id] = limpio(f.dev).toUpperCase(); if (f.tam) TAMF[id] = 'Unos ' + f.tam; if (g){ g.dev = FICHA_DEV[id]; if (g.size==='—' && f.tam) g.size = TAMF[id]; }
 }

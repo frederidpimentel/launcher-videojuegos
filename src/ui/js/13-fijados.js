@@ -70,8 +70,8 @@ window.addEventListener('pointerdown', e => {
   const t = pinMv && !e.button && pinEl(); if (!t || !t.contains(e.target) || e.target.closest('.pa')) return; e.preventDefault(); const r = t.getBoundingClientRect(); arr = {dx:e.clientX-r.left, dy:e.clientY-r.top, x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY, mv:false, t:-1e9};
 }, true);
 window.addEventListener('pointermove', e => { if (!arr) return; arr.x = e.clientX; arr.y = e.clientY; if (!arr.mv && Math.hypot(arr.x-arr.x0, arr.y-arr.y0) > 5){ arr.mv = true; pinEl().classList.add('cogida'); } }, true);
-['pointerup','pointercancel','blur'].forEach(n => window.addEventListener(n, () => {
-  if (!arr) return; const mv = arr.mv, t = pinMv && pinEl(); arr = null; if (!mv || !t) return; soltadoT = performance.now(); t.classList.remove('cogida'); const x = t.style.translate; t.style.translate = ''; if (x && x!=='none' && !reduce()) t.animate([{translate:x},{translate:'0 0'}], {duration:260, easing:'cubic-bezier(.22,.8,.3,1)'});
+['pointerup','pointercancel','blur'].forEach(n => window.addEventListener(n, e => {
+  if (!arr || (n==='blur' && e.target!==window)) return; const mv = arr.mv, t = pinMv && pinEl(); arr = null; if (!mv || !t) return; soltadoT = performance.now(); t.classList.remove('cogida'); const x = t.style.translate; t.style.translate = ''; if (x && x!=='none' && !reduce()) t.animate([{translate:x},{translate:'0 0'}], {duration:260, easing:'cubic-bezier(.22,.8,.3,1)'});
 }, true));
 window.addEventListener('keydown', e => {
   if (!pinMv || e.metaKey || e.ctrlKey || e.altKey) return;
