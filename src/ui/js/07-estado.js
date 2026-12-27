@@ -3,7 +3,7 @@ const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !
 let S = { v:2, filter:'installed', sel:'', toast:'', games:[] };
 const st = (id) => S.games.find(x => x.id === id) || {id, status:'none', progress:0};
 /* ===== Preferencias (Ajustes) ===== */
-const DEF = {intro:true, askp:true, glowbg:true, calm:false, cols:6, h12:false, vol:80, pads:'auto', fondoOsc:'medio', fondoCol:true, autodl:true, autostart:false, enlace:false, sinmando:false};
+const DEF = {intro:true, askp:true, glowbg:true, calm:false, cols:6, h12:false, vol:80, pads:'auto', fondoOsc:'medio', fondoCol:true, autodl:true, autostart:false, enlace:false, sinmando:false, steamEn:'app', musica:true, musVol:40};
 const cfg = k => (S.set && S.set[k]!==undefined) ? S.set[k] : DEF[k];
 function setCfg(k, v){ (S.set = S.set || {})[k] = v; applyCfg(); save(); }
 function applyCfg(){

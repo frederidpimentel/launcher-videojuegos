@@ -125,9 +125,8 @@ function render(){
   }
 
   document.body.classList.toggle('libm', S.filter==='library');
-  if (enCols()){ $('ginfo').hidden = true; $('actions').innerHTML = ''; }
+  if (enCols()) $('actions').innerHTML = '';
   document.querySelector('.info').hidden = S.filter==='library' || !sel.id;
-  $('ginfo').hidden = !sel.id || esCol(sel.id);
   $('dev').textContent = sel.dev;
   $('title').textContent = sel.title;
   $('size').textContent = sel.size;
@@ -195,7 +194,7 @@ function renderOpt(){
   const m = $('optm'), b = document.querySelector('[data-a="optmenu"]');
   if (m){ m.hidden = !S.omenu; cuadrar(m); }
   if (b) b.setAttribute('aria-expanded', !!S.omenu);
-  if (!S.omenu){ const t = optDesde==='tile' && $('row').querySelector('.tile.sel'); optDesde = ''; if (m && b && m.contains(document.activeElement)){ if (t) soltarMarco(); (t || b).focus({preventScroll:true}); } }
+  if (!S.omenu){ const t = optDesde==='tile' && $('row').querySelector('.tile.sel'); optDesde = ''; if (m && b && m.contains(document.activeElement)){ if (t) soltarMarco(240); (t || b).focus({preventScroll:true}); } }
 }
 function select(id){ S.sel = id; S.toast = ''; S.omenu = false; render(); }
 function move(d){
@@ -226,7 +225,7 @@ function opciones(){
   if (S.filter==='library'){ S.lmenu = !S.lmenu; renderLm(); return; }
   if (S.omenu){ S.omenu = false; renderOpt(); return; }
   const enJuego = document.activeElement.classList.contains('tile') || document.activeElement===document.body;
-  if (enJuego) soltarMarco();      /* desde la portada, el marco aparece en los tres puntos sin viajar hasta ellos */
+  if (enJuego) soltarMarco(240);      /* desde la portada, el marco aparece en los tres puntos sin viajar hasta ellos */
   S.omenu = true; renderOpt(); optDesde = enJuego ? 'tile' : '';
   const f = $('optm') && $('optm').querySelector('button:not(:disabled)'); if (f) f.focus({preventScroll:true}); if ($('optm')) $('optm').scrollIntoView({block:'nearest', behavior: reduce() ? 'auto' : 'smooth'});
 }
@@ -272,7 +271,10 @@ $('stb').innerHTML = `<img src="${STEAM_LOGO}" alt="">`;
   im.src = STEAM_LOGO;
 }
 /* Pide algo a Steam; si no responde, se avisa */
-async function pedirSteam(accion, id, msg){ const ok = await window.launcher.steam(accion, id); vtoast(ok ? msg : 'No se pudo abrir Steam. Comprueba que esté instalado.'); return ok; }
+const PAGWEB = new Set(['perfil','carrito','compra','tienda','dlc','comunidad','puntos','discusiones','guias','soporte','chat']);      /* lo que también se puede abrir en el navegador */
+async function pedirSteam(accion, id, msg){
+  const web = cfg('steamEn')==='web' && PAGWEB.has(accion), ok = await window.launcher.steam(accion, id, web); vtoast(!ok ? web ? 'No se pudo abrir el navegador.' : 'No se pudo abrir Steam. Comprueba que esté instalado.' : web ? 'Abriendo en el navegador…' : msg); return ok;
+}
 /* Filtro «Grupo familiar» sin juegos: se explica por qué y se puede arreglar ahí mismo */
 let famVa = false;
 function sinFamilia(){
@@ -297,7 +299,7 @@ function act(a){
   if (S.lmenu){ S.lmenu = false; renderLm(); }
   if (a==='steam'){ openSteam(); return; }
   if (a==='detclose'){ closeDet(); return; }
-  if (a==='dabout'){ if (abCierra) return; S.dmenu = false; S.dorg = false; if (S.dabout){ cerrarDetalles(); return; } S.dabout = true; abT = performance.now(); renderDet(); const b = $('det').querySelector('[data-dn="about"]'); if (b) b.focus({preventScroll:true}); return; }
+  if (a==='dabout'){ if (abCierra) return; S.dmenu = false; S.dorg = false; if (S.dabout==='info'){ cerrarDetalles(); return; } S.dabout = 'info'; abT = performance.now(); renderDet(); const b = $('det').querySelector('[data-dn="about"]'); if (b) b.focus({preventScroll:true}); return; }
   if (a==='dmenu'){ S.dmenu = !S.dmenu; S.dcolv = false; S.dorg = false; renderDet(); if (S.dmenu) enMenu($('det').querySelector('.dinfo2 .optm')); return; }
   if (a==='colquitar'){ const c = (S.cols||{})[S.b1.col] || [], i = c.indexOf(current().id), t = current().title; if (i>=0) c.splice(i, 1); S.keepY = true; render(); S.keepY = false; save(); vtoast(`${t} quitado de «${S.b1.col}».`); enfocarInicio(); return; }
   if (a==='coljuegos'){ elegirJuegos(S.sel.slice(4)); return; }
@@ -319,7 +321,10 @@ function act(a){
     return;
   }
   if (S.dmenu || S.dorg){ S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); }
-  if (a==='dtab'){ const n = +((document.activeElement.dataset.dn||'').slice(3)); pedirSteam(['tienda','dlc','comunidad','puntos','discusiones','guias','soporte'][n], current().id, 'Abriendo en Steam…'); return; }
+  if (a.startsWith('dtab-')){
+    const p = a.slice(5); if (p==='mods'){ vtoast('Los mods todavía no están disponibles.'); return; } if (p!=='dlc'){ pedirSteam(p, current().id, 'Abriendo en Steam…'); return; }
+    if (abCierra) return; if (S.dabout==='dlc'){ cerrarDetalles(); return; } S.dabout = 'dlc'; abT = performance.now(); pedirDlc(current().id); renderDet(); const b = $('det').querySelector('[data-p="dlc"]'); if (b) b.focus({preventScroll:true}); return;
+  }
   if (a==='dfav'){ S.favs = S.favs || {}; const fid = current().id, on = S.favs[fid] = !S.favs[fid]; if (S.det){ SND.play(on ? 'open' : 'close'); sndChg = performance.now(); } renderDet(); save(); return; }
   if (a==='drec1' || a==='drec2' || a==='drec3'){ S.rec = S.rec || {}; S.rec[current().id] = a; renderDet(); save(); return; }
   if (a==='optmenu'){ S.omenu = !S.omenu; renderOpt(); return; }

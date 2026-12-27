@@ -2,9 +2,9 @@
 const PFI = {
   foto:'M4 7.5h3.5l1.5-2.5h6l1.5 2.5H20v11.5H4zM12 9.700a3.3 3.3 0 1 0 0 6.600a3.3 3.3 0 1 0 0-6.600z',
   who:'M9 4.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7zM2.500 19.500a6.500 5.500 0 0 1 13 0M17 7l3 3-3 3M20 10h-5.500', steam:'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4.500 20a7.500 6 0 0 1 15 0', salir:'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9',
-  reposo:'M19.500 14.500A8 8 0 1 1 9.500 4.500a6.500 6.500 0 0 0 10 10z', apagar:'M12 3.500v8M7 6.500a7.500 7.500 0 1 0 10 0'
+  apagar:'M12 3.500v8M7 6.500a7.500 7.500 0 1 0 10 0'
 };
-const PFO = [['who','Cambiar de perfil'],['foto','Cambiar foto de perfil'],['steam','Ver perfil de Steam'],['salir','Volver a la pantalla de inicio'],['reposo','Modo reposo'],['apagar','Apagar el PC']];
+const PFO = [['who','Cambiar de perfil'],['foto','Cambiar foto de perfil'],['steam','Ver perfil de Steam'],['salir','Volver a la pantalla de inicio'],['apagar','Apagar el PC']];
 function renderPerfil(){
   const m = $('profm'), b = $('avatar'), fi = m.contains(document.activeElement) ? document.activeElement.dataset.a : ''; m.hidden = !S.pmenu; b.setAttribute('aria-expanded', !!S.pmenu);
   if (!S.pmenu){ if (fi) b.focus({preventScroll:true}); return; }
@@ -19,17 +19,15 @@ function opcionPerfil(k){
   if (k==='salir'){ if (S.view) leaveView(); setFilter('installed'); bootStart('salir'); return; }
   if (k==='foto'){ if (!APIS.conectada){ vtoast('Conecta tu cuenta en Ajustes › Cuenta para cambiar tu foto.'); $('avatar').focus({preventScroll:true}); return; } openCover('', 'avatar'); return; }
   if (k==='steam'){ if (!APIS.conectada){ vtoast('Conecta tu cuenta en Ajustes › Cuenta para ver tu perfil.'); $('avatar').focus({preventScroll:true}); return; } if (S.view!=='perfil' || S.tro) setView('perfil'); $('avatar').focus({preventScroll:true}); return; }
-  if (k==='reposo' && !bajando().length){ energia('reposo'); $('avatar').focus({preventScroll:true}); return; }
   abrirVentana({tipo:k, volver:'#avatar'});
 }
 function vEnergia(){
-  const l = bajando(), n = l.length===1 ? l[0].title : `${l.length} juegos`, ap = vent.tipo==='apagar';
-  return `<div class="wses"><h2>${ap ? '¿Apagar el PC?' : 'Reposo con descargas'}</h2><p class="wp">${ap ? 'Se cerrarán todos los programas abiertos.' : `Un PC suspendido no puede descargar. Como se está descargando ${n}, se apagará solo la pantalla y el PC se suspenderá cuando termine.`}</p>${ap && l.length ? `<p class="wn mal">Se está descargando ${n}: la descarga se detendrá y seguirá cuando vuelvas a abrir Steam.</p>` : ''}</div>
-    <div class="wb"><button class="btn ${ap ? '' : 'primary'}" data-w="energia">${ap ? 'Apagar' : 'Poner en reposo'}</button><button class="btn ${ap ? 'primary' : ''}" data-w="no">Cancelar</button></div>`;
+  const l = bajando(), n = l.length===1 ? l[0].title : `${l.length} juegos`;
+  return `<div class="wses"><h2>¿Apagar el PC?</h2><p class="wp">Se cerrarán todos los programas abiertos.</p>${l.length ? `<p class="wn mal">Se está descargando ${n}: la descarga se detendrá y seguirá cuando vuelvas a abrir Steam.</p>` : ''}</div>
+    <div class="wb"><button class="btn" data-w="energia">Apagar</button><button class="btn primary" data-w="no">Cancelar</button></div>`;
 }
 async function energia(k){
-  saveNow(); const r = await window.launcher.energia(k).catch(() => ({ok:false}));
-  if (!r.ok) vtoast(k==='apagar' ? 'El sistema no permitió apagar el PC. Puede haber otro programa que lo impida.' : r.modo==='descargando' ? 'No se pudo apagar la pantalla, pero el PC seguirá encendido hasta que termine la descarga.' : 'El sistema no permitió suspender el PC.');
+  saveNow(); const r = await window.launcher.energia(k).catch(() => ({ok:false})); if (!r.ok) vtoast('El sistema no permitió apagar el PC. Puede haber otro programa que lo impida.');
 }
 
 /* ===== Perfil de Steam ===== */

@@ -35,6 +35,7 @@ function panelBody(k){
     + (enlaceE==='listo' ? '' : vrow('Notificaciones de conexión de mandos de Steam','Pueden coincidir con las del launcher. Se desactivan en los ajustes de notificaciones de Steam.', vbtn('avisosteam','Abrir en Steam'))); }
   if (k==='steam'){ const li = enlaceE==='listo', on = cfg('enlace'), aj = {...ajustesS, ...S.ajP}, vul = aj.enable_shader_precache!==false && aj.enable_shader_background_processing===true;
     return `<h2>Steam</h2><p class="lead">${!on ? 'Integración desactivada. Steam muestra sus propias ventanas y notificaciones.' : li ? 'Integración activa.' : ENL[enlaceE] || 'Sin conexión con Steam. Se intentará de nuevo al iniciar un juego.'}</p>`
+    + vrow('Abrir las páginas de Steam en', cfg('steamEn')==='web' ? 'Tienda, carrito, comunidad, perfil y chat se abren en tu navegador. Instalar y abrir juegos necesita siempre la aplicación de Steam.' : STEAM ? 'Tienda, carrito, comunidad, perfil y chat se abren en la aplicación de Steam, que ya está instalada en este equipo.' : 'La aplicación de Steam debe estar instalada y no se ha encontrado en este equipo.', (cfg('steamEn')!=='web' && !STEAM ? vbtn('ponsteam','Instalar Steam') : '') + vseg('steamEn', cfg('steamEn'), [['app','Aplicación'],['web','Navegador']]))
     + vrow('Integrar los diálogos y las notificaciones de Steam','El launcher los muestra con su propio diseño y desactiva las notificaciones de mando de Steam. Al activar esta opción, Steam se reinicia y habilita una interfaz local de depuración: no es accesible desde internet, pero sí desde otros programas instalados en este equipo. Al cerrar el launcher, Steam recupera sus ventanas.', vtog('enlace', on))
     + (on && !li && !ENL[enlaceE] ? vrow('Restablecer la conexión','Es posible que Steam se reinicie.', vbtn('enlazar','Conectar')) : '')
     + (on ? vrow('Procesamiento en segundo plano de los sombreadores Vulkan', li || S.ajP ? 'Steam prepara los sombreadores con antelación y reduce la espera al iniciar los juegos. Corresponde a la opción del mismo nombre en Steam › Descargas.' : 'Disponible con la integración activa.', vtog('vulkan', vul)) : '')
@@ -43,7 +44,7 @@ function panelBody(k){
   if (k==='disk'){ const l = GAMES.filter(g => ['installed','installing'].includes(st(g.id).status)).sort((a,b) => sizeOf(b)-sizeOf(a)), tot = l.reduce((a,g) => a+sizeOf(g), 0), f = n => n.toFixed(1).replace('.',',');
     const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id, txtCancelar(g.id)) : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
     return `<h2>Almacenamiento</h2><p class="lead">${`${f(tot)} GB en juegos` + (DISCO ? ` · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : '')}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : 0}%"></i></div>`
-    + (l.map(it).join('') || '<p class="vempty">No hay juegos instalados.</p>'); }
+    + (l.length ? `<div class="vlist" id="vlist">${l.map(it).join('')}</div>` : '<p class="vempty">No hay juegos instalados.</p>'); }
   return `<h2>Sistema</h2><p class="lead">Opciones del launcher en este PC.</p>`
     + vrow('Abrir al encender el PC','Arranca el launcher al iniciar sesión.', vtog('autostart', cfg('autostart')))
     + vrow('Añadir juegos nuevos solos','Vigila la carpeta steamapps y añade lo que instales.', vtog('autodl', cfg('autodl')))
@@ -51,7 +52,10 @@ function panelBody(k){
     + vrow('Informe de problemas','Copia al portapapeles lo último que anotaron el launcher, Steam y el sistema, incluido lo que pasó antes del último reinicio. No lleva claves, contraseñas ni tu número de cuenta.', vbtn('informe','Copiar'))
     + vrow('Versión','Beta 2', `<span class="vval">${VERSION}</span>`);
 }
-function renderPanel(){ const p = document.querySelector('.vpan'); if (!p) return; const k = p.contains(document.activeElement) ? document.activeElement.dataset.k : null; p.innerHTML = panelBody(S.sec); if (k){ const e = [...p.querySelectorAll('[data-k]')].find(x => x.dataset.k===k) || vfoc(p)[0]; if (e) e.focus({preventScroll:true}); } }
+/* Lista con su propio desplazamiento: se desvanece solo por el lado en el que quedan juegos */
+function vlistF(){ const l = $('vlist'); if (!l) return; l.style.setProperty('--fa', Math.min(56, l.scrollTop)+'px'); l.style.setProperty('--fb', Math.min(56, Math.max(0, l.scrollHeight-l.clientHeight-l.scrollTop))+'px'); }
+document.addEventListener('scroll', e => { if (e.target.id==='vlist') vlistF(); }, true); window.addEventListener('resize', vlistF);
+function renderPanel(){ const p = document.querySelector('.vpan'), ly = $('vlist') ? $('vlist').scrollTop : 0; if (!p) return; const k = p.contains(document.activeElement) ? document.activeElement.dataset.k : null; p.innerHTML = panelBody(S.sec); if ($('vlist')) $('vlist').scrollTop = ly; vlistF(); if (k){ const e = [...p.querySelectorAll('[data-k]')].find(x => x.dataset.k===k) || vfoc(p)[0]; if (e) e.focus({preventScroll:true}); } }
 function setSec(k){ if (S.sec===k) return; S.sec = k; S.rst = false; padTest = false; document.querySelectorAll('.vcol button').forEach(b => b.classList.toggle('on', b.dataset.k===k)); renderPanel(); stackView(document.querySelectorAll('.vpan>*')); }
 
 /* ===== Marco común de Tienda y Ajustes ===== */
@@ -65,8 +69,8 @@ function renderView(anim){
   if (S.view==='settings') v.innerHTML = `<div class="vset"><div class="vcol" data-col="1">${SECS.map(([k,l]) => `<button data-x="sec:${k}" data-k="${k}" class="${S.sec===k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="vpan">${panelBody(S.sec)}</div></div>`;
   else if (S.view==='perfil') v.innerHTML = perfilBody();
   else if (S.sg) v.innerHTML = gameBody(S.sg);
-  else v.innerHTML = `<div class="vbar" data-z="bar"><label class="srch"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" placeholder="Buscar en la tienda" aria-label="Buscar en la tienda" autocomplete="off" value="${escA(S.sq||'')}"></label>${SF.map(([k,l]) => `<button class="vchip${(S.sfil||'home')===k ? ' on' : ''}" data-x="fil:${k}" data-k="f-${k}">${l}</button>`).join('')}<span class="vright"><button class="vchip vic${S.sfil==='wish' ? ' on' : ''}" data-x="fil:wish" data-k="f-wish" aria-label="Lista de deseos" title="Lista de deseos">${STAR(false)}</button><button class="vchip vic" data-x="cart" data-k="f-cart" aria-label="Abrir el carrito en Steam" title="Abrir el carrito en Steam">${CARTSVG}</button></span></div><div id="vbody">${storeBody()}</div>`;
-  viewGlow(); vfades(); if (anim) stackView(S.view==='settings' ? v.querySelectorAll('.vcol button,.vpan>*') : S.view==='perfil' ? v.children : S.sg ? v.querySelectorAll('.vinf>*,.vsec') : v.querySelectorAll('.vbar,.vhero,.vsec,.vres'));
+  else v.innerHTML = `<div class="vbar" data-z="bar"><label class="srch"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" placeholder="Buscar en la tienda" aria-label="Buscar en la tienda" autocomplete="off" value="${escA(S.sq||'')}"></label>${SF.map(([k,l]) => `<button class="vchip${(S.sfil||'home')===k ? ' on' : ''}" data-x="fil:${k}" data-k="f-${k}">${l}</button>`).join('')}<span class="vright"><button class="vchip vic${S.sfil==='wish' ? ' on' : ''}" data-x="fil:wish" data-k="f-wish" aria-label="Lista de deseos" title="Lista de deseos">${STAR(false)}</button><button class="vchip vic${S.sfil==='cart' ? ' on' : ''}" data-x="fil:cart" data-k="f-cart" aria-label="Carrito" title="Carrito">${cartIc()}</button></span></div><div id="vbody">${storeBody()}</div>`;
+  viewGlow(); vfades(); vlistF(); if (anim) stackView(S.view==='settings' ? v.querySelectorAll('.vcol button,.vpan>*') : S.view==='perfil' ? v.children : S.sg ? v.querySelectorAll('.vinf>*,.vsec') : v.querySelectorAll('.vbar,.vhero,.vsec,.vres'));
 }
 function vfade(r){ const m = r.scrollWidth-r.clientWidth; r.style.setProperty('--fl', Math.min(90, r.scrollLeft)+'px'); r.style.setProperty('--fr', Math.min(90, Math.max(0, m-r.scrollLeft))+'px'); }
 function vfades(){ document.querySelectorAll('.vrow').forEach(vfade); }
@@ -76,7 +80,7 @@ function setView(k){
   soltarDet(); if (['settings','perfil'].includes(k) && !['settings','perfil'].includes(S.view)) S.vp = S.view || S.filter;
   if (S.tro){ S.tro = S.tall = S.from = false; troY = 0; renderTro(); }
   S.omenu = false; S.menu = false; S.toast = ''; S.view = k; S.sg = ''; S.sfil = 'home'; S.sq = ''; S.sec = S.sec || 'user'; S.rst = false; padTest = false;
-  window.scrollTo({top:0, behavior:'instant'}); renderView(true);
+  window.scrollTo({top:0, behavior:'instant'}); renderView(true); if (k==='store' && sesionT) pedirCarro();
 }
 function leaveView(){ if (!S.view) return; verCaptura(-1); S.view = ''; S.sg = ''; padTest = false; sc = null; renderView(); }
 function openShop(id, from){ S.sgb = from || S.sgb || ''; S.sg = id; window.scrollTo({top:0, behavior:'instant'}); renderView(true); const b = document.querySelector('[data-k="buy"]'); if (b) b.focus({preventScroll:true}); cr = null; snapT = performance.now()+520; viewGlow(); }
@@ -94,8 +98,8 @@ function viewAct(x, el){
   if (k==='game'){ openShop(v, S.sg ? S.sgb : el.dataset.k); return; }
   if (k==='dot'){ const d = +v-heroI; if (d) heroGo(d); return; }
   if (k==='gen'){ S.sgen = v; pintarTienda(); const b = $('vbody').querySelector(`[data-k="gen-${v}"]`); if (b) b.focus({preventScroll:true}); return; }
-  if (k==='fil'){ if (S.sfil===v && !S.sq) olvidarFallo(); S.sfil = v; S.sq = ''; $('sq').value = ''; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b===el)); $('vbody').innerHTML = storeBody(); vfades(); stackView(document.querySelectorAll('#vbody>.vhero,#vbody>.vsec,#vbody .vgrid>*,#vbody .vcart>*')); return; }
-  if (k==='cart'){ pedirSteam('carrito', undefined, 'Abriendo tu carrito en Steam…'); return; }
+  if (k==='fil'){ if (S.sfil===v && !S.sq) olvidarFallo(); if (v==='cart') pedirCarro(); const foco = !el.closest('.vbar'); S.sfil = v; S.sq = ''; $('sq').value = ''; document.querySelectorAll('.vbar .vchip').forEach(b => b.classList.toggle('on', b.dataset.x==='fil:'+v)); $('vbody').innerHTML = storeBody(); if (foco){ const b = document.querySelector('.vbar .on'); if (b) b.focus({preventScroll:true}); toTop(); } vfades(); stackView(document.querySelectorAll('#vbody>.vhero,#vbody>.vsec,#vbody .vgrid>*,#vbody .vcart>*')); return; }
+  if (accionCarro(k, v)) return;
   if (k==='buy'){ pedirSteam('tienda', S.sg, 'Abriendo la página del juego en Steam…'); return; }
   if (k==='wish'){ cambiarDeseo(S.sg); return; }
   if (k==='ir' || k==='log'){ setFilter('library'); S.sel = v; render(); openDet(); if (k==='log') act('trophies'); return; }
@@ -135,6 +139,7 @@ function viewAct(x, el){
   if (k==='pin' || k==='pincambiar' || k==='pinquitar'){ pedirPin({pin:'crear', pincambiar:'cambiar', pinquitar:'quitar'}[k]); return; }
   if (k==='guia' && enlaceE==='listo'){ const on = guiaE!=='si'; ajustarSteam({controller_guide_button_focus_steam:on}).then(ok => { re(); vtoast(!ok ? 'Steam no aceptó el cambio.' : on ? 'Interfaz superpuesta de Steam activada con el botón Guía.' : 'El botón Guía abre únicamente el menú del launcher.'); }); return; }
   if (k==='guia'){ abrirVentana({tipo:'guia', on:guiaE!=='si', volver:'#view [data-k="guia"]'}); return; }
+  if (k==='ponsteam'){ pedirSteam('instalarSteam', undefined, 'Abriendo la página de descarga de Steam…'); return; }
   if (k==='avisosteam'){ pedirSteam('avisos', undefined, 'Abriendo los ajustes de Steam…'); return; }
   if (k==='rumble'){ const p = padNow(), a = p && p.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', {duration:450, strongMagnitude:.8, weakMagnitude:.6}).catch(() => vtoast('Este mando o navegador no permite la vibración.')); else vtoast(p ? 'Este mando o navegador no permite la vibración.' : 'No detecto ningún mando.'); return; }
   if (k==='stop'){ pedirCancelar(v, `#view [data-k="stop:${v}"],.vcol .on`); return; }
@@ -144,6 +149,7 @@ function viewAct(x, el){
 function vgo(el){
   if (!el) return; el.focus({preventScroll:true}); viewGlow();
   if (el.closest('[data-z="bar"],[data-z="hero"],[data-z="act"],.vcol')) toTop();
+  else if (el.closest('.vlist')){ const l = el.closest('.vlist'), q = el.getBoundingClientRect(), a = l.getBoundingClientRect(); l.scrollTo({top:l.scrollTop + q.top + q.height/2 - a.top - a.height/2, behavior:reduce() ? 'auto' : 'smooth'}); toTop(); }      /* Almacenamiento: solo se mueve la lista */
   else if (S.view==='settings' && document.querySelector('.vpan [data-z]')===el.closest('[data-z]')) toTop();
   else { const b = reduce() ? 'auto' : 'smooth', r = el.closest('.vrow'), q = el.getBoundingClientRect(); if (r) r.scrollTo({left:r.scrollLeft + q.left + q.width/2 - r.clientWidth/2, behavior:b}); window.scrollTo({top:window.scrollY + q.top + q.height/2 - innerHeight/2, behavior:b}); }
 }
@@ -164,6 +170,8 @@ function dpadView(key){
     return;
   }
   const zs = [...v.querySelectorAll('[data-z]')].filter(z => vfoc(z).length), z = ae.closest('[data-z]'), zi = zs.indexOf(z), l = z ? vfoc(z) : [];
+  /* Carrito: la lista a un lado y el total al otro */
+  if (h && ae.closest('.crc')){ const lado = ae.closest('.crs'); if (h>0 && !lado && (ae.matches('.vchip') || !z.querySelector('.vchip'))){ vgo(v.querySelector('.crs .btn')); return; } if (h<0 && lado){ const f = vfoc(v.querySelector('.crl')).filter(e => e.matches('.vchip')); vgo(f.reduce((b,e) => Math.abs(e.getBoundingClientRect().top-a.top) < Math.abs(b.getBoundingClientRect().top-a.top) ? e : b, f[0])); return; } }
   if (h){
     if (z && z.dataset.z==='hero'){ heroGo(h); return; }
     const s = l.filter(e => { const r = e.getBoundingClientRect(); return Math.abs(r.top+r.height/2-a.top-a.height/2) < 24; }), t = s[s.indexOf(ae)+h];

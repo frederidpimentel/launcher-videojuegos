@@ -33,15 +33,16 @@ function ayudaA(){
     if (a==='play') return txtJugar(current().id);
     if (a==='pin') return (S.pins||[]).includes(current().id) ? 'Desfijar' : 'Fijar';
     if (a==='dfav') return (S.favs||{})[current().id] ? 'Quitar de favoritos' : 'Añadir a favoritos';
-    if (a==='dabout') return S.dabout ? 'Ocultar detalles' : 'Ver detalles';
+    if (a==='dabout') return S.dabout==='info' ? 'Ocultar detalles' : 'Ver detalles'; if (a==='dtab-dlc') return S.dabout==='dlc' ? 'Ocultar DLC' : 'Ver DLC'; if (a==='dtab-mods') return 'Mods'; if (a.startsWith('dtab-')) return cfg('steamEn')==='web' ? 'Abrir en el navegador' : 'Abrir en Steam';
     return AYA[a] || ALAP[a] || ALAP[a.slice(0,4)] || corto();
   }
+  if (d.dlc) return d.dlc.startsWith('carro') ? (e.getAttribute('aria-pressed')==='true' ? 'Quitar del carrito' : 'Añadir al carrito') : corto(); if (e.classList.contains('dlk')) return '';
   if (d.g) return 'Ver juego'; if (d.c!==undefined) return on ? 'Quitar' : 'Añadir'; if (d.fo) return d.fo[0]==='s' ? 'Ordenar' : d.fo[0]==='r' ? 'Invertir orden' : d.fo[0]==='c' ? (on ? 'Desmarcar' : 'Marcar') : d.fo==='x' ? 'Quitar filtros' : 'Filtrar'; if (d.ts) return 'Ordenar';
   if (d.n) return e.classList.contains('rd') ? '' : 'Marcar como leído'; if (d.nc) return 'Cancelar descarga'; if (d.fr) return 'Abrir chat'; if (d.img || d.we) return d.we ? 'Usar este vídeo' : 'Usar esta imagen';
   if (d.w){ const k = d.w.split(':')[0]; return k==='esc' || k==='menu' ? (on ? 'Desmarcar' : 'Marcar') : k==='en' ? 'Elegir unidad' : corto(); }
   if (d.x){
     const j = d.x.indexOf(':'), k = j<0 ? d.x : d.x.slice(0,j), v = j<0 ? '' : d.x.slice(j+1);
-    if (k==='fil') return v==='wish' ? 'Ver lista de deseos' : 'Filtrar'; if (k==='wish') return wish(S.sg) ? 'Quitar de deseos' : 'Añadir a deseos'; if (k==='tog') return on ? 'Desactivar' : 'Activar';
+    if (k==='fil') return v==='wish' ? 'Ver lista de deseos' : v==='cart' ? 'Ver carrito' : e.closest('.vbar') ? 'Filtrar' : corto(); if (k==='cadd') return enCarro(S.sg) ? 'Quitar del carrito' : 'Añadir al carrito'; if (k==='compra') return 'Finalizar compra'; if (k==='cq') return 'Eliminar'; if (k==='wish') return wish(S.sg) ? 'Quitar de deseos' : 'Añadir a deseos'; if (k==='tog') return on ? 'Desactivar' : 'Activar';
     if (k==='vol') return v[0]==='-' ? 'Bajar volumen' : 'Subir volumen'; if (k==='stop') return enCancelacion(v) ? '' : 'Cancelar descarga'; if (k==='sec') return ''; if (k==='padtest') return padTest ? 'Terminar' : 'Empezar'; if (k==='fondo') return S.fondo ? 'Cambiar' : 'Elegir';
     return AYX[k] || corto();
   }

@@ -42,7 +42,7 @@ test('descripciones: ningún logro se queda sin ella si está en alguna parte', 
 });
 test('lista de deseos: un cambio propio no se pierde si Steam todavía devuelve la lista anterior', async () => {
   const { s, api } = await montar(); api.usar(CLAVE, YO); await api.sincronizar(); assert.deepEqual(api.deseos(), ['205', '101']);
-  api.ponerDeseo('7', true); api.ponerDeseo('101', false); await api.sincronizar(); assert.deepEqual(api.deseos(), ['7', '205']); api.ponerDeseo('7', false); assert.deepEqual(api.deseos(), ['205']); s.cerrar();
+  api.ponerDeseo('7', true); api.ponerDeseo('101', false); await api.sincronizar(); assert.deepEqual(api.deseos(), ['205', '7'], 'lo nuevo va al final'); api.ponerDeseo('7', false); assert.deepEqual(api.deseos(), ['205']); s.cerrar();
 });
 
 test('imágenes de logros: varias direcciones, nombres sueltos y nada de fuera de Steam', () => {

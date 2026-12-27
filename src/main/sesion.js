@@ -69,6 +69,29 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
     }
     return { ok: false, error: fallo || 'red' };
   }
+  /* Pide algo a la API de Steam en nombre de la cuenta de la sesión. La credencial no se guarda ni sale de aquí, tampoco en los errores */
+  async function llamar(metodo, q = {}, post = false){
+    if (!await activa()) return { ok: false, error: 'sesion' };
+    let fallo = { ok: false, error: 'red' };
+    for (const dar of CREDENCIALES){
+      let t = ''; try { t = await dar(); } catch { /* la siguiente */ } if (!t) continue;
+      const x = new URL(`https://api.steampowered.com/${metodo}/v1/`), cuerpo = JSON.stringify(q); x.searchParams.set('access_token', t); if (!post) x.searchParams.set('input_json', cuerpo);
+      try {
+        const r = await ses.fetch(real(x.toString()), { ...conSesion(), ...(post ? { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body: new URLSearchParams({ input_json: cuerpo }).toString() } : {}) }), e = +(r.headers.get('x-eresult') || 1);
+        if (r.status === 401 || r.status === 403){ fallo = { ok: false, error: 'sesion', codigo: String(r.status) }; continue; } if (!r.ok || e !== 1){ fallo = { ok: false, error: r.status >= 500 ? 'red' : 'rechazo', codigo: `${r.status}/${e}` }; if (e === 15 || e === 5) continue; return fallo; }
+        return { ok: true, v: (await r.json()).response || {} };
+      } catch { fallo = { ok: false, error: 'red' }; }
+    }
+    return fallo;
+  }
+  /* País de la tienda, para que los precios sean los de la cuenta */
+  async function pais(){ const c = await galleta('steamCountry').catch(() => null), m = c && decodeURIComponent(c.value).match(/^([A-Z]{2})\b/); return m ? m[1] : 'US'; }
+  /* Todo lo que tiene la cuenta, DLC incluidos, como lo lee la web de la tienda para marcar «En la biblioteca». null: no se sabe */
+  let mias = null, miasT = 0;
+  async function propias(forzar = false){
+    if (!forzar && mias && Date.now() - miasT < 5 * 6e4) return mias; if (!await activa()) return null;
+    try { const j = await (await ses.fetch(real(`${TIENDA}dynamicstore/userdata/?v=${Date.now()}`), { ...conSesion(), cache: 'no-store' })).json(), l = (j.rgOwnedApps || []).map(String); if (!l.length) return null; mias = new Set(l); miasT = Date.now(); return mias; } catch { return null; }
+  }
   /* Guarda el orden de la lista de deseos, como al arrastrar un juego en la web de Steam. ids: del primero al último */
   async function ordenar(ids){
     const s = await activa(); if (!s) return { ok: false, error: 'sesion' }; await sessionid();
@@ -95,7 +118,7 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
     let j = null; try { j = await r.json(); } catch { /* Steam respondió con una página: la sesión no vale */ return { ok: false, error: r.ok ? 'sesion' : 'rechazo' }; }
     if (!j || !j.success) return { ok: false, error: 'rechazo', texto: String((j && j.message) || '').replace(/<[^>]*>/g, ' ').slice(0, 200) }; const u = String((j.images || {}).full || (j.images || {})['0'] || ''), m = (String(j.hash || '') + ' ' + u).match(/[0-9a-f]{40}/); return { ok: true, foto: m ? m[0] : '' };
   }
-  async function salir(){ await ses.clearStorageData(); await ses.cookies.flushStore(); }
-  return { leer, activa, entrar, deseo, familia, ordenar, avatar, salir };
+  async function salir(){ mias = null; await ses.clearStorageData(); await ses.cookies.flushStore(); }
+  return { leer, activa, entrar, deseo, familia, ordenar, avatar, salir, llamar, pais, propias };
 }
 module.exports = { crearSesion };

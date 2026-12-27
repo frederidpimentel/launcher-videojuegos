@@ -4,7 +4,7 @@
    viaja pegado al desplazamiento y solo suaviza el salto entre juegos; su retraso máximo está limitado. */
 let snapT = 0, hvs = [];
 /* Al cambiar de pantalla el marco aparece ya colocado en su nuevo sitio, sin cruzar la ventana */
-function soltarMarco(){ cr = null; snapT = performance.now()+320; if (!reduce()) $('cur').animate([{opacity:0},{opacity:0, offset:.5},{opacity:1}], {duration:420, fill:'backwards'}); }
+function soltarMarco(ms = 420){ cr = null; snapT = performance.now()+ms*.76; if (!reduce()) $('cur').animate([{opacity:0},{opacity:0, offset:.5},{opacity:1}], {duration:ms, fill:'backwards'}); }
 let navT = -1e9; document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.top .nav button:not(.stb)')) navT = performance.now(); }, true);
 let sndFk = null, sndLv = null, sndChg = 0, calla = 0;
 /* Lo próximo que haga el selector no suena. Se cuenta en fotogramas porque, con un juego delante, la interfaz está parada */
@@ -39,6 +39,7 @@ function bordesRejilla(row, rr){
   row.style.setProperty('--va', Math.max(0, -rr.top)+'px'); row.style.setProperty('--vb', (h-rr.top)+'px'); row.style.setProperty('--fa', (rr.top < f ? a : 0)+'px'); row.style.setProperty('--fb', b+'px');
 }
 function chase(t){
+  if (S.home){ lastT = t; requestAnimationFrame(chase); return; }      /* con el menú Home abierto, el selector, la portada y la luz se quedan como estaban */
   navInd(); luz();
   const c = $('cur'), row = $('row'), tile = row.querySelector('.tile.sel');
   const dt = Math.min(t-lastT, 50)/1000, fast = reduce();
@@ -61,14 +62,14 @@ function chase(t){
   /* El marco sigue al elemento enfocado con el teclado o el mando; si no hay ninguno, al juego seleccionado */
   const af = document.activeElement, own = menuOwner(), ae = own || af;
   let ft = null, fmode = 'row';
-  const gen = S.home ? false : !!own || (ae && ae!==document.body && ae.matches && ae.matches('button,input,[tabindex]') && !ae.classList.contains('tile')
+  const gen = !!own || (ae && ae!==document.body && ae.matches && ae.matches('button,input,[tabindex]') && !ae.classList.contains('tile')
     && !ae.closest('.optm,.sortm,.notifm,.cmodal,.boot') && (!ae.closest('.tro') || !!ae.closest('.tsw')) && ae.offsetParent!==null);
   { const nh = [own, af].filter((x,i,l) => x && x.matches && x.matches('button:not(.tile)') && l.indexOf(x)===i);
     hvs.forEach(x => { if (!nh.includes(x)) x.classList.remove('hv'); }); nh.forEach(x => { if (!x.classList.contains('hv')) x.classList.add('hv'); }); hvs = nh; }
   if (gen){ ft = ae.closest('.srch') || ae.querySelector('.fimg') || ae; fmode = 'vp'; }
-  else if (tile && !S.det && !S.tro && !S.view && !S.home) ft = tile;
+  else if (tile && !S.det && !S.tro && !S.view) ft = tile;
   /* Listas de logros: el marco es uno solo y pasa de fila en fila. Mientras la lista se desplaza se queda dentro de ella, sin perderse por el borde */
-  let fila = null; const tl = S.tro && !S.home && !own && af && af.id==='tscr' && document.getElementById('tl');
+  let fila = null; const tl = S.tro && !own && af && af.id==='tscr' && document.getElementById('tl');
   if (tl){ const f = tl.querySelector('.trow.on'); if (f){ const a = tl.getBoundingClientRect(), b = f.getBoundingClientRect(), fuera = Math.max(a.top-b.top, b.bottom-a.bottom); if (b.height && (tl._y!==undefined || fuera < b.height/2)){ ft = f; fmode = 'vp'; fila = {left:b.left, width:b.width, height:b.height, top:Math.max(a.top+2, Math.min(a.bottom-b.height-2, b.top))}; } } }
   document.documentElement.classList.toggle('fr', !!ft);
   $('cur').classList.toggle('fila', !!fila); $('cur').classList.toggle('thin', !!ft && ft.matches('.dgi'));   /* borde fino en la lista de Biblioteca 2 */

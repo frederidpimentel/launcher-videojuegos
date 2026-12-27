@@ -8,7 +8,7 @@ const HI = {
 const hic = k => k==='mando' ? `<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="${DPAD}"/></svg>` : `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${HI[k]}"/></svg>`;
 let homeP = '', homeA = null, homeS = false,      /* homeS: el menú está encima del juego */
    volu = null, mandosL = [];
-const barraHome = () => [['menu', enJuego || S.view || S.det || S.tro || S.filter!=='installed' ? 'Menú principal' : 'Inicio'], ...(enJuego ? [['cerrar','Cerrar el juego']] : []), ['avisos','Notificaciones'], ['amigos','Amigos'], ['sonido','Sonido'], ['mando','Mando'], ['ajustes','Ajustes'], ['energia','Energía']];
+const barraHome = () => [['menu', enJuego || S.view || S.det || S.tro || S.filter!=='installed' ? 'Menú principal' : 'Inicio'], ...(enJuego ? [['cerrar','Cerrar el juego']] : []), ['avisos','Notificaciones'], ['amigos','Amigos'], ['sonido','Sonido'], ['mando','Mando'], ['ajustes','Ajustes'], ['energia','Apagar']];
 /* Batería: tres rayas, verdes, naranjas o roja según lo que quede */
 const pila = b => !b ? '' : `<svg class="pila n${b.n}" role="img" aria-label="Batería: ${b.pc!==null ? b.pc+' %' : ['agotada','baja','media','alta'][b.n]}" width="38" height="20" viewBox="0 0 38 20"><rect x="1" y="1" width="32" height="18" rx="4.5" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M36 7v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>${[0,1,2].slice(0, b.n).map(i => `<rect class="ry" x="${5+i*8.8}" y="4.8" width="6.4" height="10.4" rx="1.8"/>`).join('')}</svg>`;
 function tarjetas(){
@@ -25,7 +25,6 @@ function panelHome(){
   if (homeP==='amigos') return t('Amigos', FRIENDS.filter(f => f.s!=='off').slice(0,7).map(f => `<button class="ni ${f.s==='p' ? 'fplay' : ''}" data-h="amigo:${f.id}"><span class="fa" style="background:${f.c};--fs:${f.s==='p' ? '#4ade80' : '#66c0f4'}">${f.img ? `<img src="${f.img}" alt="">` : f.n[0]}</span><div><b>${f.n}</b><span>${f.s==='p' ? 'Jugando a '+f.gn : 'En línea'}</span></div></button>`).join('') || `<p>${APIS.conectada ? 'Ahora no hay nadie en línea.' : 'Conecta tu cuenta en Ajustes › Cuenta.'}</p>`);
   if (homeP==='sonido') return t('Sonido', !volu ? '<p>No se puede leer el volumen del sistema.</p>' : `<button class="hmv ${volu.mudo ? 'mudo' : ''}" data-h="mudo" role="slider" aria-label="Volumen" aria-valuenow="${volu.v}"><span>${volu.mudo ? 'Silenciado' : 'Volumen'}</span><b>${volu.v} %</b><i class="vlev"><i style="width:${Math.min(100, volu.v)}%"></i></i></button><p class="hmn">${pista(['←','→'],['dh'],'Subir o bajar')} ${pista(['Enter'],['a'], volu.mudo ? 'Activar' : 'Silenciar')}</p>`);
   if (homeP==='mando') return t('Mando', (mandosL.map(m => `<div class="hmm">${hic('mando')}<b>${escA(m.nombre)}</b>${m.bat ? `<span>${m.bat.carga ? 'Cargando · ' : ''}${m.bat.pc!==null ? m.bat.pc+' %' : ''}</span>${pila(m.bat)}` : '<span>Sin datos de batería</span>'}</div>`).join('') || '<p>No hay ningún mando conectado.</p>') + '<button class="btn" data-h="ajmando">Ajustes del mando</button>');
-  if (homeP==='energia') return t('Energía', '<button class="btn" data-h="reposo">Modo reposo</button><button class="btn" data-h="apagar">Apagar el PC</button>');
   if (homeP==='apagar') return t('¿Apagar el PC?', `<p>${enJuego ? 'Hay un juego abierto: se perderá lo que no hayas guardado.' : 'Se cerrarán todos los programas abiertos.'}</p><button class="btn" data-h="atras">Cancelar</button><button class="btn" data-h="apagarsi">Apagar</button>`);
   if (homeP==='cerrar') return t(`¿Cerrar ${(GAMES.find(x => x.id===enJuego) || NULO).title}?`, '<p>Se perderá lo que no hayas guardado.</p><button class="btn" data-h="atras">Cancelar</button><button class="btn" data-h="cerrarsi">Cerrar el juego</button>');
   return '';
@@ -61,25 +60,25 @@ function cerrarHome(){
   const e = $('home'); if (!e) return; SND.play('close'); sndChg = performance.now(); if (homeS){ quitarHome(); window.launcher.sobre('cierra'); return; } if (enJuego && lanz){ volverAlJuego(); return; }
   if (reduce()){ quitarHome(); return; } const c = e.cloneNode(true); c.removeAttribute('id'); c.inert = true; quitarHome(); document.body.appendChild(c); c.animate([{opacity:1},{opacity:0}], {duration:180, fill:'forwards'}).onfinish = () => c.remove();
 }
-const atrasHome = () => { if (homeP){ const k = homeP==='apagar' ? 'energia' : homeP; homeP = homeP==='apagar' ? 'energia' : ''; SND.play('back'); pintarHome(homeP ? 'apagar' : k); } else cerrarHome(); };
+const atrasHome = () => { if (homeP){ const k = homeP==='apagar' ? 'energia' : homeP; homeP = ''; SND.play('back'); pintarHome(k); } else cerrarHome(); };
 /* Salir del menú hacia una parte del launcher; el juego, si hay, sigue abierto detrás. negro: se deja puesto el fondo negro del juego */
-function irDesdeHome(f, negro){ const s = homeS; navT = performance.now(); quitarHome(); if (lanz && !negro) soltarLanzamiento(); if (enJuego) verVolver = enJuego; repintar(); callarFoco(); f(); if (s) window.launcher.sobre('ir'); }
+function irDesdeHome(f, negro){ const s = homeS; navT = performance.now(); quitarHome(); if (lanz && !negro) soltarLanzamiento(); if (enJuego) verVolver = enJuego; repintar(); callarFoco(); f(); cr = null; snapT = performance.now()+320; if (s) window.launcher.sobre('ir'); }
 async function ponerVol(v){ volu = await window.launcher.volumen(v).catch(() => null); if (S.home && homeP==='sonido') pintarHome('mudo'); }
 async function hacerHome(x){
   const i = x.indexOf(':'), k = i<0 ? x : x.slice(0,i), v = i<0 ? '' : x.slice(i+1);
   if (k==='volver'){ if (homeS) cerrarHome(); else volverAlJuego(); return; }
-  if (k==='menu'){ irDesdeHome(() => { setFilter('installed'); if (enJuego && S.sel!==enJuego) select(enJuego); enfocarInicio(); }); return; }
+  if (k==='menu'){ irDesdeHome(() => { setFilter('installed'); if (enJuego && S.sel!==enJuego) select(enJuego); const b = enJuego && document.querySelector('#actions [data-a="play"]'); if (b) b.focus({preventScroll:true}); else enfocarInicio(); }); return; }      /* con un juego abierto, el selector espera en «Volver al juego» */
   if (k==='logros'){ const id = enJuego; irDesdeHome(() => { setFilter('installed'); S.sel = id; render(); act('trophies'); }); return; }
   if (k==='baja'){ irDesdeHome(() => { setFilter('installed'); select(v); enfocarInicio(); }); return; }
   if (k==='ajustes' || k==='ajmando'){ irDesdeHome(() => { S.sec = k==='ajmando' ? 'pad' : 'user'; if (S.view==='settings') renderView(true); else setView('settings'); vgo(document.querySelector('.vcol .on')); }); return; }
   if (k==='aviso'){ S.nread = [...new Set([...(S.nread||[]), v])]; renderNotif(); save(); pintarHome(); return; }
   if (k==='amigo'){ irDesdeHome(() => pedirSteam('chat', v, 'Abriendo el chat en Steam…')); return; }
   if (k==='mudo'){ ponerVol('mudo'); return; }
-  if (k==='reposo'){ cerrarHome(); energia('reposo'); return; }
   if (k==='apagarsi'){ if (homeS) irDesdeHome(() => energia('apagar')); else energia('apagar'); return; }
   if (k==='cerrarsi'){ if (homeS){ irDesdeHome(cerrarJuego, true); return; } homeP = ''; pintarHome('cerrar'); cerrarJuego(); return; }
   if (k==='atras'){ atrasHome(); return; }
   if (k==='sonido' && homeP!==k) volu = await window.launcher.volumen().catch(() => null);
+  if (k==='energia'){ homeP = homeP==='apagar' ? '' : 'apagar'; pintarHome(homeP ? '-' : k); return; }
   if (k==='amigos') window.launcher.amigos(); homeP = homeP===k ? '' : k; if (S.home) pintarHome(homeP ? '-' : k);
 }
 function navHome(key){
@@ -138,7 +137,19 @@ window.addEventListener('gamepadconnected', e => { if (performance.now()-arranqu
 let guiaE = '';
 function leerGuia(){ if (ajustesS){ ofrecerGuia(); return; } window.launcher.guia().then(v => { const c = guiaE!==v; guiaE = v; ofrecerGuia(); if (c && S.view==='settings' && S.sec==='pad' && !padTest) renderPanel(); }).catch(() => {}); }
 /* Con un mando conectado y ese menú activo, se propone quitarlo una sola vez, al entrar */
-function ofrecerGuia(){ if (ofrecerPrep()) return; if (cfg('enlace') || guiaE!=='si' || !mandosL.length || boot || S.guiaP || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo) return; S.guiaP = 1; save(); abrirVentana({tipo:'guia', on:false, primera:true, volver:'#row .tile.sel'}); }
+function ofrecerGuia(){ if (ofrecerSteamEn() || ofrecerPrep()) return; if (cfg('enlace') || guiaE!=='si' || !mandosL.length || boot || S.guiaP || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo) return; S.guiaP = 1; save(); abrirVentana({tipo:'guia', on:false, primera:true, volver:'#row .tile.sel'}); }
+/* Una sola vez, al entrar: dónde se abren las páginas de Steam. Se puede cambiar después en Ajustes › Steam */
+function ofrecerSteamEn(){
+  if (S.steamP || boot || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo) return false;
+  abrirVentana({tipo:'steamen', en:cfg('steamEn'), volver:'#row .tile.sel,#row .vacio button', alSalir:() => { S.steamP = 1; save(); ofrecerGuia(); }}); return true;
+}
+VENTANAS.steamen = () => { const o = (k, t, d) => `<button class="wd wop ${vent.en===k ? 'on' : ''}" role="radio" aria-checked="${vent.en===k}" data-w="sten:${k}" ${vent.en===k ? 'data-foco' : ''}><span><b>${t}</b></span><em>${d}</em></button>`;
+  return `<div class="wses"><h2>¿Dónde quieres abrir Steam?</h2><p class="wp">Se usará para la tienda, el pago del carrito, la comunidad, los perfiles y el chat. Puedes cambiarlo cuando quieras en Ajustes › Steam.</p></div>
+    <div class="wds" role="radiogroup" aria-label="Dónde abrir Steam">${o('app','Aplicación de Steam', STEAM ? 'Debe estar instalada. En este equipo ya lo está.' : 'Debe estar instalada y no se ha encontrado en este equipo.')}${o('web','Navegador','Se abrirá en tu navegador predeterminado, con la sesión que tengas iniciada allí.')}</div>
+    <p class="wn">Para instalar y abrir juegos, la aplicación de Steam es necesaria en los dos casos.</p>
+    <div class="wb"><button class="btn primary" data-w="stenok">Aceptar</button>${STEAM ? '' : '<button class="btn" data-w="steninst">Instalar Steam</button>'}</div>`; };
+document.addEventListener('click', e => { const b = vent && vent.tipo==='steamen' && e.target.closest && e.target.closest('#cmodal [data-w]'); if (!b) return; const [k, v] = b.dataset.w.split(':'); if (k==='no') return; e.stopImmediatePropagation(); SND.play('ok');
+  if (k==='sten'){ vent.en = v; pintarVentana(); } else if (k==='steninst') pedirSteam('instalarSteam', undefined, 'Abriendo la página de descarga de Steam…'); else { setCfg('steamEn', vent.en); S.steamP = 1; save(); cerrarVentana(); setTimeout(ofrecerGuia, 500); } }, true);
 VENTANAS.guia = () => `<div class="wses"><h2>${vent.primera ? 'Botón Guía exclusivo del launcher' : `${vent.on ? 'Activar' : 'Desactivar'} la interfaz de Steam`}</h2><p class="wp">${vent.on ? 'El botón central del mando volverá a abrir también el menú de Steam.' : 'El botón central del mando dejará de abrir el menú de Steam y solo abrirá el del launcher. El resto de Steam sigue igual.'}</p><p class="wp">Steam se cerrará un momento y volverá a abrirse en segundo plano. El launcher cambia una sola línea de su configuración y guarda antes una copia.${vent.primera ? ' Podrás cambiarlo en Ajustes › Mando.' : ''}</p><p class="wn mal">${vent.error || ''}</p></div><div class="wb"><button class="btn primary" data-w="guiasi" ${vent.va ? 'disabled' : ''}>${vent.va ? 'Un momento…' : vent.on ? 'Activar' : 'Desactivar'}</button><button class="btn" data-w="no">${vent.primera ? 'Ahora no' : 'Cancelar'}</button></div>`;
 document.addEventListener('click', async e => {
   const b = vent && vent.tipo==='guia' && e.target.closest && e.target.closest('#cmodal [data-w="guiasi"]'); if (!b) return; const v = vent; v.va = true; v.error = ''; pintarVentana();

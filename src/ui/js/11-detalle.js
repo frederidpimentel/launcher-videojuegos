@@ -1,7 +1,7 @@
 /* Pantalla de detalle de un juego de la Biblioteca, al estilo de Steam */
 function dachv(id){ return achOf(id); }
 const escA = t => String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-const DTABS = ['Página de la tienda','DLC','Centro de la comunidad','Tienda de puntos','Discusiones','Guías','Soporte'];
+const DTABS = [['tienda','Página de la tienda'],['dlc','DLC'],['mods','Mods'],['comunidad','Centro de la comunidad'],['puntos','Tienda de puntos'],['discusiones','Discusiones'],['guias','Guías'],['soporte','Soporte']];
 function renderDet(){
   try{ renderDet0(); }catch(err){ console.error(err); S.det = false; S.dmenu = false; const d = $('det'); if (d) d.hidden = true; document.documentElement.classList.remove('det-on'); }
 }
@@ -79,10 +79,11 @@ function renderDet0(){
   + `<div class="dinfo2"><div class="meta"><span>Tienda: <b>${srcOf(g)}</b></span><span>Tamaño: <b>${g.size}</b></span><span>Última sesión: <b>${g.last}</b></span><span>Tiempo de juego: <b>${g.hours}</b></span></div>`
   + `<div class="actions">${play}<button class="btn" data-dn="logrosb" data-a="trophies">Logros</button>`
   + `<button class="btn round dfav ${fav ? 'on' : ''}" data-dn="fav" data-a="dfav" aria-pressed="${fav}" aria-label="Favorito">${heart}</button>`
-  + `<button class="btn round" data-dn="about" data-a="dabout" aria-pressed="${!!S.dabout && !abCierra}" aria-controls="dabout" aria-label="Detalles del juego" title="Detalles del juego">${INFOSVG}</button>`
+  + `<button class="btn round" data-dn="about" data-a="dabout" aria-pressed="${S.dabout==='info' && !abCierra}" aria-controls="dabout" aria-label="Detalles del juego" title="Detalles del juego">${INFOSVG}</button>`
   + `<div class="optw"><button class="btn round" data-dn="gear" data-a="dmenu" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="${!!S.dmenu}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>${menu}</div></div></div>`
-  + (S.dabout ? aboutCard(g) : '')
-  + `<div class="dchips">${DTABS.map((l,i) => `<button class="dchip" data-dn="tab${i}" data-a="dtab">${l}</button>`).join('')}</div>`
+  + (S.dabout==='info' ? aboutCard(g) : '')
+  + `<div class="dchips">${DTABS.map(([k,l]) => `<button class="dchip" data-dn="tab-${k}" data-p="${k}" data-a="dtab-${k}" ${k==='dlc' ? `aria-pressed="${S.dabout==='dlc' && !abCierra}" aria-controls="dabout"` : ''}>${l}</button>`).join('')}</div>`
+  + (S.dabout==='dlc' ? dlcCard(g) : '')
   + `<div class="dnote" role="status">${S.dtoast || S.toast || ''}</div>`
   + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard" tabindex="0" data-dn="act"><h3>Actividad reciente</h3><div class="dact"><div><p class="dsub">Tu partida</p><div class="dsi"><i></i><div><b>Sesión de juego</b><span>Última sesión: ${g.last}</span></div></div><div class="dsi"><i></i><div><b>Tiempo total</b><span>${g.hours} en tu cuenta</span></div></div></div>${ultimosLogros(g.id)}</div></div></div>`
   + columnaReal(g, u, t, pct) + '</div></div>';
@@ -130,7 +131,7 @@ function desplegar(e, cerrar){
 }
 function cerrarDetalles(){
   const e = $('det').querySelector('.dabout'), fin = () => { abCierra = false; S.dabout = false; if (!S.det) return; renderDet(); }; if (!e || reduce()){ fin(); return; }
-  abCierra = true; { const b = $('det').querySelector('[data-dn="about"]'); if (b) b.setAttribute('aria-pressed', 'false'); } desplegar(e, true); setTimeout(fin, 300);
+  abCierra = true; $('det').querySelectorAll('[aria-controls="dabout"]').forEach(b => b.setAttribute('aria-pressed', 'false')); desplegar(e, true); setTimeout(fin, 300);
 }
 /* Al ir a otra sección desde la ficha (por ejemplo, desde sus logros) la ficha se cierra del todo: antes seguía debajo y volvía a aparecer */
 function soltarDet(){

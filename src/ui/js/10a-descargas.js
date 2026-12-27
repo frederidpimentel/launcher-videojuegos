@@ -25,7 +25,7 @@ function pintarDescargas(){
 
 /* ===== Ventanas propias (instalar, iniciar sesión). Comparten sitio y manejo con la de cambiar portada ===== */
 let vent = null;   /* {tipo, id, volver, …} */
-const VENTANAS = {pin:() => vPin(), instalar:() => vInstalar(), sesion:() => vSesion(), cancelar:() => vCancelar(), apagar:() => vEnergia(), reposo:() => vEnergia()};
+const VENTANAS = {pin:() => vPin(), instalar:() => vInstalar(), sesion:() => vSesion(), cancelar:() => vCancelar(), apagar:() => vEnergia()};
 function abrirVentana(v){ vent = v; S.cmodal = true; S.nmenu = false; renderNotif(); pintarVentana(); const f = $('cmodal').querySelector('[data-foco]') || $('cmodal').querySelector('.btn.primary:not(:disabled)') || $('cmodal').querySelector('.btn'); if (f) f.focus({preventScroll:true}); }
 function cerrarVentana(){
   const v = vent; vent = null; S.cmodal = false; const m = $('cmodal'); m.hidden = true; m.innerHTML = '';
@@ -117,7 +117,7 @@ function avisosDescarga(juegos, datos, callado){
 /* ===== Lista de deseos: se cambia en Steam con la sesión de la tienda ===== */
 let sesionT = false, deseando = false;
 function vSesion(){
-  return `<div class="wses"><h2>Inicia sesión en Steam</h2><p class="wp">${vent.motivo==='familia' ? 'La clave de la API no da acceso a los juegos de tu grupo familiar: Steam los entrega solo con la sesión de tu cuenta.' : 'Tu clave de la API solo permite leer. Para cambiar tu lista de deseos, Steam pide la sesión de tu cuenta.'}</p><p class="wp">Se abrirá la página oficial de Steam en una ventana aparte; puedes entrar con el código QR de la app móvil. El launcher no lee ni guarda tu contraseña, y puedes cerrar esta sesión cuando quieras en Ajustes › Cuenta.</p><p class="wn mal">${vent.error || ''}</p></div>
+  return `<div class="wses"><h2>Inicia sesión en Steam</h2><p class="wp">${vent.motivo==='carrito' ? 'Tu clave de la API solo permite leer. Para usar tu carrito y saber qué contenido tienes, Steam pide la sesión de tu cuenta.' : vent.motivo==='familia' ? 'La clave de la API no da acceso a los juegos de tu grupo familiar: Steam los entrega solo con la sesión de tu cuenta.' : 'Tu clave de la API solo permite leer. Para cambiar tu lista de deseos, Steam pide la sesión de tu cuenta.'}</p><p class="wp">Se abrirá la página oficial de Steam en una ventana aparte; puedes entrar con el código QR de la app móvil. El launcher no lee ni guarda tu contraseña, y puedes cerrar esta sesión cuando quieras en Ajustes › Cuenta.</p><p class="wn mal">${vent.error || ''}</p></div>
     <div class="wb"><button class="btn primary" data-w="entrar" ${vent.va ? 'disabled' : ''}>${vent.va ? 'Esperando a Steam…' : 'Iniciar sesión'}</button><button class="btn" data-w="no">Ahora no</button></div>`;
 }
 const MALS = {otra:'Has entrado con una cuenta distinta de la que usa este launcher. Entra con la misma.', red:'No hay conexión con Steam.', cancelado:'', abierta:''};
@@ -127,7 +127,7 @@ async function iniciarSesion(){
   if (vent!==v){ if (r.ok && !FAM.size) reintentarFamilia(); if (r.ok) vtoast('Sesión iniciada en la tienda de Steam.'); if (S.view==='settings') panelUsuario(); return; }
   if (!r.ok){ v.error = MALS[r.error] ?? MALS.red; pintarVentana(); const b = $('cmodal').querySelector('[data-w="entrar"]'); if (b) b.focus({preventScroll:true}); return; }
   if (!FAM.size) reintentarFamilia();                           /* los juegos de la familia se están leyendo: se dice en pantalla */
-  cerrarVentana(); vtoast('Sesión iniciada en la tienda de Steam.'); if (S.view==='settings') panelUsuario(); if (v.id) cambiarDeseo(v.id, v.poner); if (v.orden) guardarOrden(v.orden);
+  cerrarVentana(); vtoast('Sesión iniciada en la tienda de Steam.'); if (S.view==='settings') panelUsuario(); if (v.id) cambiarDeseo(v.id, v.poner); if (v.orden) guardarOrden(v.orden); if (v.luego) v.luego();
   if (v.motivo==='familia') vtoast('Leyendo los juegos de tu grupo familiar…');
 }
 async function cambiarDeseo(id, poner = !wish(id)){

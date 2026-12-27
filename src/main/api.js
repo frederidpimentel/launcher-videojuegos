@@ -102,9 +102,10 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: en
     return out;
   }
 
+  /* Lo que no se ha clasificado (puesto 0) va al final, y lo último que se añadió, lo último */
   async function traerDeseos(){
     const { ok, j } = await llamar('IWishlistService/GetWishlist/v1/', { steamid: cuenta }); if (!ok) return null;
-    const l = ((j.response || {}).items || []).filter(x => /^\d{1,10}$/.test(String(x.appid))).sort((a, b) => (a.priority || 1e9) - (b.priority || 1e9) || (b.date_added || 0) - (a.date_added || 0)).slice(0, 2000);
+    const l = ((j.response || {}).items || []).filter(x => /^\d{1,10}$/.test(String(x.appid))).sort((a, b) => (a.priority || 1e9) - (b.priority || 1e9) || (a.date_added || 0) - (b.date_added || 0)).slice(0, 2000);
     return { l: l.map(x => String(x.appid)), f: Object.fromEntries(l.map(x => [x.appid, +x.date_added || 0])) };
   }
   const caduco = (g, forzar) => { const c = d.logros[g.id]; return forzar || !c || c.v !== FORMATO || ahora() - c.t > DIA || g.last * 1000 > c.t - 5 * 6e4; };
@@ -147,7 +148,7 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: en
 
   /* Refleja al momento un cambio hecho en la lista de deseos */
   const recientes = new Map();                                 /* id → [en la lista, cuándo] */
-  const conRecientes = l => { for (const [id, [on, t]] of recientes){ if (ahora() - t > 5 * 6e4) recientes.delete(id); else if (l.includes(id) !== on) l = on ? [id, ...l] : l.filter(x => x !== id); } return l; };   /* Steam tarda un poco en reflejarlo en su lista */
+  const conRecientes = l => { for (const [id, [on, t]] of recientes){ if (ahora() - t > 5 * 6e4) recientes.delete(id); else if (l.includes(id) !== on) l = on ? [...l, id] : l.filter(x => x !== id); } return l; };   /* Steam tarda un poco en reflejarlo en su lista */
   /* Orden recién cambiado desde aquí: se respeta unos minutos, mientras Steam lo reparte */
   let ordenT = 0; const segun = (l, orden) => [...orden.filter(x => l.includes(x)), ...l.filter(x => !orden.includes(x))];
   function ordenarDeseos(l){ ordenT = ahora(); d.deseos = segun(d.deseos || [], l); guardarLuego(); avisar(); }

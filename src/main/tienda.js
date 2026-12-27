@@ -143,6 +143,35 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
     const out = []; for (const i of ids.slice(0, 12)){ const g = await juego(i).catch(() => null); if (g) out.push(g); } return out;
   }
 
+  /* ===== DLC y carrito ===== */
+  const consulta = async (ids, datos, pais) => ((await json('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify({ ids, context: { language: 'spanish', country_code: pais || 'US' }, data_request: datos })))).response || {}).store_items || [];
+  /* Contenido descargable de un juego, del más conocido al menos: Steam no da un orden de importancia, así que se usa el número de reseñas y después el precio */
+  const dlc = (id, pais) => rato(`dlc${id}${pais}`, async () => {
+    const p = urgente.catch(() => {}).then(() => consultar(id)); urgente = p; const x = await p; if (!x) throw new Error('sin ficha'); const ids = [...new Set((x.dlc || []).map(String))].filter(i => /^\d{1,10}$/.test(i)).slice(0, 300), l = [];
+    for (let i = 0; i < ids.length; i += 100) for (const it of await consulta(ids.slice(i, i + 100).map(a => ({ appid: +a })), { include_assets: true, include_basic_info: true, include_reviews: true, include_release: true, include_all_purchase_options: false }, pais)){
+      const n = String(it.appid || it.id || ''), b = it.best_purchase_option || {}, r = it.release || {}, s = +r.steam_release_date || 0; if (!n || !it.name) continue; assets.set(n, it.assets || {});
+      const gratis = !!it.is_free || !!b.is_free_to_keep || b.final_price_in_cents === '0' || b.final_price_in_cents === 0;
+      l.push({ id: n, t: limpio(it.name), d: limpio((it.basic_info || {}).short_description), gratis, venta: !gratis && !!(b.packageid || b.bundleid), p: gratis ? 'Gratis' : limpio(b.formatted_final_price), p0: !gratis && b.discount_pct ? limpio(b.formatted_original_price) : '', off: gratis ? 0 : +b.discount_pct || 0, cent: +b.final_price_in_cents || 0,
+        fecha: r.is_coming_soon ? limpio(r.custom_release_date_message) || 'Próximamente' : s ? fechaDe(s) : '', n: +((it.reviews || {}).summary_filtered || {}).review_count || 0 });
+    }
+    if (ids.length && !l.length) throw new Error('sin datos'); return l.sort((a, b) => b.n - a.n || b.cent - a.cent || a.t.localeCompare(b.t, 'es'));
+  }, 5 * 6e4);
+  /* La forma de comprar que ofrece la tienda para un juego o un DLC. Se recuerda a qué juego corresponde cada paquete */
+  const dePaquete = new Map();
+  async function opcion(id, pais){
+    const it = (await consulta([{ appid: +id }], { include_basic_info: true, include_assets: true }, pais))[0]; if (!it) return null; const b = it.best_purchase_option || {}; assets.set(String(id), it.assets || {});
+    if (b.packageid && !b.bundleid) dePaquete.set('p' + b.packageid, String(id)); return { gratis: !!it.is_free, packageid: +b.packageid || 0, bundleid: b.packageid ? 0 : +b.bundleid || 0 };
+  }
+  /* Nombre, imagen y precio de los paquetes del carrito */
+  async function paquetes(l, pais){
+    const out = new Map(); let r = []; try { r = await consulta(l.map(x => x.bundleid ? { bundleid: x.bundleid } : { packageid: x.packageid }), { include_assets: true, include_basic_info: true, include_included_items: true }, pais); } catch { return out; }
+    for (const it of r){
+      const inc = [...(it.included_appids || []), ...(((it.included_items || {}).included_apps || []).map(a => a.appid || a.id))].map(String).filter(a => /^\d{1,10}$/.test(a)), k = +it.item_type === 2 ? 'b' + it.id : 'p' + it.id, b = it.best_purchase_option || {}, id = dePaquete.get(k) || (it.appid ? String(it.appid) : '') || inc[0] || '';
+      out.set(k, { t: limpio(it.name), id, juegos: [...new Set([id, ...inc])].filter(Boolean), p: limpio(b.formatted_final_price), p0: b.discount_pct ? limpio(b.formatted_original_price) : '', off: +b.discount_pct || 0 });
+    }
+    const f = [...new Set([...out.values()].map(x => x.id).filter(i => i && !assets.has(i)))]; if (f.length) await enriquecer(f); return out;
+  }
+
   /* Direcciones posibles de una imagen, de mejor a peor */
   const NOMBRE = { portada: ['library_600x900.jpg', 'library_capsule'], banner: ['library_hero.jpg', 'library_hero'], cabecera: ['header.jpg', 'header'] };
   async function direcciones(id, tipo){
@@ -153,6 +182,6 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
   }
   const captura = (id, n, grande) => (((detalles.get(id) || {}).caps || [])[n] || [])[grande ? 1 : 0] || null;
 
-  return { ficha, inicio, lista, texto, recomendados, juego, deseos, direcciones, captura };
+  return { ficha, inicio, lista, texto, recomendados, juego, deseos, direcciones, captura, dlc, opcion, paquetes };
 }
 module.exports = { crearTienda, reducir, leerResultados, limpio, GENEROS, LISTAS };

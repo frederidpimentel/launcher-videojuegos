@@ -9,7 +9,7 @@ const TCS = TC;  /* trofeo y logro comparten caja y estrella: misma altura y mis
 const tsItem = (icon, val, label, ord) => `<span${ord ? ` style="order:${ord}"` : ''}><span class="tsr">${icon}<b>${val}</b></span><em>${label}</em></span>`;
 let troI = 0;
 const TSA = [['recent','Recién jugados'],['bought','Recién agregados'],['az','Nombre (A–Z)'],['za','Nombre (Z–A)'],['most','Más completado'],['least','Menos completado']];
-const TSG = [['un','Desbloqueados primero'],['lo','Bloqueados primero'],['rare','Más raros'],['common','Más comunes'],['az','Nombre (A–Z)']];
+const TSG = [['un','Desbloqueados primero'],['lo','Bloqueados primero'],['rare','Del más raro al menos raro'],['common','Del menos raro al más raro'],['az','Nombre (A–Z)']];
 /* [desbloqueados, total] de un juego */
 const LOG = {};   /* logros reales de cada juego: k clave, n nombre, d descripción, o oculto, p % de jugadores, ok conseguido, u fecha */
 const achOf = id => { const l = LOG[id] || []; return [l.filter(a => a.ok).length, l.length]; };
@@ -23,9 +23,7 @@ const troList = id => (LOG[id]||[]).map((a,i) => [a.n, a.d, '', a.p, a.ok, i, a.
 /* Rareza: globo y porcentaje de jugadores que lo tienen. Por debajo del 10 % es raro, el mismo límite que usa Steam, y va en dorado */
 const esRaro = p => p!==null && p!==undefined && p < 10;
 const GLOBO = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4.1" ry="9.4"/><path d="M2.6 12h18.8M4.1 7.1c2.2 1.1 4.900 1.700 7.900 1.700s5.700-.6 7.900-1.700M4.100 16.900c2.200-1.100 4.900-1.700 7.900-1.700s5.700.6 7.900 1.700"/></svg>';
-const rareza = p => p===null || p===undefined ? '' : `<span class="rz${esRaro(p) ? ' oro' : ''}" title="Lo tiene el ${String(p).replace('.', ',')} % de los jugadores"><em>Rareza</em>${GLOBO}<b>${String(p).replace('.', ',')} %</b></span>`;
-/* Marca de juego completado, solo en los logros de cada juego */
-const cien = si => `<span class="tcien ${si ? 'on' : ''}" role="img" aria-label="${si ? 'Todos los logros conseguidos' : 'Todavía faltan logros'}" title="${si ? 'Todos los logros conseguidos' : 'Se llena al conseguir todos los logros'}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 12.600l4.300 4.300L18.700 7.900"/></svg></span>`;
+const rareza = p => p===null || p===undefined ? '' : `<span class="rz${esRaro(p) ? ' oro' : ''}">${GLOBO}<span><b>${String(p).replace('.', ',')} %</b><em>de los jugadores lo tiene</em></span></span>`;
 const fechaN = s => { const d = new Date(s*1000), z = n => String(n).padStart(2,'0'); return `${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()}`; };
 function orderedGames(){
   const l = GAMES.filter(isPlayed), m = S.tsortA||'recent', n = g => { const [a,t] = achOf(g.id); return a/t; };

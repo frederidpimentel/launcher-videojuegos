@@ -127,7 +127,7 @@ function renderTro0(){
       
       <div class="thero">
         <img class="tcov" src="${cabDe(g.id)}" alt="">
-        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${cien(full(g.id))}${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${n} de ${tot} logros desbloqueados</small></div>
+        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${n} de ${tot} logros desbloqueados</small></div>
         <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(), 'Trofeo')).join('')}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>

@@ -18,6 +18,8 @@ const ventanas = require('./ventanas');
 const { crearTamanos } = require('./tamanos');
 const { crearFondos } = require('./fondos');
 const { crearEnergia } = require('./energia');
+const { crearCarrito } = require('./carrito');
+const { parseVdf, dig } = require('./vdf');
 const registro = require('./registro');
 const { crearPartida, enMarcha } = require('./juego');
 const { crearAyudante } = require('./ayudante');
@@ -36,7 +38,7 @@ const APPID = /^\d{1,10}$/;
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let win = null, lib = { found: false, games: [], dirs: [] }, vigias = [], ultimo = '', reloj = null, tienda = null, api = null, sesion = null, tamanos = null, fondos = null, energia = null, paso = {}, familiaE = '';
+let win = null, lib = { found: false, games: [], dirs: [] }, vigias = [], ultimo = '', reloj = null, tienda = null, api = null, sesion = null, tamanos = null, fondos = null, energia = null, carrito = null, paso = {}, familiaE = '';
 const medidor = crearMedidor(), instalador = crearInstalador({ lib: () => lib, avisar: (id, p) => { paso = { id, p }; revisar(); }, anotar: registro.anotar, sistema: { vivo, jugando, orden, correr: correrSteam } });
 const datos = (...p) => path.join(app.getPath('userData'), ...p);
 const archivoEstado = () => datos('estado.json');
@@ -224,23 +226,39 @@ function alVolver(){ if (api.conectada && Date.now() - vueltaT > 6e4){ vueltaT =
 
 /* ===== Acciones sobre Steam: solo estas direcciones, y solo con identificadores numéricos ===== */
 const TIENDA = 'https://store.steampowered.com/', COM = 'https://steamcommunity.com/app/';
-const ACCIONES = {
-  perfil: () => `steam://openurl/https://steamcommunity.com/profiles/${miId()}`,
-  abrir: () => 'steam://open/main', avisos: () => 'steam://settings/notifications', carrito: () => `steam://openurl/${TIENDA}cart/`, clave: () => 'https://steamcommunity.com/dev/apikey', descargas: () => 'steam://open/downloads',
-  jugar: id => `steam://rungameid/${id}`, instalar: id => `steam://install/${id}`, desinstalar: id => `steam://uninstall/${id}`,
-  tienda: id => `steam://openurl/${TIENDA}app/${id}`, dlc: id => `steam://openurl/${TIENDA}dlc/${id}`,
-  comunidad: id => `steam://openurl/${COM}${id}`, puntos: id => `steam://openurl/${TIENDA}points/shop/app/${id}`,
-  discusiones: id => `steam://openurl/${COM}${id}/discussions/`, guias: id => `steam://openurl/${COM}${id}/guides/`,
-  soporte: id => `steam://openurl/https://help.steampowered.com/es/wizard/HelpWithGame/?appid=${id}`
+const PAGINAS = {      /* páginas de Steam: se abren en su aplicación o en el navegador, según lo que haya elegido el usuario */
+  perfil: () => `https://steamcommunity.com/profiles/${miId()}`, carrito: () => `${TIENDA}cart/`, compra: () => 'https://checkout.steampowered.com/checkout/?accountcart=1',
+  tienda: id => `${TIENDA}app/${id}`, dlc: id => `${TIENDA}dlc/${id}`, comunidad: id => `${COM}${id}`, puntos: id => `${TIENDA}points/shop/app/${id}`,
+  discusiones: id => `${COM}${id}/discussions/`, guias: id => `${COM}${id}/guides/`, soporte: id => `https://help.steampowered.com/es/wizard/HelpWithGame/?appid=${id}`
 };
-async function accion(nombre, id){
+const ACCIONES = {     /* cosas que solo hace la aplicación de Steam */
+  abrir: () => 'steam://open/main', avisos: () => 'steam://settings/notifications', descargas: () => 'steam://open/downloads', jugar: id => `steam://rungameid/${id}`, instalar: id => `steam://install/${id}`, desinstalar: id => `steam://uninstall/${id}`
+};
+async function accion(nombre, id, web){
   guardia++;                                                                /* lo que Steam abra ahora lo ha pedido el usuario */
-  if (nombre === 'chat') return /^\d{17}$/.test(String(id)) ? alSteam(`steam://friends/message/${id}`, true) : false;
-  if (!Object.hasOwn(ACCIONES, nombre)) return false;
-  if (ACCIONES[nombre].length && !APPID.test(String(id))) return false;
+  if (nombre === 'chat') return !/^\d{17}$/.test(String(id)) ? false : web === true ? lanzar(`https://steamcommunity.com/chat/friend/${BigInt(id) & 0xffffffffn}`) : alSteam(`steam://friends/message/${id}`, true);
+  if (nombre === 'clave' || nombre === 'instalarSteam') return lanzar(nombre === 'clave' ? 'https://steamcommunity.com/dev/apikey' : TIENDA + 'about/');
+  const f = Object.hasOwn(PAGINAS, nombre) ? PAGINAS[nombre] : Object.hasOwn(ACCIONES, nombre) ? ACCIONES[nombre] : null; if (!f || (f.length && !APPID.test(String(id)))) return false;
   if (nombre === 'desinstalar') porQuitar.add(String(id));
-  const url = ACCIONES[nombre](id); if (nombre === 'jugar') return jugar(String(id), url);
-  return nombre === 'clave' ? lanzar(url) : alSteam(url, nombre === 'instalar' || nombre === 'desinstalar');
+  const url = f(id); if (nombre === 'jugar') return jugar(String(id), url); if (Object.hasOwn(PAGINAS, nombre)) return web === true ? lanzar(url) : alSteam('steam://openurl/' + url);
+  return alSteam(url, nombre === 'instalar' || nombre === 'desinstalar');
+}
+/* ===== DLC y carrito ===== */
+/* DLC que ya están descargados en este PC, según los datos del propio juego */
+function dlcEnDisco(id){
+  const g = lib.games.find(x => x.id === id), out = new Set(); if (!g || !g.dir) return out;
+  try { for (const x of Object.values(dig(parseVdf(fs.readFileSync(path.join(g.dir, `appmanifest_${id}.acf`), 'utf8')), 'appstate', 'installeddepots') || {})) if (x && /^\d+$/.test(x.dlcappid || '')) out.add(x.dlcappid); } catch { /* sin datos */ } return out;
+}
+async function dlc(id){
+  if (!APPID.test(String(id))) return { ok: false }; id = String(id);
+  try {
+    const [l, m] = await Promise.all([sesion.pais().then(p => tienda.dlc(id, p)), sesion.propias()]), d = dlcEnDisco(id), mio = juntar().some(g => g.id === id);
+    return { ok: true, sesion: !!m, v: l.map(x => ({ ...x, tengo: !!(m && m.has(x.id)) || d.has(x.id) || (x.gratis && mio && !x.venta && !/ximamente/.test(x.fecha)) })) };
+  } catch { return { ok: false }; }
+}
+async function carro(que, v){
+  if (que === 'ver') return carrito.ver(); if (que === 'poner') return APPID.test(String(v)) ? carrito.poner(String(v)) : { ok: false, error: 'rechazo' };
+  return que === 'quitar' ? carrito.quitar(v) : que === 'vaciar' ? carrito.vaciar() : { ok: false, error: 'rechazo' };
 }
 /* ===== Abrir un juego: sin las ventanas informativas de Steam, y con aviso propio cuando Steam necesita una respuesta ===== */
 const ayudante = crearAyudante({ anotar: registro.anotar }), volumen = crearVolumen();
@@ -530,6 +548,7 @@ app.whenReady().then(() => {
   let b = null; energia = crearEnergia({ descargas: () => lib.games.filter(g => !g.installed), bloqueo: { poner: () => { b = powerSaveBlocker.start('prevent-app-suspension'); }, quitar: () => { if (b !== null) powerSaveBlocker.stop(b); b = null; } }, anotar: registro.anotar,
     ...(!app.isPackaged && process.env.LAUNCHER_REGISTRO ? { correr: async (c, a) => { fs.appendFileSync(process.env.LAUNCHER_REGISTRO, `${c} ${a.join(' ')}\n`); return { ok: true, t: '(true,)' }; }, paso: 1000 } : {}) });   /* en las pruebas solo se anota */
   sesion = crearSesion({ ses: session.fromPartition('persist:steam'), BrowserWindow, padre: () => win, externo: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); }, base: !app.isPackaged && process.env.LAUNCHER_API || '' });
+  carrito = crearCarrito({ sesion, tienda, anotar: registro.anotar }); canal('carrito', carro); canal('dlc', dlc);
   canal('conectar', conectar); canal('desconectar', desconectar);
   canal('sincronizar', () => { sincronizar(true); return true; });
   canal('amigos', () => { api.amigos(); return true; });
