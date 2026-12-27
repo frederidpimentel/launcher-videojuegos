@@ -4,6 +4,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('launcher', {
   inicio: () => ipcRenderer.invoke('inicio'),
   steam: (accion, id, web) => ipcRenderer.invoke('steam', accion, id, web),
+  cuadro: (id, datos) => ipcRenderer.invoke('cuadro', id, datos),
+  cuadroClave: k => ipcRenderer.invoke('cuadroClave', k),
+  actualizar: (que, v) => ipcRenderer.invoke('actualizar', que, v),
   dlc: id => ipcRenderer.invoke('dlc', id),
   carrito: (que, v) => ipcRenderer.invoke('carrito', que, v),
   responder: (que, v) => ipcRenderer.invoke('responder', que, v),

@@ -141,3 +141,21 @@ async function cambiarDeseo(id, poner = !wish(id)){
   if (r.error==='sesion'){ sesionT = false; if (!S.cmodal) abrirVentana({tipo:'sesion', id, poner, volver:'#view [data-k="wish"]'}); return; }
   vtoast(r.error==='red' ? 'No hay conexión con Steam. Tu lista no ha cambiado.' : 'Steam no aceptó el cambio. Tu lista no ha cambiado.');
 }
+
+/* ===== Ajustes › Actualizaciones =====
+   El launcher no se publica todavía en internet: se busca en Descargas un instalador más nuevo (src/main/actualizar.js) */
+const ACT = {va:false, hay:null, visto:false, error:'', lista:''};
+const NOACT = {carpeta:'No se pudo leer la carpeta Descargas.', permiso:'No se dio permiso para instalarla. El launcher sigue como estaba.', pkexec:'Este sistema no tiene la ventana de permisos necesaria. Instálala desde la terminal.', apt:'El sistema no pudo instalarla. Prueba desde la terminal.', archivo:'Ese instalador ya no está en Descargas o no es del launcher.', desarrollo:'Esta copia no está instalada en el sistema, así que no se puede actualizar desde aquí.', ya:'Ya se está instalando.'};
+function panelAct(){
+  const h = ACT.hay, f = h && h.t ? fechaN(h.t/1000) : '';
+  return `<h2>Actualizaciones</h2><p class="lead">Versión instalada: ${VERSION}</p>`
+    + (ACT.lista ? vrow(`Versión ${ACT.lista} instalada`, enJuego ? 'Se usará la próxima vez que abras el launcher. Con un juego abierto no se puede reiniciar.' : 'Reinicia el launcher para empezar a usarla.', enJuego ? '' : vbtn('actrei','Reiniciar'))
+      : h ? vrow(`Versión ${h.version} disponible`, ACT.va==='instala' ? 'Instalando… El sistema te pide la contraseña en su propia ventana.' : `${escA(h.archivo)}${f ? ' · '+f : ''}`, ACT.va==='instala' ? '<span class="vval">Instalando…</span>' : vbtn('actponer','Actualizar')) : '')
+    + vrow('Buscar actualizaciones', ACT.va==='busca' ? 'Buscando…' : ACT.error ? NOACT[ACT.error] || NOACT.apt : ACT.visto && !h ? 'No hay ninguna versión más nueva en tu carpeta Descargas.' : 'Busca en tu carpeta Descargas un instalador más nuevo que la versión actual. El launcher todavía no se publica en internet, así que no hay un servidor en el que mirar.', vbtn('actbuscar','Buscar'));
+}
+const pintarAct = () => { if (S.view==='settings' && S.sec==='act') renderPanel(); };
+async function buscarAct(){ if (ACT.va) return; ACT.va = 'busca'; ACT.error = ''; pintarAct(); const r = await window.launcher.actualizar('buscar').catch(() => ({ok:false, error:'carpeta'})); ACT.va = false; ACT.visto = true; ACT.hay = r.ok ? r.hay : null; ACT.error = r.ok ? '' : r.error; pintarAct(); if (ACT.hay){ const b = document.querySelector('#view [data-k="actponer"]'); if (b) b.focus({preventScroll:true}); } }
+VENTANAS.actual = () => `<div class="wses"><h2>¿Actualizar a la versión ${ACT.hay.version}?</h2><p class="wp">Se instalará ${escA(ACT.hay.archivo)}, de tu carpeta Descargas. El sistema te pedirá tu contraseña en su propia ventana; el launcher no la ve.</p><p class="wp">Tus juegos, colecciones y ajustes no cambian.</p></div><div class="wb"><button class="btn primary" data-w="actsi">Actualizar</button><button class="btn" data-w="no">Cancelar</button></div>`;
+document.addEventListener('click', async e => { const b = vent && vent.tipo==='actual' && e.target.closest && e.target.closest('#cmodal [data-w="actsi"]'); if (!b) return; e.stopImmediatePropagation(); const h = ACT.hay; ACT.va = 'instala'; ACT.error = ''; cerrarVentana(); pintarAct();
+  const r = await window.launcher.actualizar('instalar', h.archivo).catch(() => ({ok:false, error:'apt'})); ACT.va = false; if (r.ok){ ACT.lista = r.version; ACT.hay = null; avisoBajo({titulo:`Versión ${r.version} instalada`, texto:'Reinicia el launcher para usarla.', icono:AI(ICA.disco), son:'done'}); } else ACT.error = r.error; pintarAct(); }, true);
+async function reiniciarAct(){ saveNow(); if (!await window.launcher.actualizar('reiniciar').catch(() => false)) vtoast(enJuego ? 'Cierra el juego antes de reiniciar el launcher.' : 'Cierra el launcher y vuelve a abrirlo.'); }

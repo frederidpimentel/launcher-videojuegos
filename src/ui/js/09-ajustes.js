@@ -1,5 +1,5 @@
 /* ===== Ajustes ===== */
-const SECS = [['user','Cuenta'],['look','Pantalla'],['snd','Sonido'],['pad','Mando'],['steam','Steam'],['disk','Almacenamiento'],['sys','Sistema']];
+const SECS = [['user','Cuenta'],['look','Pantalla'],['snd','Sonido'],['pad','Mando'],['steam','Steam'],['disk','Almacenamiento'],['act','Actualizaciones'],['sys','Sistema']];
 let padTest = false, padHold = 0;
 const vrow = (t, d, c) => `<div class="vr" data-z="p"><div><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div><div class="vctl">${c}</div></div>`;
 const vtog = (k, on) => `<button class="vtog" role="switch" aria-checked="${!!on}" data-x="tog:${k}" data-k="${k}"></button>`;
@@ -20,6 +20,7 @@ function panelBody(k){
     + (S.fondo ? vrow('Colores del fondo','La interfaz toma sus colores del fondo.', vtog('fondoCol', cfg('fondoCol'))) + vrow('Oscurecer el fondo','Para que los textos se lean bien.', vseg('fondoOsc', cfg('fondoOsc'), [['poco','Poco'],['medio','Medio'],['mucho','Mucho']])) : '')
     + vrow('Color de fondo según el juego','El resplandor toma el tono de la portada.', vtog('glowbg', cfg('glowbg')))
     + vrow('Portadas por fila en Biblioteca','', vseg('cols', cfg('cols'), [[5,'5'],[6,'6'],[7,'7'],[8,'8']]))
+    + panelCuadros()
     + vrow('Reducir animaciones','Quita transiciones y brillos en movimiento.', vtog('calm', cfg('calm')))
     + vrow('Formato de hora','', vseg('h12', cfg('h12'), [[false,'24 horas'],[true,'12 horas']]));
   if (k==='snd') return `<h2>Sonido</h2><p class="lead">Sonidos al navegar por el launcher.</p>`
@@ -45,6 +46,7 @@ function panelBody(k){
     const it = g => { const x = st(g.id); return `<div class="vr" data-z="p"><div class="vgm"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b><span>${x.status==='installing' ? dlLinea(g.id, x) : g.size}</span></div></div><div class="vctl">${x.status==='installing' ? vbtn('stop:'+g.id, txtCancelar(g.id)) : vbtn('un:'+g.id,'Desinstalar')}</div></div>`; };
     return `<h2>Almacenamiento</h2><p class="lead">${`${f(tot)} GB en juegos` + (DISCO ? ` · ${f(DISCO.libre/1e9)} GB libres de ${f(DISCO.total/1e9)} GB` : '')}</p><div class="vdisk"><i style="width:${DISCO ? tot*1e11/DISCO.total : 0}%"></i></div>`
     + (l.length ? `<div class="vlist" id="vlist">${l.map(it).join('')}</div>` : '<p class="vempty">No hay juegos instalados.</p>'); }
+  if (k==='act') return panelAct();
   return `<h2>Sistema</h2><p class="lead">Opciones del launcher en este PC.</p>`
     + vrow('Abrir al encender el PC','Arranca el launcher al iniciar sesión.', vtog('autostart', cfg('autostart')))
     + vrow('Añadir juegos nuevos solos','Vigila la carpeta steamapps y añade lo que instales.', vtog('autodl', cfg('autodl')))
@@ -140,6 +142,9 @@ function viewAct(x, el){
   if (k==='guia' && enlaceE==='listo'){ const on = guiaE!=='si'; ajustarSteam({controller_guide_button_focus_steam:on}).then(ok => { re(); vtoast(!ok ? 'Steam no aceptó el cambio.' : on ? 'Interfaz superpuesta de Steam activada con el botón Guía.' : 'El botón Guía abre únicamente el menú del launcher.'); }); return; }
   if (k==='guia'){ abrirVentana({tipo:'guia', on:guiaE!=='si', volver:'#view [data-k="guia"]'}); return; }
   if (k==='ponsteam'){ pedirSteam('instalarSteam', undefined, 'Abriendo la página de descarga de Steam…'); return; }
+  if (k==='sgponer'){ ponerSgdb(); return; } if (k==='sgclave'){ window.launcher.steam('sgdb').then(() => vtoast('Abriendo SteamGridDB en el navegador…')); return; }
+  if (k==='sgquitar'){ window.launcher.cuadroClave('').then(() => { sgdb = false; sgMsg = ''; otrosCuadros(); panelPantalla(); }); return; }
+  if (k==='actbuscar'){ buscarAct(); return; } if (k==='actponer'){ abrirVentana({tipo:'actual', volver:'#view [data-k="actponer"],.vcol .on'}); return; } if (k==='actrei'){ reiniciarAct(); return; }
   if (k==='avisosteam'){ pedirSteam('avisos', undefined, 'Abriendo los ajustes de Steam…'); return; }
   if (k==='rumble'){ const p = padNow(), a = p && p.vibrationActuator; if (a && a.playEffect) a.playEffect('dual-rumble', {duration:450, strongMagnitude:.8, weakMagnitude:.6}).catch(() => vtoast('Este mando o navegador no permite la vibración.')); else vtoast(p ? 'Este mando o navegador no permite la vibración.' : 'No detecto ningún mando.'); return; }
   if (k==='stop'){ pedirCancelar(v, `#view [data-k="stop:${v}"],.vcol .on`); return; }
