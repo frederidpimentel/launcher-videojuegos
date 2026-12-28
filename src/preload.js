@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('launcher', {
   carrito: (que, v) => ipcRenderer.invoke('carrito', que, v),
   responder: (que, v) => ipcRenderer.invoke('responder', que, v),
   enlace: (que, v) => ipcRenderer.invoke('enlace', que, v),
+  copia: que => ipcRenderer.invoke('copia', que),
   logro: (id, nombre) => ipcRenderer.invoke('logro', id, nombre),
   alSonar: f => { ipcRenderer.on('sonar', (_, x) => f(x)); },
   pintarAviso: o => ipcRenderer.invoke('pintarAviso', o),

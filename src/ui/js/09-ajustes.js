@@ -7,11 +7,17 @@ const vseg = (k, cur, o) => o.map(([v,l]) => `<button class="vchip${String(cur)=
 const vbtn = (x, l) => `<button class="vchip" data-x="${x}" data-k="${x}">${l}</button>`;
 const sizeOf = g => parseFloat(g.size.replace(',','.')) || 0;
 const PBN = {xbox:['A','B','X','Y','LB','RB','LT','RT','Ver','Menú','L3','R3','du','dd','dl','dr'], ps:['✕','○','□','△','L1','R1','L2','R2','Crear','Opc.','L3','R3','du','dd','dl','dr']};
+/* Copia del registro de trofeos (src/main/copia.js) */
+let COPIA = null;
+const copiaTxt = () => !COPIA ? 'Guarda tus trofeos plateados fuera del launcher.' : COPIA.error==='falta' ? `La carpeta ${escA(COPIA.carpeta)} no está disponible. La copia se actualizará cuando vuelva.` : COPIA.error ? `No se pudo escribir en ${escA(COPIA.carpeta)}. Elige otra carpeta.` : `Se actualiza sola en ${escA(COPIA.carpeta)}. Si eliges una carpeta que ya tiene una copia, se recuperan sus trofeos.`;
+async function verCopia(que){ const antes = JSON.stringify(COPIA); COPIA = await window.launcher.copia(que).catch(() => COPIA); if (JSON.stringify(COPIA)!==antes && S.view==='settings' && S.sec==='user') renderPanel(); }
 function panelBody(k){
+  if (k==='user') setTimeout(verCopia, 0, COPIA ? '' : 'ver');
   if (k==='user'){ const q = PROFILES[0]; return `<h2>Cuenta</h2><p class="lead">Tu perfil y la conexión con Steam.</p>`
     + `<div class="vr" data-z="p"><div class="vusr"><i>${pface(q)}</i><div><b>${q.n}</b><span>${q.anon ? 'Sin cuenta conectada' : 'Conectado a Steam'}</span></div></div><div class="vctl">${vbtn('who','Cambiar de perfil')}</div></div>`
     + vrow('Foto de perfil','El cambio se aplica también a tu cuenta de Steam.', vbtn('avatar','Cambiar'))
     + panelSteam()
+    + vrow('Copia de tus trofeos', copiaTxt(), vbtn('copia','Elegir carpeta'))
     + vrow('PIN del perfil', conPin ? 'Se pide al entrar en tu perfil. Si lo olvidas, borra el archivo pin.json de la carpeta de configuración del launcher.' : 'Las cifras que quieras, para que nadie entre en tu perfil desde este PC.', conPin ? vbtn('pincambiar','Cambiar') + vbtn('pinquitar','Quitar') : vbtn('pin','Crear PIN'))
     + vrow('Preguntar quién juega al abrir','Si lo desactivas, el launcher entra directo a Juegos.', vtog('askp', cfg('askp'))); }
   if (k==='look') return `<h2>Pantalla</h2><p class="lead">Los cambios se ven al momento.</p>`
@@ -115,6 +121,7 @@ function viewAct(x, el){
   if (k==='wq'){ const r = el.closest('.wr'), n = r.nextElementSibling || r.previousElementSibling, f = n && n.querySelector('.wrx'); if (f) f.focus({preventScroll:true}); cambiarDeseo(v, false); return; }
   if (k==='fondo'){ openCover('0', 'fondo'); return; }
   if (k==='sinfondo'){ quitarFondo(); re(); return; }
+  if (k==='copia'){ verCopia('elegir'); return; }
   if (k==='informe'){ window.launcher.informe().then(() => vtoast('Informe copiado. Ya puedes pegarlo donde quieras.')); return; }
   if (k==='verbib'){ const id = S.sg; setFilter('library'); S.sel = id; render(); openDet(); return; }
   if (k==='cap'){ verCaptura(+v); return; }

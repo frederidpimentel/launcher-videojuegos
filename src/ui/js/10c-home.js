@@ -46,7 +46,7 @@ function espejar(){
   if (!homeS || espV) return; espV = true; queueMicrotask(() => { espV = false; const e = $('home'); if (!homeS || !e) return; const f = document.activeElement, c = e.cloneNode(true); if (e.contains(f)){ const i = [...e.querySelectorAll('*')].indexOf(f), q = c.querySelectorAll('*')[i]; if (q) q.classList.add('foc'); }
     /* La copia no guarda hasta dónde se ha bajado en cada lista */
     { const o = [...e.querySelectorAll('[data-sc]')]; [...c.querySelectorAll('[data-sc]')].forEach((x,n) => { x.dataset.y = Math.round(o[n].scrollTop); }); }
-    c.dataset.pad = document.documentElement.dataset.pad || 'xbox'; if (!reduce()) c.dataset.anima = 1; window.launcher.sobre('pinta', c.outerHTML).catch(() => {}); });
+    c.dataset.pad = document.documentElement.dataset.pad || 'xbox'; c.dataset.casa = casaPad(); if (!reduce()) c.dataset.anima = 1; window.launcher.sobre('pinta', c.outerHTML).catch(() => {}); });
 }
 const puedeHome = () => !(boot || pinMv || padTest || S.home);
 function abrirHome({foto = '', sobre = false} = {}){
@@ -86,7 +86,7 @@ async function hacerHome(x){
   if (k==='atras'){ atrasHome(); return; }
   if (k==='sonido' && homeP!==k) volu = await window.launcher.volumen().catch(() => null);
   if (k==='energia'){ homeP = homeP==='apagar' ? '' : 'apagar'; pintarHome(homeP ? '-' : k); return; }
-  if (k==='mando') window.launcher.mandos().then(l => { mandosL = l; if (S.home && homeP==='mando') pintarHome(); }).catch(() => {});
+  if (k==='mando') window.launcher.mandos().then(l => { mandosL = l; estiloMando(); if (S.home && homeP==='mando') pintarHome(); }).catch(() => {});
   homeP = homeP===k ? '' : k; if (S.home) pintarHome(homeP ? '-' : k); if (homeP==='amigos') abrirAmigos();
 }
 function navHome(key){

@@ -15,18 +15,21 @@ const TSA = [['recent','Recién jugados'],['bought','Recién agregados'],['az','
 const TSG = [['un','Desbloqueados primero'],['lo','Bloqueados primero'],['rare','Del más raro al menos raro'],['common','Del menos raro al más raro'],['az','Nombre (A–Z)']];
 const LOG = {};   /* logros reales de cada juego: k clave, n nombre, d descripción, o oculto, p % de jugadores, ok conseguido, u fecha, c conjunto si es de un DLC */
 const CONJ = {};  /* conjuntos de DLC de cada juego: g número, n nombre, al si se tiene el DLC */
-const TROF = {};  /* trofeos de cada juego: a azul, m morados por conjunto, p plateado. Los lleva src/main/trofeos.js */
+const BASES = {}; /* conjuntos del juego base, solo si el desarrollador hizo varios: g número, n nombre */
+const TROF = {};  /* trofeos de cada juego: a juego base entero, b un azul por conjunto si hay varios, m morados por conjunto, p plateado. Los lleva src/main/trofeos.js */
 /* Los DLC que se tienen. Los demás no cuentan ni se enseñan, como en Steam */
 const dlcDe = id => (CONJ[id] || []).filter(x => x.al);
-/* Logros que cuentan en un juego. cj: 'base', solo los del juego base; un número, los de ese DLC */
-function logrosDe(id, cj){ const l = LOG[id] || [], c = CONJ[id]; if (!c && cj===undefined) return l; const mios = new Set(dlcDe(id).map(x => x.g)); return l.filter(a => cj===undefined ? !a.c || mios.has(a.c) : cj==='base' ? !a.c : a.c===cj); }
+/* Logros que cuentan en un juego. cj: 'base', solo los del juego base; 'b' y un número, los de ese conjunto del juego base; un número, los de ese DLC */
+function logrosDe(id, cj){ const l = LOG[id] || [], c = CONJ[id]; if (!c && cj===undefined) return l; const mios = new Set(dlcDe(id).map(x => x.g)); return l.filter(a => cj===undefined ? !a.c || mios.has(a.c) : cj==='base' ? !a.c : typeof cj==='string' ? !a.c && 'b'+(a.s||0)===cj : a.c===cj); }
+const basesDe = id => BASES[id] || [], dividido = id => basesDe(id).length>0 || dlcDe(id).length>0;
+const nombreConj = (id, c) => c==='base' ? 'Juego base' : typeof c==='string' ? (basesDe(id).find(x => 'b'+x.g===c) || {}).n || 'Juego base' : ((CONJ[id] || []).find(x => x.g===c) || {}).n || 'DLC';
 /* [desbloqueados, total] */
 const achOf = (id, cj) => { const l = logrosDe(id, cj); return [l.filter(a => a.ok).length, l.length]; };
-const azul = id => TROF[id] && TROF[id].a ? 1 : 0, morados = id => TROF[id] ? Object.keys(TROF[id].m).length : 0, plata = id => TROF[id] && TROF[id].p ? 1 : 0;
-/* Un juego con DLC pregunta primero qué logros se quieren ver. S.tset: '' sin elegir, 'base' o el número del conjunto */
-const eligiendo = () => !!S.tro && !S.tall && !S.tset && dlcDe(S.sel).length>0;
-const conjunto = () => S.tset && dlcDe(S.sel).length ? S.tset : undefined;
-const filasConj = id => [...(achOf(id,'base')[1] ? ['base'] : []), ...dlcDe(id).map(x => x.g)];
+const azul = id => { const t = TROF[id]; return !t ? 0 : basesDe(id).length ? Object.keys(t.b || {}).length : t.a ? 1 : 0; }, azulDe = (id, c) => c==='base' ? azul(id) : ((TROF[id] || {}).b || {})[c.slice(1)] ? 1 : 0, morados = id => TROF[id] ? Object.keys(TROF[id].m).length : 0, plata = id => TROF[id] && TROF[id].p ? 1 : 0;
+/* Un juego con DLC, o con el juego base dividido, pregunta primero qué logros se quieren ver. S.tset: '' sin elegir, 'base' o el número del conjunto */
+const eligiendo = () => !!S.tro && !S.tall && !S.tset && dividido(S.sel);
+const conjunto = () => S.tset && dividido(S.sel) ? S.tset : undefined;
+const filasConj = id => [...(basesDe(id).length ? basesDe(id).map(x => 'b'+x.g) : achOf(id,'base')[1] ? ['base'] : []), ...dlcDe(id).map(x => x.g)];
 /* Siempre hacia abajo: nunca se muestra 100 % si falta algún logro */
 const pctOf = (n, t) => t ? Math.floor(n/t*100) : 0;
 const full = (id, cj) => { const [n, t] = achOf(id, cj); return t>0 && n>=t; };
@@ -95,7 +98,7 @@ function descOculta(id, i){ const a = LOG[id][i], v = REVELADOS.has(id+'/'+a.k);
 const SIN_D = 'Steam no publica la descripción de este logro.';
 /* Contadores, siempre en este orden: plateado, azul, morado y logros. null: ese no existe aquí. En las filas deja su hueco para que las columnas coincidan */
 const sumaTro = (p, a, m, l) => [[TP(40), p, '100 %'], [TC(TIERS.plat[1],40), a, 'Juego base'], [TC(TIERS.dlc[1],40), m, 'DLC'], [MD('#fff',40), l, 'Logros']].filter(x => x[1]!==null).map(x => tsItem(...x)).join('');
-const filaTro = (p, a, m, l) => `<span class="tk rk">${[[TP(30), p, p===1 ? 'trofeo del 100 %' : 'trofeos del 100 %'], [TC(TIERS.plat[1],30), a, 'trofeo del juego base'], [TC(TIERS.dlc[1],30), m, m===1 ? 'trofeo de DLC' : 'trofeos de DLC'], [MD('#fff',30), l, 'logros']].map(([i, v, t]) => v===null ? '<span class="ri"></span>' : `<span class="ri" title="${t}" aria-label="${v} ${t}">${i}<b>${v}</b></span>`).join('')}</span>`;
+const filaTro = (p, a, m, l) => `<span class="tk rk">${[[TP(30), p, p===1 ? 'trofeo del 100 %' : 'trofeos del 100 %'], [TC(TIERS.plat[1],30), a, a===1 ? 'trofeo del juego base' : 'trofeos del juego base'], [TC(TIERS.dlc[1],30), m, m===1 ? 'trofeo de DLC' : 'trofeos de DLC'], [MD('#fff',30), l, 'logros']].map(([i, v, t]) => v===null ? '<span class="ri"></span>' : `<span class="ri" title="${t}" aria-label="${v} ${t}">${i}<b>${v}</b></span>`).join('')}</span>`;
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);
   const [un, all] = reg.reduce((s,g) => { const [a,t] = achOf(g.id); return [s[0]+a, s[1]+t]; }, [0,0]), pct = pctOf(un, all);

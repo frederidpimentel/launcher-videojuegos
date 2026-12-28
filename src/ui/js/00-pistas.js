@@ -10,8 +10,13 @@ function ponerModo(m, p){
   if (m===modo) return; modo = m; document.documentElement.dataset.modo = m;
 }
 /* Nombres de los botones: los del mando conectado, salvo que en Ajustes se elija otra cosa */
-const estiloPad = () => cfg('pads')!=='auto' ? cfg('pads') : typeof mandosL!=='undefined' && mandosL.length ? mandosL[0].marca==='ps' ? 'ps' : 'xbox' : /054c|playstation|dual ?(sense|shock)|wireless controller/i.test(padVisto) && !/xbox|microsoft|045e/i.test(padVisto) ? 'ps' : 'xbox';
-function estiloMando(){ document.documentElement.dataset.pad = estiloPad(); }
+/* El mando que se está usando, si el sistema deja leerlos; si no, lo que dice el navegador */
+const padUso = () => typeof mandosL!=='undefined' && mandosL.length ? [...mandosL].sort((a,b) => (b.uso||0)-(a.uso||0))[0] : null;
+const marcaPad = () => { const p = padUso(), v = padVisto; return p ? p.marca : /xbox|x-box|microsoft|045e/i.test(v) && !/28de/i.test(v) ? 'xbox' : /28de|steam/i.test(v) ? 'steam' : /054c|playstation|dual ?(sense|shock)|wireless controller/i.test(v) ? 'ps' : 'otro'; };
+const estiloPad = () => cfg('pads')!=='auto' ? cfg('pads') : marcaPad()==='ps' ? 'ps' : 'xbox';
+/* Icono del botón central: Xbox, PlayStation o Steam según el mando conectado; con cualquier otro, una casa */
+const casaPad = () => { const m = marcaPad(); return ['xbox','ps','steam'].includes(m) ? m : 'otro'; };
+function estiloMando(){ document.documentElement.dataset.pad = estiloPad(); document.documentElement.dataset.casa = casaPad(); }
 let mxR = null, myR = 0;
 window.addEventListener('pointermove', e => {
   if (e.pointerType==='touch') return; const d = mxR===null ? 0 : Math.hypot(e.screenX-mxR, e.screenY-myR); if (d>=4) ponerModo('raton'); if (mxR===null || d>=4){ mxR = e.screenX; myR = e.screenY; }   /* un roce o un cambio de pantalla no cuentan */

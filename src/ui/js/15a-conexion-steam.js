@@ -28,7 +28,7 @@ function ponerApi(p, datos){
     const tenia = new Set(antes.filter(x => x.ok).map(x => x.k)), nuevos = l.filter(x => x.ok && !tenia.has(x.k));
     if (nuevos.length>3) avisar(id, `${nuevos.length} logros desbloqueados`, datos); else nuevos.forEach(x => avisar(id, 'Logro desbloqueado: ' + x.n, datos));
   }
-  const antesT = new Map(Object.entries(TROF)); for (const [q, v] of [[CONJ, a.conjuntos], [TROF, a.trofeos]]){ for (const id of Object.keys(q)) delete q[id]; Object.assign(q, v || {}); }
+  const antesT = new Map(Object.entries(TROF)); for (const [q, v] of [[CONJ, a.conjuntos], [BASES, a.bases], [TROF, a.trofeos]]){ for (const id of Object.keys(q)) delete q[id]; Object.assign(q, v || {}); }
   nuevosTrofeos(antesT, datos);
   if (orden) a.deseos = orden;                               /* se está ordenando la lista ahora mismo */
   FRIENDS.length = 0;

@@ -50,3 +50,18 @@ test('Steam: conjuntos, logros retirados, plateado permanente y aviso inmediato'
   s.sinLista = true; await b.sincronizar(juego, true); assert.equal(b.datos().trofeos['367520'].m[7], m); assert.equal(b.datos().conjuntos['367520'].length, 1); assert.equal(b.datos().logros['367520'][2].c, 7);
   s.cerrar();
 });
+
+test('juego base en varios conjuntos: un azul por cada uno, y el plateado cuando están todos', () => {
+  const l = [{ ok: si }, { ok: si, s: 5 }, { ok: no, s: 5 }], s = q => [{ g: 0, ok: si }, { g: 5, ok: q }], a = evaluar({ l, s: s(no), b: no, fi: si }, undefined, T); assert.deepEqual(a, { a: 0, m: {}, p: 0, b: { 0: T } });
+  assert.deepEqual(evaluar({ l: l.map(x => ({ ...x, ok: si })), s: s(si), b: si, fi: si }, a, T + 5), { a: T + 5, m: {}, p: T + 5, b: { 0: T, 5: T + 5 } });
+});
+test('copia: el plateado se recupera tras perder la configuración, y una unidad sin conectar no se sustituye', async () => {
+  const { crearCopia, unir, NOMBRE } = require('../src/main/copia'), s = await crearServidor(), raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'copia')), YO = '76561198000000001', doc = path.join(raiz, 'doc'), pedir = u => fetch(u.replace('https://', s.base + '/'));
+  const nuevo = n => { const dir = path.join(raiz, n); fs.mkdirSync(dir); const copia = crearCopia({ propia: doc, archivo: path.join(dir, 'copia.json') }); return { copia, api: crearApi({ copia, dir, pedir }) }; };
+  const g = [{ id: '774361', minutes: 5, last: 5 }], uno = nuevo('uno'); uno.api.usar(CLAVE, YO); await uno.api.sincronizar(g); const p = uno.api.datos().trofeos['774361'].p; assert.ok(p); assert.ok(!fs.readFileSync(path.join(doc, NOMBRE), 'utf8').includes(CLAVE));
+  /* al juego le añaden un DLC sin completar y, además, se pierde la configuración */
+  s.conjuntos = { 774361: { de: { 1: 7 }, grupos: [{ groupid: 0 }, { groupid: 7, dlcappid: 9, localized_name: 'X' }], mios: [{ groupid: 0, is_completed: false }, { groupid: 7, is_achievable: true, is_completed: false }] } };
+  const dos = nuevo('dos'); dos.api.usar(CLAVE, YO); await dos.api.sincronizar(g); assert.equal(dos.api.datos().trofeos['774361'].p, p);
+  const usb = path.join(raiz, 'usb'); dos.copia.elegir(usb); dos.api.copiar(); assert.equal(dos.copia.estado().error, 'falta'); assert.ok(!fs.existsSync(usb)); fs.mkdirSync(usb); fs.writeFileSync(path.join(usb, NOMBRE), 'roto'); dos.api.copiar(); assert.equal(dos.copia.estado().error, ''); assert.equal(dos.copia.traer()[YO]['774361'].p, p);
+  assert.deepEqual(unir({ [YO]: { 1: { a: 0, m: {}, p: 0 } } }, { [YO]: { 1: { a: 5, m: {}, p: 7 } }, malo: 3 }), { [YO]: { 1: { a: 0, m: {}, p: 7 } } }); s.cerrar();
+});

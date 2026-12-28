@@ -9,6 +9,7 @@ const steam = require('./steam');
 const { leer, guardar } = require('./estado');
 const { crearTienda, GENEROS, LISTAS } = require('./tienda');
 const imagenes = require('./imagenes');
+const { crearCopia } = require('./copia');
 const { crearApi, direccionesComunidad } = require('./api');
 const { logrosLocales, appinfo } = require('./kvbin');
 const { crearMedidor } = require('./descargas');
@@ -115,6 +116,7 @@ async function copiada(nombre, url, carpeta = 'imagenes'){
 }
 /* Prueba varias direcciones de la misma imagen hasta dar con una que exista */
 async function unaDe(nombre, urls, carpeta){ for (const u of urls.length ? urls : [null]){ const r = await copiada(nombre, u, carpeta); if (r) return r; } return null; }
+let copia = null;
 /* Insignia propia: se ve si Steam no entrega la imagen de un logro, para que nunca quede un hueco roto. No se guarda: la próxima vez se vuelve a pedir */
 const LOGRO = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#1a2740"/><path fill="none" stroke="#8fb4d8" stroke-width="3" stroke-linejoin="round" d="M32 13l5.600 11.500 12.600 1.700-9.200 8.700 2.300 12.500L32 41.300l-11.300 6.100 2.300-12.500-9.200-8.700 12.600-1.700z"/></svg>';
 const logroPropio = () => new Response(LOGRO, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' } });
@@ -313,12 +315,13 @@ async function imagenAviso(u){ try { const h = new URL(u); if (h.protocol !== 'h
 async function avisoDeSteam(d){ const o = {}; for (const k of ['id', 'juego', 'quien', 'nombre', 'titulo', 'texto', 'inv']) o[k] = String(d[k] || '').slice(0, 300); for (const k of ['tipo', 'van', 'de', 'pc', 'n', 'invT']) o[k] = Number.isFinite(d[k]) ? d[k] : 0; o.hecho = d.hecho !== false; o.si = d.si !== false; o.imagen = d.imagen ? await imagenAviso(String(d.imagen)) : ''; alUi('aviso', o); }
 const sobreJuego = () => !!partida.id && !!win && !win.isDestroyed() && !win.isFocused();
 /* La interfaz decide qué dice el aviso; si hay un juego delante, se dibuja encima de él. Se resuelve cuando ha desaparecido */
+const casaOk = c => ['xbox', 'ps', 'steam'].includes(c) ? c : 'otro';
 const imagenOk = u => typeof u === 'string' && u.length <= 9e5 && /^(data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+|(arte|logro|amigo)\/[\w/-]+)$/.test(u) ? u : '';
 const limpiaAviso = o => {
   const q = {}; for (const k of ['titulo', 'texto', 'icono', 'pila', 'imagen']) q[k] = typeof o[k] === 'string' ? o[k].slice(0, k === 'imagen' ? 9e5 : 4000) : ''; q.imagen = imagenOk(q.imagen);
-  q.pie = typeof o.pie === 'string' ? o.pie.slice(0, 80) : ''; q.marca = ['xbox', 'ps', 'switch'].includes(o.marca) ? o.marca : 'xbox';
+  q.pie = typeof o.pie === 'string' ? o.pie.slice(0, 80) : ''; q.marca = o.marca === 'ps' ? 'ps' : 'xbox'; q.casa = casaOk(o.casa);
   q.barra = o.barra >= 0 ? Math.min(100, +o.barra) : -1; q.ms = Math.max(1500, Math.min(20000, +o.ms || 4500)); if (o.luego && typeof o.luego === 'object') q.luego = limpiaAviso({ ...o.luego, luego: null });
-  const a = o.anim; if (a && ['logro', 'raro', 'dlc', 'juego', 'total'].includes(a.tipo)) q.anim = { tipo: a.tipo, nombre: String(a.nombre || '').slice(0, 200), logros: Math.max(0, Math.min(9999, a.logros | 0)), imagen: imagenOk(a.imagen), pie: !!a.pie, quieto: !!a.quieto }; return q;
+  const a = o.anim; if (a && ['logro', 'raro', 'dlc', 'juego', 'total'].includes(a.tipo)) q.anim = { tipo: a.tipo, nombre: String(a.nombre || '').slice(0, 200), logros: Math.max(0, Math.min(9999, a.logros | 0)), imagen: imagenOk(a.imagen), titulo: typeof a.titulo === 'string' ? a.titulo.slice(0, 80) : '', casa: casaOk(a.casa), pie: !!a.pie, quieto: !!a.quieto }; return q;
 };
 /* Logros y trofeos con su animación. Los de un logro caben en una franja; los demás oscurecen la pantalla entera. El sonido lo pone la interfaz, a la vez */
 async function logroEncima(a){
@@ -596,7 +599,9 @@ app.whenReady().then(() => {
   tienda = crearTienda({ dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(12000) }), espera: !app.isPackaged && process.env.LAUNCHER_API ? 0 : 1700 });
   fs.rmSync(datos('estado-ejemplo.json'), { force: true });      /* resto de la versión de prueba */
   limpiarTienda();
-  api = crearApi({ dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(15000) }), avisar: enviar, locales: id => logrosLocales(lib.root, id) });
+  copia = crearCopia({ propia: path.join(app.getPath('documents'), 'Launcher de videojuegos'), archivo: datos('copia.json') });
+  setInterval(() => { if (copia.mal) api.copiar(); }, 10 * 6e4);
+  api = crearApi({ copia, dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(15000) }), avisar: enviar, locales: id => logrosLocales(lib.root, id) });
   registro.abrir(app.getPath('userData')); registro.anotar(`abre ${app.getVersion()}`);
   tamanos = crearTamanos({ dir: app.getPath('userData'), avisar: enviar }); fondos = crearFondos({ dir: app.getPath('userData') });
   let b = null; energia = crearEnergia({ descargas: () => lib.games.filter(g => !g.installed), bloqueo: { poner: () => { b = powerSaveBlocker.start('prevent-app-suspension'); }, quitar: () => { if (b !== null) powerSaveBlocker.stop(b); b = null; } }, anotar: registro.anotar,
@@ -622,6 +627,10 @@ app.whenReady().then(() => {
   canal('guia', on => on === undefined ? guia.estado() : guia.poner(!!on));
   const pin = crearPin({ archivo: datos('pin.json') }); canal('pin', (que, a, b) => que === 'hay' ? pin.hay() : que === 'probar' ? pin.probar(a) : que === 'poner' ? pin.poner(a, b) : { ok: false });
   canal('mandos', async () => { await mandos.medir(); return mandos.lista(); });
+  canal('copia', async que => {
+    if (que === 'elegir'){ const r = await dialog.showOpenDialog(win, { title: 'Elegir dónde guardar la copia de tus trofeos', defaultPath: copia.estado().carpeta, properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return copia.estado(); copia.elegir(r.filePaths[0]); }
+    if (que) { api.copiar(); if (que === 'elegir') enviar(); } return copia.estado();
+  });
   canal('steam', accion); canal('responder', responder); canal('enlace', enlace); canal('pintarAviso', pintarAviso); canal('logro', (id, n) => APPID.test(String(id)) && typeof n === 'string' && api.conectada ? api.conseguido(String(id), n) : false);
   canal('instalacion', id => APPID.test(String(id)) ? instalador.preparar(String(id)) : null);
   canal('instalar', instalar);

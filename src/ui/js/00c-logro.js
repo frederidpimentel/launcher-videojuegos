@@ -13,7 +13,7 @@ function prepararLogro(o){
   if (logroMal) return null;
   try {
     let e = document.getElementById('lesc'); if (!e){ e = nodoA('div'); e.id = 'lesc'; e.append(nodoA('div', 'velo'), nodoA('div', 'lhit')); } if (!e.isConnected) document.body.append(e);
-    e.hidden = false; e.className = 'lz-'+o.tipo; e.style.opacity = ''; const r = AvisoCien.monta(e, o); if (!r){ e.remove(); logroMal = true; return null; }
+    e.hidden = false; e.className = 'lz-'+o.tipo; e.dataset.casa = o.casa || 'otro'; e.style.opacity = ''; const r = AvisoCien.monta(e, o); if (!r){ e.remove(); logroMal = true; return null; }
     controlL = o.control || 'mando'; AvisoCien.usa(controlL); AvisoCien.llena(0); AvisoCien.pinta(0); logroA = {e, o, r, ll:0, prieta:false, corta:0};
     return o.quieto ? {sonido:0, salida:FIJO*2, fin:FIJO*2+.6, cambio:FIJO, fuera:FIJO*2} : {sonido:r.sonido, salida:r.salida, fin:r.fin, cambio:r.cambio, fuera:r.fuera};
   } catch (x){ console.warn(x); logroMal = true; logroA = null; const e = document.getElementById('lesc'); if (e) e.remove(); return null; }

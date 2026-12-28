@@ -8,7 +8,7 @@ function textoAviso(o){
   if (o.pie){ const q = nodoA('span', 'mth'); q.append('Mantén', nodoA('kbd', 'gb g-home'), o.pie); c.append(q); } return c;
 }
 function llenarAviso(e, o){
-  e.className = 'vtoast mto' + (o.clase ? ' ' + o.clase : '') + (o.pie ? ' con' : ''); e.dataset.pad = o.marca || 'xbox'; e.removeAttribute('style'); e.replaceChildren(); const ico = () => { const i = nodoA('span', 'mtg'); i.innerHTML = o.icono; return i; };
+  e.className = 'vtoast mto' + (o.clase ? ' ' + o.clase : '') + (o.pie ? ' con' : ''); e.dataset.pad = o.marca || 'xbox'; e.dataset.casa = o.casa || 'otro'; e.removeAttribute('style'); e.replaceChildren(); const ico = () => { const i = nodoA('span', 'mtg'); i.innerHTML = o.icono; return i; };
   if (o.imagen){ const i = nodoA('img', 'mti'); i.alt = ''; i.onerror = () => { if (o.icono) i.replaceWith(ico()); else i.remove(); }; i.src = o.imagen; e.append(i); } else if (o.icono) e.append(ico());
   const v = nodoA('span', 'mtv'); v.append(textoAviso(o)); e.append(v); const p = nodoA('span', 'mtp'); p.innerHTML = o.pila || ''; e.append(p); if (o.pie) e.append(nodoA('i', 'mtf')); return e;
 }

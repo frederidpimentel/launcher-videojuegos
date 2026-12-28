@@ -8,7 +8,7 @@ async function seguirEnCola(id, o){
   if (avisando && avisando.id===id && !avisando.luego){ avisando.luego = o; if (seguirAviso(limpioA(o)) || await window.launcher.seguirAviso(limpioA(o)).catch(() => false)) return; } avisoBajo(o);
 }
 function quitarDeCola(id){ for (let i = colaA.length; i--;) if (colaA[i].id===id) colaA.splice(i, 1); }
-const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, clase:o.clase || '', pie:o.pie || '', marca:document.documentElement.dataset.pad || 'xbox', ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
+const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, clase:o.clase || '', pie:o.pie || '', marca:document.documentElement.dataset.pad || 'xbox', casa:casaPad(), ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
 async function siguienteAviso(){
   const o = colaA.shift(); if (!o){ avisando = null; return; } avisando = o; if (o.anim && await animarLogro(o).catch(() => false)){ siguienteAviso(); return; }
   SND.play(o.son || 'open'); const q = limpioA(o);
@@ -20,7 +20,7 @@ async function siguienteAviso(){
 /* Logros y trofeos: con su animación y sus sonidos. false: este equipo no puede dibujarla y sale un aviso corriente */
 const SONL = t => [t, (t==='raro' ? 'logro' : t)+'-fin'], sonarLogro = (t, r) => { const [a, b] = SONL(t); SND.muestras([[a, r.sonido],[b, r.salida]]); };
 async function animarLogro(o){
-  const a = {...o.anim, pie:!!o.man, control:modo==='mando' ? 'mando' : 'teclado', quieto:quietoA()}; await SND.prepara(SONL(a.tipo));
+  const a = {...o.anim, casa:casaPad(), pie:!!o.man, control:modo==='mando' ? 'mando' : 'teclado', quieto:quietoA()}; await SND.prepara(SONL(a.tipo));
   if (await window.launcher.pintarAviso({...limpioA(o), anim:a}).catch(() => false)) return true;
   const r = prepararLogro(a); if (!r) return false; sonarLogro(a.tipo, r); await correrLogro(); return true;
 }

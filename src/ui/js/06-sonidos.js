@@ -57,7 +57,7 @@ const SND = (() => {
 })();
 
 function troBack(){
-  if (!S.tall && S.tset && dlcDe(S.sel).length){ troI = Math.max(0, filasConj(S.sel).indexOf(S.tset)); S.tset = ''; renderTro(); return; }      /* de los logros a la elección */
+  if (!S.tall && S.tset && dividido(S.sel)){ troI = Math.max(0, filasConj(S.sel).indexOf(S.tset)); S.tset = ''; renderTro(); return; }      /* de los logros a la elección */
   if (!S.tall && S.from){ S.tall = true; S.from = false; troI = S.back||0; renderTro(); return; }
   const tab = S.tall; soltarMarco();
   if (tab) troY = 0;
@@ -113,7 +113,7 @@ const sumaJuego = id => sumaTro(plata(id), azul(id), dlcDe(id).length ? morados(
 /* Juegos con logros de DLC aparte: primero se elige qué logros ver */
 function renderElige(){
   const el = $('tro'), g = GAMES.find(x => x.id===S.sel) || NULO, [n, tot] = achOf(g.id), pct = pctOf(n, tot);
-  const rows = filasConj(g.id).map((c,i) => { const [a, b] = achOf(g.id, c), p = pctOf(a, b), base = c==='base', t = TROF[g.id] || {m:{}}; return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${base ? 'Juego base' : dlcDe(g.id).find(x => x.g===c).n}</b><span>${a} de ${b} logros desbloqueados</span></span><span class="trr"><i class="${a>=b ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span>${filaTro(null, base ? azul(g.id) : null, base ? null : t.m[c] ? 1 : 0, a)}</div>`; }).join('');
+  const rows = filasConj(g.id).map((c,i) => { const [a, b] = achOf(g.id, c), p = pctOf(a, b), base = typeof c==='string', t = TROF[g.id] || {m:{}}; return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${nombreConj(g.id, c)}</b><span>${a} de ${b} logros desbloqueados</span></span><span class="trr"><i class="${a>=b ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span>${filaTro(null, base ? azulDe(g.id, c) : null, base ? null : t.m[c] ? 1 : 0, a)}</div>`; }).join('');
   el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}: elegir juego base o DLC">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
     <div class="tin">
@@ -143,7 +143,7 @@ function renderTro0(){
   el.style.top = '0px'; el.style.setProperty('--th', Math.max(0, document.querySelector('.top').getBoundingClientRect().bottom) + 'px');
   if (S.tall) return renderAll();
   if (eligiendo()) return renderElige();
-  const g = GAMES.find(x => x.id===S.sel) || NULO, cj = conjunto(), [n, tot] = achOf(g.id, cj), que = cj===undefined ? '' : cj==='base' ? 'Juego base' : dlcDe(g.id).find(x => x.g===cj).n;
+  const g = GAMES.find(x => x.id===S.sel) || NULO, cj = conjunto(), [n, tot] = achOf(g.id, cj), que = cj===undefined ? '' : nombreConj(g.id, cj);
   const pct = pctOf(n, tot);
   const ordered = orderedTro(g.id, cj);
   const rows = ordered.map(([t],i) => {

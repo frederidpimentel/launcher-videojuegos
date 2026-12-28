@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { evaluar } = require('./trofeos');
+const { unir } = require('./copia');
 const HORA = 36e5, DIA = 24 * HORA;
 const API = 'https://api.steampowered.com/';
 const limpio = t => String(t || '').replace(/[<>]/g, '').trim();
@@ -18,10 +19,10 @@ function direccionesComunidad(u){
   return [`https://shared.fastly.steamstatic.com/community_assets/images/${m[1]}`, `https://shared.akamai.steamstatic.com/community_assets/images/${m[1]}`,
     `https://cdn.fastly.steamstatic.com/steamcommunity/public/images/${m[1]}`, `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/${m[1]}`, u.replace(/^http:/, 'https:')];
 }
-const FORMATO = 3;                                             /* al subirlo se vuelven a pedir los logros guardados */
+const FORMATO = 4;                                             /* al subirlo se vuelven a pedir los logros guardados */
 
 /* locales(id): textos de los logros que Steam guarda en el disco */
-function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: enDisco = () => new Map() }){
+function crearApi({ copia = null, dir, pedir, avisar = () => {}, ahora = Date.now, locales: enDisco = () => new Map() }){
   const file = path.join(dir, 'steam-api.json');
   let d = null; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* primera vez */ }
   const vacio = () => ({ cuenta: '', t: 0, juegos: [], logros: {}, amigos: [], amigosT: 0, perfil: null, deseos: [], deseosF: {}, familia: null, ficha: null });
@@ -65,7 +66,8 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: en
 
   /* Registro de trofeos de esta cuenta. Va en su propio archivo: el plateado no lo guarda nadie más */
   const fileT = path.join(dir, 'trofeos.json'); let trof = {}; try { trof = JSON.parse(fs.readFileSync(fileT, 'utf8')) || {}; } catch { /* todavía no hay */ }
-  const guardarT = () => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(fileT + '.tmp', JSON.stringify(trof)); fs.renameSync(fileT + '.tmp', fileT); } catch { /* se repetirá al cambiar algo */ } };
+  if (copia) trof = unir(trof, copia.traer());
+  const guardarT = () => { if (copia){ trof = unir(trof, copia.traer()); copia.poner(trof); } try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(fileT + '.tmp', JSON.stringify(trof)); fs.renameSync(fileT + '.tmp', fileT); } catch { /* se repetirá al cambiar algo */ } };
   function revisarTrofeos(id){
     const e = d.logros[id]; if (!e || e.v !== FORMATO || !cuenta) return; const m = trof[cuenta] = trof[cuenta] || {}, antes = m[id], n = evaluar(e, antes, ahora());
     if (JSON.stringify(n) !== JSON.stringify(antes)){ m[id] = n; guardarT(); }
@@ -84,14 +86,16 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: en
   /* Reparte los logros: los de cada DLC, con su conjunto; el resto es el juego base, aunque el desarrollador lo haya dividido en varios */
   function repartir(l, lista, mios, antes){
     /* Steam no ha contestado con los conjuntos: se conservan los que se conocían */
-    if ((!lista.size || !lista.grupos.length) && antes && antes.c && antes.c.length){ const de = new Map(antes.l.map(a => [a.k, a.c])); for (const a of l) if (de.get(a.k)) a.c = de.get(a.k); return { l, c: antes.c, b: null, fi: false }; }
+    if ((!lista.size || !lista.grupos.length) && antes && ((antes.c && antes.c.length) || (antes.s && antes.s.length))){ const de = new Map(antes.l.map(a => [a.k, { ...(a.c ? { c: a.c } : {}), ...(a.s ? { s: a.s } : {}) }])); for (const a of l) if (de.get(a.k)) Object.assign(a, de.get(a.k)); return { l, c: antes.c, s: antes.s || [], b: null, fi: false }; }
     const previo = g => ((antes && antes.c) || []).find(x => x.g === g);
     const G = new Map(lista.grupos.map(g => [g.g, g])), de = a => lista.get(a.k.toLowerCase()) || {};
     l = l.filter(a => { const g = G.get(de(a).c); return a.ok || !(de(a).x || (g && (g.no || g.x))); });      /* lo retirado y lo que solo ve el desarrollador */
     for (const a of l){ const g = G.get(de(a).c); if (g && g.d) a.c = g.g; }
     const c = lista.grupos.filter(g => g.d && l.some(a => a.c === g.g)).sort((a, b) => a.o - b.o).map(g => { const m = mios && mios.get(g.g); const p = previo(g.g); return { g: g.g, n: g.n, d: String(g.d), al: (mios ? !!(m && m.al !== false) : !p || p.al) || l.some(a => a.c === g.g && a.ok), ok: !!(m && m.ok) }; });
     const base = lista.grupos.filter(g => !g.d && l.some(a => !a.c && (de(a).c || 0) === g.g));
-    return { l, c, b: mios && base.length ? base.every(g => (mios.get(g.g) || {}).ok) : null, fi: !!mios };
+    const varios = base.length > 1; if (varios) for (const a of l) if (!a.c && de(a).c) a.s = de(a).c;
+    const s = varios ? base.sort((a, b) => a.o - b.o).map(g => ({ g: g.g, n: g.n, ok: !!(mios && (mios.get(g.g) || {}).ok) })) : [];
+    return { l, c, s, b: mios && base.length ? base.every(g => (mios.get(g.g) || {}).ok) : null, fi: !!mios };
   }
   async function traerLogros(id){
     const [p, s, g, todos, mios] = await Promise.all([
@@ -205,7 +209,7 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: en
   /* Foto recién cambiada desde el launcher: no hace falta esperar a la próxima sincronización */
   function ponerRetrato(h){ if (d.perfil && /^[0-9a-f]{40}$/.test(h)){ d.perfil = { ...d.perfil, foto: h }; guardarLuego(); } }
 
-  return { conseguido, refrescar, ponerRetrato, ponerDeseo, ordenarDeseos, ponerFamilia, quitarFamilia, probar, usar, olvidar, sincronizar, amigos, guardar,
+  return { copiar: guardarT, conseguido, refrescar, ponerRetrato, ponerDeseo, ordenarDeseos, ponerFamilia, quitarFamilia, probar, usar, olvidar, sincronizar, amigos, guardar,
     get conectada(){ return !!clave; },
     juegos: () => clave ? d.juegos : [], perfil: () => clave ? d.perfil : null, deseos: () => clave ? d.deseos || [] : [], deseosF: () => d.deseosF || {}, familia: () => clave && d.familia ? d.familia : null, ficha: () => clave ? d.ficha : null,
     /* Direcciones posibles de la imagen de un logro, a partir de la que Steam dio para ese logro */
@@ -215,6 +219,7 @@ function crearApi({ dir, pedir, avisar = () => {}, ahora = Date.now, locales: en
     retrato: () => clave && d.perfil && d.perfil.foto ? `https://avatars.steamstatic.com/${d.perfil.foto}_full.jpg` : null,
     foto: h => /^[0-9a-f]{40}$/.test(h) ? `https://avatars.steamstatic.com/${h}_medium.jpg` : null,
     datos: () => clave ? { ...estado, t: d.t, amigosLista: d.amigos, deseos: d.deseos || [], deseosF: d.deseosF || {}, familia: d.familia ? d.familia.t : 0, ficha: d.ficha && { ...d.ficha, estado: (d.perfil || {}).estado || 0, juego: (d.perfil || {}).juego || '' }, logros: Object.fromEntries(Object.entries(d.logros).map(([id, v]) => [id, v.l.map(({ i, g, ...a }) => a)])),
+      bases: Object.fromEntries(Object.entries(d.logros).filter(([, v]) => v.s && v.s.length).map(([id, v]) => [id, v.s])),
       conjuntos: Object.fromEntries(Object.entries(d.logros).filter(([, v]) => v.c && v.c.length).map(([id, v]) => [id, v.c])), trofeos: Object.fromEntries(Object.entries(d.logros).filter(([, v]) => v.v === FORMATO).map(([id]) => [id, (trof[cuenta] || {})[id] || { a: 0, m: {}, p: 0 }])) } : { ...estado } };
 }
 module.exports = { crearApi, direccionesComunidad, ErrorSteam };

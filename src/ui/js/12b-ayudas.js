@@ -7,7 +7,7 @@ const AYA = {
 };
 const AYX = {
   game:'Ver juego', gen:'Filtrar', cart:'Abrir en Steam', verbib:'Ver en Biblioteca', ir:'Ver juego', log:'Ver logros', chat:'Abrir chat', pfsteam:'Abrir en Steam', wv:'Cambiar vista', ws:'Ordenar', wup:'Subir', wdn:'Bajar', wq:'Quitar', fondo:'Cambiar', sinfondo:'Quitar',
-  informe:'Copiar', cap:'Ampliar', reint:'Reintentar', back:'Volver', conectar:'Conectar', clave:'Obtener clave', entrarT:'Iniciar sesión', salirT:'Cerrar sesión', sincro:'Sincronizar', desconectar:'Desconectar', who:'Cambiar de perfil', avatar:'Cambiar foto', intro:'Ver animación', seg:'Elegir', hear:'Escuchar',
+  informe:'Copiar', copia:'Elegir', cap:'Ampliar', reint:'Reintentar', back:'Volver', conectar:'Conectar', clave:'Obtener clave', entrarT:'Iniciar sesión', salirT:'Cerrar sesión', sincro:'Sincronizar', desconectar:'Desconectar', who:'Cambiar de perfil', avatar:'Cambiar foto', intro:'Ver animación', seg:'Elegir', hear:'Escuchar',
   rumble:'Probar', un:'Desinstalar', reset:'Restablecer', buy:'Abrir en Steam'
 };
 const deMenu = (abierto, t) => abierto ? 'Cerrar' : t;
