@@ -757,7 +757,7 @@ kbd.gb:is(.g-l,.g-r){width:34px;border-radius:9px;font-size:12px}
 .tsw{position:relative;flex:none}.tsw .sortb.btn{width:44px;height:44px;min-height:44px;margin-left:6px}
 .tsw .sortm{top:52px;left:6px}
 .tprog{max-width:580px}.tgame small{margin-top:4px}
-.tk.rk{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;justify-items:center;align-items:end}
+.tk.rk{display:flex;gap:10px;justify-content:flex-end;align-items:flex-end}.tk.rk .ri{flex:0 0 calc((100% - 30px)/4);justify-content:center}
 .tsum .ttot{display:flex;flex-direction:column;align-items:center;justify-content:space-between;align-self:stretch;gap:8px}
 .tsum .ttot em{font-style:normal;font-size:13px;color:#d9d0e8;order:2}
 .tsum .ttot b{font-size:26px;line-height:40px}

@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). **Beta 0.13.1**.
+Aplicación para Linux (Electron). **Beta 0.13.2**.
 
 ## Uso
 

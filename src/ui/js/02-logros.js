@@ -40,7 +40,7 @@ const troList = (id, cj) => { const v = new Set(logrosDe(id, cj)); return (LOG[i
 /* Rareza: globo y porcentaje de jugadores que lo tienen. Por debajo del 10 % es raro, el mismo límite que usa Steam, y va en dorado */
 const esRaro = p => p!==null && p!==undefined && p < 10;
 const GLOBO = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4.1" ry="9.4"/><path d="M2.6 12h18.8M4.1 7.1c2.2 1.1 4.900 1.700 7.900 1.700s5.700-.6 7.900-1.700M4.100 16.900c2.200-1.100 4.900-1.700 7.900-1.700s5.700.6 7.900 1.700"/></svg>';
-const rareza = p => p===null || p===undefined ? '' : `<span class="rz${esRaro(p) ? ' oro' : ''}">${GLOBO}<span><span>Solo <b>${String(p).replace('.', ',')} %</b> de los jugadores</span><em>tiene este logro</em></span></span>`;
+const rareza = p => p===null || p===undefined ? '' : `<span class="rz${esRaro(p) ? ' oro' : ''}">${GLOBO}<span><span>${esRaro(p) ? 'Solo el' : 'El'} <b>${String(p).replace('.', ',')} %</b> de los jugadores</span><em>tiene este logro</em></span></span>`;
 const fechaN = s => { const d = new Date(s*1000), z = n => String(n).padStart(2,'0'); return `${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()}`; };
 function orderedGames(){
   const l = GAMES.filter(isPlayed), m = S.tsortA||'recent', n = g => { const [a,t] = achOf(g.id); return a/t; };
@@ -96,9 +96,9 @@ function revelar(){
 /* La misma tecla la enseña y la vuelve a ocultar */
 function descOculta(id, i){ const a = LOG[id][i], v = REVELADOS.has(id+'/'+a.k); return `<span data-oc="${i}"${v ? ' data-ver' : ''}>${v ? `${a.d || SIN_D} ${pista(['X'],['x'],'Ocultar')}` : `Logro oculto. ${pista(['X'],['x'],'Ver la descripción')}`}</span>`; }
 const SIN_D = 'Steam no publica la descripción de este logro.';
-/* Contadores, siempre en este orden: plateado, azul, morado y logros. null: ese no existe aquí. En las filas deja su hueco para que las columnas coincidan */
+/* Contadores, siempre en este orden: plateado, azul, morado y logros. null: ese no existe aquí, y los demás se juntan sin dejar hueco */
 const sumaTro = (p, a, m, l) => [[TP(40), p, '100 %'], [TC(TIERS.plat[1],40), a, 'Juego base'], [TC(TIERS.dlc[1],40), m, 'DLC'], [MD('#fff',40), l, 'Logros']].filter(x => x[1]!==null).map(x => tsItem(...x)).join('');
-const filaTro = (p, a, m, l) => `<span class="tk rk">${[[TP(30), p, p===1 ? 'trofeo del 100 %' : 'trofeos del 100 %'], [TC(TIERS.plat[1],30), a, a===1 ? 'trofeo del juego base' : 'trofeos del juego base'], [TC(TIERS.dlc[1],30), m, m===1 ? 'trofeo de DLC' : 'trofeos de DLC'], [MD('#fff',30), l, 'logros']].map(([i, v, t]) => v===null ? '<span class="ri"></span>' : `<span class="ri" title="${t}" aria-label="${v} ${t}">${i}<b>${v}</b></span>`).join('')}</span>`;
+const filaTro = (p, a, m, l) => `<span class="tk rk">${[[TP(30), p, p===1 ? 'trofeo del 100 %' : 'trofeos del 100 %'], [TC(TIERS.plat[1],30), a, a===1 ? 'trofeo del juego base' : 'trofeos del juego base'], [TC(TIERS.dlc[1],30), m, m===1 ? 'trofeo de DLC' : 'trofeos de DLC'], [MD('#fff',30), l, 'logros']].filter(x => x[1]!==null).map(([i, v, t]) => `<span class="ri" title="${t}" aria-label="${v} ${t}">${i}<b>${v}</b></span>`).join('')}</span>`;
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);
   const [un, all] = reg.reduce((s,g) => { const [a,t] = achOf(g.id); return [s[0]+a, s[1]+t]; }, [0,0]), pct = pctOf(un, all);

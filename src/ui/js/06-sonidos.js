@@ -29,6 +29,7 @@ const SND = (() => {
   /* Marimba, el sonido del launcher */
   const SONIDOS = {
       nav:() => { tone(784,784,0,.1,.06); tone(2352,2352,0,.03,.012); },
+      lista:() => tone(740,740,0,.07,.02),      /* el mismo toque, corto y muy suave: en las listas de logros suena muchas veces seguidas */
       ok:() => { tone(587,587,0,.12,.06); tone(740,740,.06,.12,.06); tone(880,880,.12,.2,.06); },
       back:() => { tone(880,880,0,.1,.055); tone(587,587,.07,.2,.055); },
       open:() => { [392,494,587].forEach((f,i) => { tone(f,f,i*.05,.16,.05); tone(f*3,f*3,i*.05,.04,.012); }); },
@@ -38,7 +39,7 @@ const SND = (() => {
   };
   const play = (name) => {
     const fn = SONIDOS[name]; if (!on() || !fn) return;
-    const now = performance.now(), gap = name==='nav' ? 45 : 70;
+    const now = performance.now(), gap = name==='nav' || name==='lista' ? 45 : 70;
     if (last[name] && now - last[name] < gap) return;
     last[name] = now;
     try{ if (!init() || ctx.state!=='running') return; fn(); }catch(e){}
