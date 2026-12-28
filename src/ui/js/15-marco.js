@@ -78,7 +78,7 @@ function chase(t){
   { const fk = ft && !fila ? (ft===tile ? 'tile:'+S.sel : (ft.dataset.a||ft.dataset.dn||ft.dataset.f||ft.id||ft.className)+':'+(ft.dataset.a==='play' ? '' : (ft.textContent||'').slice(0,16))) : '';
     if (calla) calla--; if (!calla && sndFk!==null && fk && fk!==sndFk) SND.play('nav');
     sndFk = fk || sndFk;
-    const lv = (S.det?1:0)+(S.tro ? (!S.tall && S.from ? 2 : 1) : 0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.pmenu?1:0)+(S.tmenu?1:0)+(S.dabout && !abCierra?1:0)+(S.view==='settings'||S.view==='perfil'?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
+    const lv = (S.det?1:0)+(S.tro ? (!S.tall && S.from ? 2 : 1) + (!S.tall && conjunto() ? 1 : 0) : 0)+(S.cmodal?1:0)+(S.menu?1:0)+(S.nmenu?1:0)+(S.fmenu?1:0)+(S.pmenu?1:0)+(S.tmenu?1:0)+(S.dabout && !abCierra?1:0)+(S.view==='settings'||S.view==='perfil'?1:0)+(S.omenu?1:0)+(S.lmenu?1:0)+(S.dmenu?1:0)+(S.dorg?1:0)+(S.dcolv?1:0);
     if (performance.now()-navT < 500) sndLv = lv;   /* cambiar de pestaña no es abrir ni retroceder */
     if (!calla && sndLv!==null && lv!==sndLv){ SND.play(lv>sndLv ? 'open' : 'close'); sndChg = performance.now(); }
     sndLv = lv; }

@@ -21,7 +21,6 @@ function ponerApi(p, datos){
   ponerPerfil(p.cuenta);
   const orden = ordenAntes && APIS.deseos; FAMILIA = p.familia || '';
   const a = APIS = p.api || {conectada:false}, logros = a.logros || {};
-  const conocidos = new Set(Object.keys(LOG).filter(id => LOG[id].length));
   for (const id of Object.keys(LOG)) if (!logros[id]) delete LOG[id];
   for (const [id, l] of Object.entries(logros)){
     const antes = LOG[id]; LOG[id] = l;
@@ -29,7 +28,8 @@ function ponerApi(p, datos){
     const tenia = new Set(antes.filter(x => x.ok).map(x => x.k)), nuevos = l.filter(x => x.ok && !tenia.has(x.k));
     if (nuevos.length>3) avisar(id, `${nuevos.length} logros desbloqueados`, datos); else nuevos.forEach(x => avisar(id, 'Logro desbloqueado: ' + x.n, datos));
   }
-  revisarCien(conocidos, datos);
+  const antesT = new Map(Object.entries(TROF)); for (const [q, v] of [[CONJ, a.conjuntos], [TROF, a.trofeos]]){ for (const id of Object.keys(q)) delete q[id]; Object.assign(q, v || {}); }
+  nuevosTrofeos(antesT, datos);
   if (orden) a.deseos = orden;                               /* se está ordenando la lista ahora mismo */
   FRIENDS.length = 0;
   const COL = ['#f6c177','#eb6f92','#9ccfd8','#c4a7e7','#a3d9a5','#f0a58f'];

@@ -3,7 +3,8 @@
      ayudante cierra <ventana>    le pide que se cierre, como con la X; sirve también si está oculta
      ayudante vigila              lee órdenes por la entrada, una por línea:
         puntero 1|0   oculta el puntero sobre las ventanas X11 (los juegos) hasta que se use el ratón o el teclado
-        mando         se acaba de usar el mando: el puntero vuelve a ocultarse
+        mando         se acaba de usar el mando: el puntero vuelve a ocultarse. Al volver al ratón o al teclado escribe «t» en la salida
+        h 1|0         mientras un aviso dice «Pulsa H», escribe «h» en la salida cuando se pulsa esa tecla. Ninguna otra se mira ni se anota
      ayudante lienzo [carpeta]    ventana transparente encima de todo, que no recibe ratón ni teclado ni quita el foco al juego. Lee órdenes
                                   binarias por la entrada (ver lienzo) y escribe líneas en la salida. También retiene los mandos mientras se le
                                   pida, para que lo que se pulse en el menú no llegue al juego. «carpeta» sustituye a /dev/input en las pruebas
@@ -11,6 +12,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
+#include <X11/keysym.h>
 #include <X11/extensions/shape.h>
 #include <X11/extensions/XInput2.h>
 #include <X11/extensions/Xfixes.h>
@@ -48,14 +50,14 @@ static int captura(const char *s){
 static volatile sig_atomic_t fin = 0; static void salir(int s){ (void)s; fin = 1; }
 
 static int vigila(void){
-  Display *d = XOpenDisplay(NULL); int op = 0, e, r, quiere = 0, oculto = 0; double mov = 0, t0 = 0; Window raiz = 0;
+  Display *d = XOpenDisplay(NULL); int op = 0, e, r, quiere = 0, oculto = 0, pad = 0, h = 0, th = 0; double mov = 0, t0 = 0; Window raiz = 0;
   struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = salir; sigaction(SIGTERM, &sa, NULL); sigaction(SIGINT, &sa, NULL); sigaction(SIGHUP, &sa, NULL);
   if (d){
     XSetErrorHandler(nada); raiz = DefaultRootWindow(d); int ma = 2, mi = 2, fa = 4, fi = 0;
     if (!XFixesQueryExtension(d, &e, &r) || !XFixesQueryVersion(d, &fa, &fi) || !XQueryExtension(d, "XInputExtension", &op, &e, &r) || XIQueryVersion(d, &ma, &mi) != Success){ XCloseDisplay(d); d = NULL; }
     else {
       unsigned char m[XIMaskLen(XI_LASTEVENT)]; memset(m, 0, sizeof m); XISetMask(m, XI_RawMotion); XISetMask(m, XI_RawButtonPress); XISetMask(m, XI_RawKeyPress);
-      XIEventMask em = { XIAllMasterDevices, sizeof m, m }; XISelectEvents(d, raiz, &em, 1); XFlush(d);
+      XIEventMask em = { XIAllMasterDevices, sizeof m, m }; XISelectEvents(d, raiz, &em, 1); XFlush(d); th = XKeysymToKeycode(d, XK_h);
     }
   }
   char buf[16384]; size_t l = 0;
@@ -69,20 +71,23 @@ static int vigila(void){
       while ((s = strchr(q, '\n'))){
         *s = 0;
         if (!strncmp(q, "puntero ", 8)){ quiere = q[8] == '1'; if (quiere) OCULTA; else ENSENA; }
-        else if (!strcmp(q, "mando")) OCULTA;
+        else if (!strcmp(q, "mando")){ pad = 1; mov = 0; OCULTA; }
+        else if (!strncmp(q, "h ", 2)) h = q[2] == '1';
         q = s + 1;
       }
       l = strlen(q); memmove(buf, q, l + 1); if (l > sizeof buf - 2) l = 0;
     }
     while (d && XPending(d)){
       XEvent ev; XNextEvent(d, &ev); XGenericEventCookie *c = &ev.xcookie; if (ev.type != GenericEvent || c->extension != op || !XGetEventData(d, c)) continue;
-      if (oculto){
-        if (c->evtype != XI_RawMotion) ENSENA;                                         /* tecla o botón del ratón */
-        else {
+      if (h && th && c->evtype == XI_RawKeyPress && ((XIRawEvent *)c->data)->detail == th){ h = 0; puts("h"); fflush(stdout); }
+      if (oculto || pad){
+        int usa = c->evtype != XI_RawMotion;                                           /* tecla o botón del ratón */
+        if (!usa){
           /* Un roce en la mesa no cuenta: hace falta un movimiento seguido */
           XIRawEvent *w = c->data; double *v = w->raw_values, s = 0; for (int i = 0; i < w->valuators.mask_len * 8 && i < 2; i++) if (XIMaskIsSet(w->valuators.mask, i)) s += fabs(*v++);
-          double t = ahora(); if (t - t0 > 400) mov = 0; t0 = t; mov += s; if (mov > 40) ENSENA;
+          double t = ahora(); if (t - t0 > 400) mov = 0; t0 = t; mov += s; usa = mov > 40;
         }
+        if (usa){ ENSENA; mov = 0; if (pad){ pad = 0; puts("t"); fflush(stdout); } }
       }
       XFreeEventData(d, c);
     }

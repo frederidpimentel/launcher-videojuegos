@@ -53,14 +53,24 @@ function aceptarInvitacion(quien, t, app){
 async function irAlLauncher(f){
   if (boot) return; if (S.home) quitarHome(); if (S.cmodal) closeCover(); if (S.det) soltarDet(); if (lanz) soltarLanzamiento(); if (enJuego) verVolver = enJuego; repintar(); callarFoco(); f(); cr = null; snapT = performance.now()+320; if (enJuego) await window.launcher.juego('salir');
 }
-function verLogrosDe(id){ irAlLauncher(() => { setFilter('installed'); S.sel = id; render(); act('trophies'); }); }
+function verLogrosDe(id, cj){ irAlLauncher(() => { setFilter('installed'); S.sel = id; render(); act('trophies'); if (cj && eligiendo()){ S.tset = cj; renderTro(); } if (S.tro){ $('tscr').focus({preventScroll:true}); troSet(0); } }); }
 
-/* ===== Juego completado: todos sus logros. Se avisa una vez; si más adelante le añaden logros, otra vez al conseguirlos ===== */
-function completado(id){
-  const g = GAMES.find(x => x.id===id); if (!g) return; const t = achOf(id)[1]; avisar(id, 'Todos los logros conseguidos'); NOTIFS.unshift({id:S.avisos[0].id, g:id, t:g.title, m:'Todos los logros conseguidos', w:'ahora mismo'}); renderNotif(); save();
-  avisoBajo({titulo:'Juego completado', texto:`${g.title} · ${t} de ${t} logros`, icono:TC('currentColor',40), clase:'cien', son:'cien', ms:10000, pie:'para ver sus logros', man:() => verLogrosDe(id)});
+/* ===== Trofeos. Los lleva src/main/trofeos.js; aquí se celebra cada uno al llegar: primero los de los DLC, después el del juego base y al final el del 100 % ===== */
+function ganado(id, tipo, cj){
+  const g = GAMES.find(x => x.id===id); if (!g) return; const c = tipo==='dlc' ? cj : tipo==='juego' ? 'base' : undefined, t = achOf(id, c)[1], n = tipo==='dlc' ? ((CONJ[id] || []).find(x => x.g===cj) || {}).n || 'DLC' : g.title;
+  const que = {dlc:'Has desbloqueado todos los logros del DLC', juego:'Has desbloqueado todos los logros del juego base', total:'Has completado el 100 % del juego'}[tipo], ico = {dlc:TC(TIERS.dlc[1],40), juego:TC(TIERS.plat[1],40), total:TP(36)}[tipo];
+  avisoBajo({titulo:que, texto:`${n} · ${t} de ${t} logros`, icono:ico, son:'done', ms:10000, pie:'para ver sus logros', man:() => verLogrosDe(id, c), anim:{tipo, nombre:n, logros:t}});
 }
-/* antes: juegos cuyos logros ya se conocían. En los demás es la primera lectura y no hay nada que celebrar */
-function revisarCien(antes, datos = S){ const c = datos.cien = datos.cien || {}; for (const id of Object.keys(LOG)){ const n = LOG[id].length; if (!full(id) || (c[id]||0) >= n) continue; c[id] = n; if (antes.has(id)) setTimeout(completado, 900, id); } }
+/* antes: los trofeos que ya se conocían. Un juego que no estaba es la primera lectura, y no hay nada que celebrar, salvo que se acabe de estrenar: su último logro es de hace menos de tres horas */
+const recienU = id => Date.now()/1000-Math.max(0, ...(LOG[id] || []).map(a => a.ok ? a.u : 0)) < 10800;
+function nuevosTrofeos(antes, datos){
+  let i = 0; const pon = (id, tipo, texto, cj) => { avisar(id, texto, datos); setTimeout(ganado, 900+i++, id, tipo, cj); };
+  for (const [id, r] of Object.entries(TROF)){
+    const q = antes.get(id) || (antes.size && recienU(id) ? {a:0, m:{}, p:0} : null); if (!q || !GAMES.some(g => g.id===id)) continue;
+    for (const k of Object.keys(r.m)) if (!q.m[k]) pon(id, 'dlc', `Trofeo del DLC: ${((CONJ[id] || []).find(x => x.g===+k) || {}).n || 'completado'}`, +k);
+    if (r.a && !q.a) pon(id, 'juego', 'Trofeo del juego base'); if (r.p && !q.p) pon(id, 'total', 'Trofeo del 100 %');
+  }
+  if (i && datos===S) save();
+}
 /* Steam avisa de cada logro en el momento: no hace falta esperar a la próxima sincronización */
-function marcarLogro(id, nombre){ const l = LOG[id], a = l && l.find(x => x.n===nombre && !x.ok); if (!a) return; a.ok = true; a.u = Math.floor(Date.now()/1000); revisarCien(new Set([id])); save(); }
+function marcarLogro(id, nombre){ const a = (LOG[id] || []).find(x => x.n===nombre && !x.ok); if (a){ a.ok = true; a.u = Math.floor(Date.now()/1000); } window.launcher.logro(id, nombre || '').catch(() => {}); }

@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). Versión 0.12.0: **Beta 2**. La Beta 1 es el prototipo de interfaz en un solo HTML.
+Aplicación para Linux (Electron). **Beta 0.13.0**.
 
 ## Uso
 
@@ -37,6 +37,7 @@ Aplicación para Linux (Electron). Versión 0.12.0: **Beta 2**. La Beta 1 es el 
 | `src/main/ventanas.js` | Trae ventanas al frente (`wmctrl`), detecta las nuevas (`xprop`) y oculta las informativas de Steam (`xdotool`) |
 | `src/main/sesion.js` | Sesión de la tienda: lista de deseos, grupo familiar y foto de perfil |
 | `src/main/api.js` | API web de Steam: biblioteca, logros y amigos, con copia en disco |
+| `src/main/trofeos.js` | Reglas de los trofeos: azul (juego base) y morado (DLC), según Steam; plateado (100 %), propio del launcher y permanente. Se guardan en `trofeos.json` |
 | `src/main/tienda.js` | Tienda de Steam: listas, precios, búsqueda, fichas e imágenes |
 | `src/main/carrito.js` | Carrito de la cuenta de Steam: leer, añadir y quitar. Nunca paga |
 | `src/main/cuadros.js` | Imágenes cuadradas de la lista de la Biblioteca (propias o de SteamGridDB) |
@@ -49,7 +50,9 @@ Aplicación para Linux (Electron). Versión 0.12.0: **Beta 2**. La Beta 1 es el 
 | `src/ui/js/08b-carrito.js` | Carrito y contenido descargable |
 | `src/ui/js/09c-filtros.js` | Panel de filtrar y ordenar, y orden personalizado |
 | `src/ui/js/09d-cuadros.js` | Compone las imágenes cuadradas |
-| `src/ui/js/10f-amigos.js` | Chat, invitaciones y juego completado |
+| `src/ui/js/00b-animacion.js`, `00c-logro.js` | Animaciones de logros y trofeos (WebGL): el dibujo y su reproducción, dentro del launcher y encima de un juego |
+| `src/ui/js/02-logros.js` | Logros: contadores, conjuntos (juego base y DLC) y rareza |
+| `src/ui/js/10f-amigos.js` | Chat, invitaciones y avisos de los trofeos nuevos |
 | `src/ui/js/13-fijados.js` | Mover juegos: fijados y orden personalizado, con teclas, mando o ratón |
 | `src/ui/js/10b-lanzamiento.js` | Abrir un juego: mensajes, animación y avisos propios |
 | `src/ui/js/10c-home.js` | Menú Home y avisos del mando |

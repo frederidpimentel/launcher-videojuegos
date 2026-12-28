@@ -281,7 +281,7 @@ async function carro(que, v){
   return que === 'quitar' ? carrito.quitar(v) : que === 'vaciar' ? carrito.vaciar() : { ok: false, error: 'rechazo' };
 }
 /* ===== Abrir un juego: sin las ventanas informativas de Steam, y con aviso propio cuando Steam necesita una respuesta ===== */
-const ayudante = crearAyudante({ anotar: registro.anotar }), volumen = crearVolumen();
+const ayudante = crearAyudante({ anotar: registro.anotar, alTeclado: () => usa('teclado'), alH: () => { if (avisos.activo) avisos.ejecutar('cerrarAviso(true)'); alUi('home', { mantener: true }); } }), volumen = crearVolumen();
 let ordenA = Promise.resolve();      /* los estados llegan a la interfaz en el orden en que ocurren */
 const partida = crearPartida({ anotar: registro.anotar, root: () => lib.root, ventanas, ayudante, avisar: (...x) => { ordenA = ordenA.then(() => avisarUi(...x)).catch(() => {}); } });
 async function avisarUi(id, estado, d = {}){
@@ -313,14 +313,25 @@ async function imagenAviso(u){ try { const h = new URL(u); if (h.protocol !== 'h
 async function avisoDeSteam(d){ const o = {}; for (const k of ['id', 'juego', 'quien', 'nombre', 'titulo', 'texto', 'inv']) o[k] = String(d[k] || '').slice(0, 300); for (const k of ['tipo', 'van', 'de', 'pc', 'n', 'invT']) o[k] = Number.isFinite(d[k]) ? d[k] : 0; o.hecho = d.hecho !== false; o.si = d.si !== false; o.imagen = d.imagen ? await imagenAviso(String(d.imagen)) : ''; alUi('aviso', o); }
 const sobreJuego = () => !!partida.id && !!win && !win.isDestroyed() && !win.isFocused();
 /* La interfaz decide qué dice el aviso; si hay un juego delante, se dibuja encima de él. Se resuelve cuando ha desaparecido */
+const imagenOk = u => typeof u === 'string' && u.length <= 9e5 && /^(data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+|(arte|logro|amigo)\/[\w/-]+)$/.test(u) ? u : '';
 const limpiaAviso = o => {
-  const q = {}; for (const k of ['titulo', 'texto', 'icono', 'pila', 'imagen']) q[k] = typeof o[k] === 'string' ? o[k].slice(0, k === 'imagen' ? 9e5 : 4000) : ''; if (q.imagen && !/^(data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+|(arte|logro|amigo)\/[\w/-]+)$/.test(q.imagen)) q.imagen = '';
-  q.pie = typeof o.pie === 'string' ? o.pie.slice(0, 80) : ''; q.clase = o.clase === 'cien' ? 'cien' : ''; q.marca = ['xbox', 'ps', 'switch'].includes(o.marca) ? o.marca : 'xbox';
-  q.barra = o.barra >= 0 ? Math.min(100, +o.barra) : -1; q.ms = Math.max(1500, Math.min(20000, +o.ms || 4500)); if (o.luego && typeof o.luego === 'object') q.luego = limpiaAviso({ ...o.luego, luego: null }); return q;
+  const q = {}; for (const k of ['titulo', 'texto', 'icono', 'pila', 'imagen']) q[k] = typeof o[k] === 'string' ? o[k].slice(0, k === 'imagen' ? 9e5 : 4000) : ''; q.imagen = imagenOk(q.imagen);
+  q.pie = typeof o.pie === 'string' ? o.pie.slice(0, 80) : ''; q.marca = ['xbox', 'ps', 'switch'].includes(o.marca) ? o.marca : 'xbox';
+  q.barra = o.barra >= 0 ? Math.min(100, +o.barra) : -1; q.ms = Math.max(1500, Math.min(20000, +o.ms || 4500)); if (o.luego && typeof o.luego === 'object') q.luego = limpiaAviso({ ...o.luego, luego: null });
+  const a = o.anim; if (a && ['logro', 'raro', 'dlc', 'juego', 'total'].includes(a.tipo)) q.anim = { tipo: a.tipo, nombre: String(a.nombre || '').slice(0, 200), logros: Math.max(0, Math.min(9999, a.logros | 0)), imagen: imagenOk(a.imagen), pie: !!a.pie, quieto: !!a.quieto }; return q;
 };
+/* Logros y trofeos con su animación. Los de un logro caben en una franja; los demás oscurecen la pantalla entera. El sonido lo pone la interfaz, a la vez */
+async function logroEncima(a){
+  const chico = a.tipo === 'logro' || a.tipo === 'raro', tam = chico ? { an: 880, al: 336 } : null; if (!await avisos.preparar(partida.ventana, 0, tam)) return false; await avisos.ejecutar('despejar()');
+  const r = await avisos.ejecutar(`prepararLogro(${JSON.stringify({ ...a, encima: true, control: usado, ...(chico ? { vista: [1100, 720] } : {}) })})`); if (!r || !(r.fin > 0)) return false;
+  await avisos.fundir(256, 1); alUi('sonar', { tipo: a.tipo, sonido: r.sonido, salida: r.salida }); const t = a.pie ? [setTimeout(ayudante.espera, r.cambio * 1000, true), setTimeout(ayudante.espera, r.fuera * 1000, false)] : [];
+  const ok = await avisos.ejecutar('correrLogro()'); t.forEach(clearTimeout); if (a.pie) ayudante.espera(false); await avisos.fundir(0, 1); clearTimeout(avisoT); avisoT = setTimeout(() => avisos.cerrar(), 60000); return ok === true;
+}
+/* Lo último que se ha usado con el juego delante: decide si el aviso dice «Mantén» o «Pulsa H» */
+let usado = 'teclado'; function usa(que){ if (que === usado) return; usado = que; if (avisos.activo) avisos.ejecutar(`controlL = '${que}'`); }
 async function pintarAviso(o){
   if (!sobreJuego() || !o || typeof o !== 'object') return false; const q = limpiaAviso(o); clearTimeout(avisoT); await partida.delante();
-  const p = avisoVa = avisoVa.then(async () => { if (!await avisos.preparar(partida.ventana, 34)) return false; await avisos.ejecutar('despejar()'); await avisos.fundir(256, 1); const ok = await avisos.ejecutar(`ponerAviso(${JSON.stringify(q)})`); await avisos.fundir(0, 1); clearTimeout(avisoT); avisoT = setTimeout(() => avisos.cerrar(), 60000); return ok === true; }).catch(e => { registro.anotar('aviso: ' + e.message); return false; });
+  const p = avisoVa = avisoVa.then(async () => { if (q.anim){ if (await logroEncima(q.anim)) return true; alUi('sonar', {}); } if (!await avisos.preparar(partida.ventana, 34)) return false; await avisos.ejecutar('despejar()'); await avisos.fundir(256, 1); const ok = await avisos.ejecutar(`ponerAviso(${JSON.stringify(q)})`); await avisos.fundir(0, 1); clearTimeout(avisoT); avisoT = setTimeout(() => avisos.cerrar(), 60000); return ok === true; }).catch(e => { registro.anotar('aviso: ' + e.message); return false; });
   return p;
 }
 /* Añade un segundo mensaje al aviso que se está viendo, por ejemplo la batería cuando el mando la comunica */
@@ -380,9 +391,9 @@ const alUi = (canal, d) => { if (listo && win && !win.isDestroyed()) win.webCont
 const prueba = !app.isPackaged && process.env.LAUNCHER_MANDOS;
 /* Mantener el botón central acepta el aviso que se esté viendo: la interfaz decide si tiene algo que aceptar */
 const apretar = on => { alUi('home', { pulsa: on }); if (avisos.activo) avisos.ejecutar(`apretarAviso(${!!on})`); };
-const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { apretar(true); if (!menu.reteniendo) antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alSoltar: () => apretar(false), alMantener: () => { apretar(false); if (avisos.activo) avisos.ejecutar('cerrarAviso(true)'); if (!menu.reteniendo) alUi('home', { mantener: true }); }, alHome: () => { if (!menu.reteniendo) home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => ayudante.mando(),
+const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { apretar(true); if (!menu.reteniendo) antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alSoltar: () => apretar(false), alMantener: () => { apretar(false); if (avisos.activo) avisos.ejecutar('cerrarAviso(true)'); if (!menu.reteniendo) alUi('home', { mantener: true }); }, alHome: () => { if (!menu.reteniendo) home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => { usa('mando'); ayudante.mando(); },
   alCambiar: (evento, mando, lista) => {
-    alUi('mandos', { evento, mando, lista }); if (partida.id && evento !== 'bateria') puntero(true);
+    alUi('mandos', { evento, mando, lista }); if (!lista.length) usa('teclado'); if (partida.id && evento !== 'bateria') puntero(true);
     /* Con el juego delante lo dibuja el launcher encima; con otro programa, el escritorio */
     if (evento === 'nivel' && mando.bat.n < 2 && win && !win.isDestroyed() && !win.isFocused() && !partida.id && Notification.isSupported()) new Notification({ title: mando.nombre, body: mando.bat.n ? `Batería al ${mando.bat.pc ?? 10} % de su capacidad` : 'Está a punto de agotarse', urgency: 'critical', silent: true, icon: path.join(UI, 'img/icono.png') }).show();
   }, ...(prueba ? { dev: path.join(prueba, 'dev'), sys: path.join(prueba, 'sys'), cada: 500, repaso: 500 } : {}) });
@@ -611,7 +622,7 @@ app.whenReady().then(() => {
   canal('guia', on => on === undefined ? guia.estado() : guia.poner(!!on));
   const pin = crearPin({ archivo: datos('pin.json') }); canal('pin', (que, a, b) => que === 'hay' ? pin.hay() : que === 'probar' ? pin.probar(a) : que === 'poner' ? pin.poner(a, b) : { ok: false });
   canal('mandos', async () => { await mandos.medir(); return mandos.lista(); });
-  canal('steam', accion); canal('responder', responder); canal('enlace', enlace); canal('pintarAviso', pintarAviso);
+  canal('steam', accion); canal('responder', responder); canal('enlace', enlace); canal('pintarAviso', pintarAviso); canal('logro', (id, n) => APPID.test(String(id)) && typeof n === 'string' && api.conectada ? api.conseguido(String(id), n) : false);
   canal('instalacion', id => APPID.test(String(id)) ? instalador.preparar(String(id)) : null);
   canal('instalar', instalar);
   canal('deseo', deseo); canal('ordenarDeseos', ordenarDeseos); canal('cancelar', cancelar); canal('informe', informe);

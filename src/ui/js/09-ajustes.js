@@ -54,7 +54,7 @@ function panelBody(k){
     + vrow('Añadir juegos nuevos solos','Vigila la carpeta steamapps y añade lo que instales.', vtog('autodl', cfg('autodl')))
     + vrow('Restablecer ajustes','No afecta a tus juegos, fijados ni colecciones.', vbtn('reset', S.rst ? '¿Seguro? Pulsa otra vez' : 'Restablecer'))
     + vrow('Informe de problemas','Copia al portapapeles lo último que anotaron el launcher, Steam y el sistema, incluido lo que pasó antes del último reinicio. No lleva claves, contraseñas ni tu número de cuenta.', vbtn('informe','Copiar'))
-    + vrow('Versión','Beta 2', `<span class="vval">${VERSION}</span>`);
+    + vrow('Versión','', `<span class="vval">Beta ${VERSION}</span>`);
 }
 /* Lista con su propio desplazamiento: se desvanece solo por el lado en el que quedan juegos */
 function vlistF(){ const l = $('vlist'); if (!l) return; l.style.setProperty('--fa', Math.min(56, l.scrollTop)+'px'); l.style.setProperty('--fb', Math.min(56, Math.max(0, l.scrollHeight-l.clientHeight-l.scrollTop))+'px'); }

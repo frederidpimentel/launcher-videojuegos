@@ -64,7 +64,7 @@ function poll(){
       }
       if (S.tro){
         if (p.buttons[1]?.pressed && !pad.b){ const o = menuOwner(); if (S.nmenu || S.fmenu || S.pmenu){ S.nmenu = S.fmenu = S.pmenu = false; renderNotif(); renderFriends(); renderPerfil(); o.focus({preventScroll:true}); } else if (S.tmenu){ menuTro(false); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); } else act('closetro'); }
-        else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); }
+        else if (p.buttons[0]?.pressed && !pad.a){ const fa = document.activeElement; if (fa && fa.closest && fa.closest('button,#avatar')) fa.click(); else if (S.tall) act('opengame'); else if (eligiendo()) act('conjunto'); }
         else if (now.x && !pad.x) revelar();
         else if (go.l) troNav('ArrowLeft');
         else if (go.r) troNav('ArrowRight');

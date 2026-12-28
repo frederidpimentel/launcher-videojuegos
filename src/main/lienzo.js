@@ -38,14 +38,14 @@ function crearLienzo({ BrowserWindow, pagina, tam = null, mandos = '-', anotar =
     }
     const w = v, [a, b] = w.getContentSize(); if (a !== an || b !== al) w.setContentSize(an, al); const ok = await w._lista; if (!ok || w.isDestroyed()) return false; if (w._e !== e){ w._e = e; w.webContents.setZoomFactor(e); await pausa(30); } return true;
   }
-  async function preparar(ventana = 0, abajo = 0){
+  async function preparar(ventana = 0, abajo = 0, t0 = tam){
     if (!proceso()) return null; const t = await pide(orden('M', 0, 0, 0, 0, ventana), 'lienzo', 2500); if (!t || !(t[0] > 0)) return null; escala = t[0] / base; const e = Math.max(1, Math.min(3, escala));
-    if (tam){ const q = await pide(orden('M', 0, Math.round(abajo * e), Math.round(tam.an * e), Math.round(tam.al * e), ventana), 'lienzo', 2500); if (!q) return null; medida = { an: q[0], al: q[1] }; } else medida = { an: t[0], al: t[1] };
+    if (t0){ const q = await pide(orden('M', 0, Math.round(abajo * e), Math.round(t0.an * e), Math.round(t0.al * e), ventana), 'lienzo', 2500); if (!q) return null; medida = { an: q[0], al: q[1] }; } else medida = { an: t[0], al: t[1] };
     return await hoja() && medida;
   }
   return {
-    /* Deja la ventana y la página listas, sin enseñarlas. ventana: la del juego, para colocarse sobre ella */
-    preparar: (ventana, abajo) => { const p = cola.then(() => preparar(parseInt(ventana, 16) || 0, abajo)).catch(e => { anotar('lienzo: ' + e.message); return null; }); cola = p; return p; },
+    /* Deja la ventana y la página listas, sin enseñarlas. ventana: la del juego, para colocarse sobre ella · otro: tamaño distinto del suyo (null, toda la pantalla) */
+    preparar: (ventana, abajo, otro) => { const p = cola.then(() => preparar(parseInt(ventana, 16) || 0, abajo, otro)).catch(e => { anotar('lienzo: ' + e.message); return null; }); cola = p; return p; },
     ejecutar: js => v && !v.isDestroyed() ? v.webContents.executeJavaScript(js).catch(() => undefined) : Promise.resolve(undefined),
     fundir: (hasta, ms) => pide(orden('F', hasta, ms), 'quieto', ms + 1500), negro: (on, ms) => pide(orden('N', 0, on ? 256 : 0, ms), 'liso', ms + 1500),
     /* Esconde del todo la ventana del juego mientras el escritorio la minimiza, para que no se vea su animación, y la deja como estaba */

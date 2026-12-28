@@ -34,9 +34,7 @@ const SND = (() => {
       open:() => { [392,494,587].forEach((f,i) => { tone(f,f,i*.05,.16,.05); tone(f*3,f*3,i*.05,.04,.012); }); },
       close:() => { [587,494,392].forEach((f,i) => { tone(f,f,i*.05,.16,.045); }); },
       play:() => { [392,494,587,784,988].forEach((f,i) => { tone(f,f,i*.06,.22,.055); tone(f*3,f*3,i*.06,.04,.012); }); },
-      done:() => { [659,784,988,1319].forEach((f,i) => tone(f,f,i*.08,.3,.055)); }, tick:() => tone(784,784,0,.07,.05),
-      /* Juego completado: solo suena ahí. Una fanfarria corta que sube, un acorde abierto y un brillo al final */
-      cien:() => { [392,523,659,784].forEach((f,i) => { tone(f,f,i*.11,.34,.06); tone(f*2,f*2,i*.11,.16,.016,'triangle'); }); [523,659,784,1047].forEach(f => { tone(f,f,.52,1.5,.042); tone(f*1.003,f*1.003,.52,1.3,.018,'triangle'); }); [1568,2093,2637,3136].forEach((f,i) => tone(f,f,.7+i*.07,.7,.014)); tone(131,131,.52,1.4,.07); }
+      done:() => { [659,784,988,1319].forEach((f,i) => tone(f,f,i*.08,.3,.055)); }, tick:() => tone(784,784,0,.07,.05)
   };
   const play = (name) => {
     const fn = SONIDOS[name]; if (!on() || !fn) return;
@@ -46,10 +44,20 @@ const SND = (() => {
     try{ if (!init() || ctx.state!=='running') return; fn(); }catch(e){}
   };
   ['pointerdown','keydown','touchstart'].forEach(ev => document.addEventListener(ev, () => { try{ init(); }catch(e){} }, {capture:true, passive:true}));
-  return { play, init, vol };
+  /* Sonidos grabados de los logros y los trofeos. prepara() los deja decodificados; muestras() los programa en su segundo exacto; calla() los apaga */
+  const buf = {}; let sm = null;
+  const bytes = async n => { const q = window.SONIDOS_LOGRO; if (q) return Uint8Array.from(atob(q[n]), c => c.charCodeAt(0)).buffer; return (await fetch(`audio/logros/${n}.mp3`)).arrayBuffer(); };
+  const prepara = async l => { if (!on() || !init()) return; await Promise.all(l.map(async n => { if (!buf[n]) buf[n] = await ctx.decodeAudioData(await bytes(n)); })).catch(() => {}); };
+  const muestras = l => {
+    if (!on() || !init() || ctx.state!=='running') return; const g = ctx.createGain(), h = ctx.currentTime; g.gain.value = volume; g.connect(ctx.destination);
+    sm = {g, s:l.filter(([n]) => buf[n]).map(([n,t]) => { const s = ctx.createBufferSource(); s.buffer = buf[n]; s.connect(g); s.start(h+t); return s; })};
+  };
+  const calla = () => { if (!sm || !ctx) return; const {g, s} = sm, t = ctx.currentTime; sm = null; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t+.35); s.forEach(x => { try { x.stop(t+.4); } catch { /* ya terminó */ } }); };
+  return { play, init, vol, prepara, muestras, calla };
 })();
 
 function troBack(){
+  if (!S.tall && S.tset && dlcDe(S.sel).length){ troI = Math.max(0, filasConj(S.sel).indexOf(S.tset)); S.tset = ''; renderTro(); return; }      /* de los logros a la elección */
   if (!S.tall && S.from){ S.tall = true; S.from = false; troI = S.back||0; renderTro(); return; }
   const tab = S.tall; soltarMarco();
   if (tab) troY = 0;
@@ -89,7 +97,7 @@ function troNav(key){
 }
 function renderTro(){
   $('sbtn').setAttribute('aria-expanded', S.view==='settings' && !S.tro);
-  const key0 = !S.tro ? '' : [S.tall, S.tall ? '' : S.sel, S.tsortA, S.tsortG].join('|'), l0 = document.getElementById('tl');
+  const key0 = !S.tro ? '' : [S.tall, S.tall ? '' : S.sel, S.tall ? '' : eligiendo() ? 'elige' : conjunto(), S.tsortA, S.tsortG].join('|'), l0 = document.getElementById('tl');
   troQ = key0 && key0===troKey && l0 ? {y:l0._y ?? l0.scrollTop, sort:!!(document.activeElement.closest && document.activeElement.closest('.tsw'))} : null;
   renderTro0(); troQ = null;
   /* Las filas se apilan de arriba abajo al entrar en cada pantalla de logros o al reordenarla */
@@ -99,6 +107,26 @@ function renderTro(){
   });
   if (key && key!==troKey && document.activeElement===$('tscr')) soltarMarco();
   troKey = key;
+}
+/* Los contadores de un juego son los mismos en la elección y en cada lista */
+const sumaJuego = id => sumaTro(plata(id), azul(id), dlcDe(id).length ? morados(id) : null, achOf(id)[0]);
+/* Juegos con logros de DLC aparte: primero se elige qué logros ver */
+function renderElige(){
+  const el = $('tro'), g = GAMES.find(x => x.id===S.sel) || NULO, [n, tot] = achOf(g.id), pct = pctOf(n, tot);
+  const rows = filasConj(g.id).map((c,i) => { const [a, b] = achOf(g.id, c), p = pctOf(a, b), base = c==='base', t = TROF[g.id] || {m:{}}; return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${base ? 'Juego base' : dlcDe(g.id).find(x => x.g===c).n}</b><span>${a} de ${b} logros desbloqueados</span></span><span class="trr"><i class="${a>=b ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span>${filaTro(null, base ? azul(g.id) : null, base ? null : t.m[c] ? 1 : 0, a)}</div>`; }).join('');
+  el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}: elegir juego base o DLC">
+    <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
+    <div class="tin">
+      
+      <div class="thero">
+        <img class="tcov" src="${cabDe(g.id)}" alt="">
+        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i></div><small>${n} de ${tot} logros desbloqueados · elige cuáles quieres ver</small></div>
+        <div class="tsum">${sumaJuego(g.id)}</div>
+      </div>
+      <div class="tl" id="tl" role="listbox" aria-label="Juego base y DLC">${rows}</div>
+      <div class="tf"></div>
+    </div></div>`;
+  troListo();
 }
 function renderTro0(){
   troLock();
@@ -114,23 +142,23 @@ function renderTro0(){
   clearTimeout(troTo); el.classList.remove('out');
   el.style.top = '0px'; el.style.setProperty('--th', Math.max(0, document.querySelector('.top').getBoundingClientRect().bottom) + 'px');
   if (S.tall) return renderAll();
-  const g = GAMES.find(x => x.id===S.sel) || NULO, [n, tot] = achOf(g.id);
+  if (eligiendo()) return renderElige();
+  const g = GAMES.find(x => x.id===S.sel) || NULO, cj = conjunto(), [n, tot] = achOf(g.id, cj), que = cj===undefined ? '' : cj==='base' ? 'Juego base' : dlcDe(g.id).find(x => x.g===cj).n;
   const pct = pctOf(n, tot);
-  const cnt = () => full(g.id) ? 1 : 0;
-  const ordered = orderedTro(g.id);
+  const ordered = orderedTro(g.id, cj);
   const rows = ordered.map(([t],i) => {
     const [nm, ds, , pc, un, idx, oc, fe] = t, est = un ? 'Desbloqueado' : 'Bloqueado';
     const img = `<span class="tim${esRaro(pc) ? ' oro' : ''}"><img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy"></span>`;
     return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b>${oc && !un ? descOculta(g.id, idx) : `<span>${ds || SIN_D}</span>`}</span><span class="trr">${rareza(pc)}</span><span class="tk"><b>${est}</b>${fe ? `<em>${fechaN(fe)}</em>` : ''}</span></div>`;
   }).join('');
-  el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}">
+  el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}${que ? ': ' + que : ''}">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
     <div class="tin">
       
       <div class="thero">
         <img class="tcov" src="${cabDe(g.id)}" alt="">
-        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${n} de ${tot} logros desbloqueados</small></div>
-        <div class="tsum">${tsItem(MD('#fff',40), n, 'Logros', 2)}${['plat'].map(k => tsItem(TCS(TIERS[k][1],40), cnt(), 'Trofeo')).join('')}</div>
+        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id, cj) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${que ? que + ' · ' : ''}${n} de ${tot} logros desbloqueados</small></div>
+        <div class="tsum">${sumaJuego(g.id)}</div>
       </div>
       <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>
       <div class="tf"></div>

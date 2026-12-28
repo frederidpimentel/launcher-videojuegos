@@ -67,8 +67,15 @@ const JUEGOS = [
 ].map(([id, name, tam, h, d, on, fam, dev, editor, fecha, gens, resumen], i) => ({id:String(id), name, tam:tam*1e9, minutes:h*60, last:h ? seg()-d*DIA-3600 : 0, on:!!on, family:!!fam, dev, editor, fecha, gens, resumen, added:seg()-(i*37%11)*9*DIA, baja:null}));
 const juego = id => JUEGOS.find(g => g.id===String(id));
 const LOGROS = [['Primeros pasos','Completa el prólogo.',92],['En marcha','Llega a la segunda zona.',78],['Explorador','Descubre todas las zonas del mapa.',61],['Buen oído','Encuentra una sala secreta.',47.3],['Coleccionista','Reúne 50 objetos coleccionables.',34],['Superviviente','Termina la historia sin rendirte.',27],['Sin un rasguño','Vence a un jefe sin recibir daño.',14.6],['Maestro del combate','Derrota a todos los jefes opcionales.',9],['Sin mirar atrás','Completa el juego en la dificultad máxima.',4],['Lo que nadie vio','Descubre el final oculto.',2.1,true]];
-const HECHOS = {1001:7, 1003:6, 1004:9, 1006:5, 1007:8, 1008:3, 1009:4, 1010:6, 1011:10};      /* a Hades le falta uno: al jugarlo se completa */
-const logros = {}; for (const [id, n] of Object.entries(HECHOS)) logros[id] = LOGROS.map(([n1, d, p, o], i) => ({k:'L'+i, n:n1, d, o:!!o, p, ok:i<n, u:i<n ? juego(id).last-(n-i)*2.4*DIA|0 : 0}));
+/* Un caso de cada: a Hades le falta un logro (al jugarlo llegan el azul y el plateado); a Bloodborne, uno de su DLC (el morado y el plateado); Final Fantasy VII tiene
+   el DLC completo y el juego base no; a The Last of Us le añadieron un logro después de completarlo, y conserva sus trofeos */
+const HECHOS = {1001:7, 1003:6, 1004:9, 1006:5, 1007:8, 1008:3, 1009:9, 1010:10, 1011:10}, DE_DLC = {1010:['The Old Hunters',[['El sabueso','Derrota a Ludwig, la Espada Sagrada.',31],['Pesadilla marina','Llega a la aldea de pescadores.',24],['Relojes parados','Derrota a la señora de la torre.',21.4],['Arsenal prohibido','Reúne todas las armas del DLC.',4.2]],3], 1006:['Intermission',[['Infiltrada','Entra en el edificio Shinra con Yuffie.',38],['Fuerte Cóndor','Gana el torneo de Fuerte Cóndor.',12.5],['Sin salida','Vence al jefe final del DLC.',8.1]],3]};
+const deJuego = (id, n) => LOGROS.map(([n1, d, p, o], i) => ({k:'L'+i, n:n1, d, o:!!o, p, ok:i<n, u:i<n ? juego(id).last-(n-i)*2.4*DIA|0 : 0}));
+const logros = {}; for (const [id, n] of Object.entries(HECHOS)) logros[id] = deJuego(id, n);
+const conjuntos = {}; for (const [id, [n, l, h]] of Object.entries(DE_DLC)){ conjuntos[id] = [{g:1, n, d:id+'01', al:true, ok:false}]; logros[id].push(...l.map(([n1, d, p], i) => ({k:'D'+i, n:n1, d, o:false, p, c:1, ok:i<h, u:i<h ? juego(id).last-(h-i)*1.7*DIA|0 : 0}))); }
+/* Los trofeos se deciden con el mismo código que en la app (src/main/trofeos.js) */
+const trofeos = {1009:{a:seg()-40*DIA, m:{}, p:seg()-40*DIA}}, revisa = id => { const l = logros[id], t = q => q.length>0 && q.every(a => a.ok), c = (conjuntos[id] || []).map(x => ({...x, ok:t(l.filter(a => a.c===x.g))})), r = trofeos[id]; trofeos[id] = window.TROFEOS.evaluar({l, c, b:t(l.filter(a => !a.c)) || !!(r && r.a), fi:true}, r, Date.now()); };
+Object.keys(logros).forEach(revisa);
 const AMIGOS = [['01','Mateo','p','1004'],['02','Valeria','p','1007'],['03','Andrés','on'],['04','Camila','on'],['05','Sofía','off'],['06','Diego','off']].map(([k, n, s, j], i) => ({id:'765611980000000'+k, n, foto:'', s, j:j ? juego(j).name : '', jid:j || '', t:s==='off' ? seg()-(i-3)*20*3600 : 0}));
 
 /* ===== Tienda de ejemplo: juegos inventados ===== */
@@ -120,7 +127,7 @@ const libre = () => 512e9-JUEGOS.filter(g => g.on).reduce((a, g) => a+g.tam, 0);
 function paquete(){
   return {version:window.VERSION_APP, steam:true, cuenta:conectada ? {nombre:'Frederid', foto:''} : null, disco:{total:512e9, libre:libre()}, familia:conectada ? sesion ? 'ok' : 'sesion' : '',
     juegos:JUEGOS.filter(g => g.on || g.baja || conectada).map(g => ({id:g.id, name:g.name, size:g.tam, minutes:g.minutes, last:g.last, family:g.family, added:g.added, installed:g.on, progress:0, ...(g.baja || (g.on ? {} : {fuera:true}))})),
-    api:!conectada ? {conectada:false} : {conectada, trabajando, error:'', t:Date.now(), amigos:'', amigosLista:AMIGOS, deseos, deseosF, familia:sesion ? Date.now() : 0, logros:JSON.parse(JSON.stringify(logros)), ficha:{t:Date.now(), nivel:24, insignias:11, xp:4120, creada:1583000000, pais:'', fondo:'', marco:'', estado:1, juego:''}}};
+    api:!conectada ? {conectada:false} : {conectada, trabajando, error:'', t:Date.now(), amigos:'', amigosLista:AMIGOS, deseos, deseosF, familia:sesion ? Date.now() : 0, logros:JSON.parse(JSON.stringify(logros)), conjuntos:JSON.parse(JSON.stringify(conjuntos)), trofeos:JSON.parse(JSON.stringify(trofeos)), ficha:{t:Date.now(), nivel:24, insignias:11, xp:4120, creada:1583000000, pais:'', fondo:'', marco:'', estado:1, juego:''}}};
 }
 const cambio = () => manda('biblioteca', paquete());
 /* Donde la app abriría Steam o el sistema, aquí solo se dice */
@@ -135,7 +142,7 @@ function pantallaJuego(){
 async function jugar(id){
   const g = juego(id); if (!g || !g.on || abierto) return false; manda('juego', {id, estado:'paso', tipo:'Starting'}); await espera(1600); abierto = id; g.last = seg(); manda('juego', {id, estado:'abierto'});
   relojJ = [setTimeout(() => { manda('juego', {id, estado:'ventana', hay:true}); pantallaJuego(); }, 3900),
-    setTimeout(() => { const l = logros[id] || (logros[id] = LOGROS.map(([n, d, p, o], i) => ({k:'L'+i, n, d, o:!!o, p, ok:false, u:0}))), a = l.find(x => !x.ok); if (!a) return; a.ok = true; a.u = seg(); if (enlazado) manda('aviso', {tipo:5, id, nombre:a.n, hecho:true, van:0, de:0}); setTimeout(cambio, 1200); }, 11000),
+    setTimeout(() => { if (!logros[id]){ logros[id] = deJuego(id, 0); revisa(id); cambio(); } const a = (conjuntos[id] || []).length && logros[id].find(x => x.c && !x.ok) || logros[id].find(x => !x.ok); if (!a) return; a.ok = true; a.u = seg(); revisa(id); manda('aviso', {tipo:5, id, nombre:a.n, hecho:true, van:0, de:0}); setTimeout(cambio, 1200); }, 11000),
     setTimeout(() => { const f = AMIGOS[0], app = id==='1007' ? '1004' : '1007'; if (!enlazado || !juego(app).on) return; const t = seg(); CH[f.id].inv.unshift({t, app, juego:juego(app).name, vale:true, hecha:false}); manda('aviso', {tipo:8, quien:f.id, titulo:f.n, id:app, inv:app, invT:t}); }, 24000)];
   return true;
 }
@@ -181,7 +188,7 @@ window.launcher = {
   actualizar:async que => que==='buscar' ? (await espera(900), {ok:true, hay:null}) : {ok:false, error:'desarrollo'},
   dlc:async id => { await espera(350); return {ok:true, sesion, v:dlcs[id] || []}; },
   carrito:async (que, v) => { await espera(280); if (!sesion) return {ok:false, error:'sesion'}; if (que==='poner'){ const f = fichaT(v) || dlcDe(v), g = tiendaDe(v); if (!f || f.p==='Gratis') return {ok:false, error:'gratis'}; carro = [...carro, {linea:String(++linea), id:String(v), juegos:[], lote:false, t:f.t, p:f.p, p0:f.p0, off:f.off, regalo:false, vale:true, v:g ? fin(g) : f.cent ? f.cent/100 : 39.99}]; } if (que==='quitar') carro = carro.filter(x => x.linea!==String(v)); if (que==='vaciar') carro = []; return verCarro(); },
-  responder:async () => true, enlace, pintarAviso:async () => false, seguirAviso:async () => false, sobre:async () => true, avatar:async () => ({ok:false, texto:'el prototipo no se conecta con tu cuenta.'}),
+  responder:async () => true, enlace, logro:async () => true, alSonar:al('sonar'), pintarAviso:async () => false, seguirAviso:async () => false, sobre:async () => true, avatar:async () => ({ok:false, texto:'el prototipo no se conecta con tu cuenta.'}),
   instalacion:async id => { const g = juego(id); return {id, tam:g.tam, bajada:g.tam*.6, proton:true, motivo:'', yaEsta:false, abierto:true, carpetas:[{i:0, nombre:'Unidad local (/)', libre:libre(), total:512e9},{i:1, nombre:'Juegos (/media/juegos)', libre:640e9, total:1e12}]}; },
   instalar:async id => { await espera(500); instalar(id); return {ok:true}; }, cancelar:async id => { const g = juego(id); await espera(1500); clearInterval(g.reloj); g.baja = null; cambio(); return {ok:true}; },
   ordenarDeseos:async l => { deseos = l; return {ok:true}; }, deseo:async (id, on) => { await espera(300); if (!sesion) return {ok:false, error:'sesion'}; deseos = deseos.filter(x => x!==id).concat(on ? [id] : []); if (on) deseosF[id] = seg(); return {ok:true}; },
@@ -203,7 +210,7 @@ const vivos = () => { try { return [...navigator.getGamepads()].filter(Boolean);
 window.addEventListener('gamepadconnected', e => { const m = unMando(e.gamepad); manda('mandos', {evento:'conectado', mando:{...m, bat:null}, lista:mandos()}); setTimeout(() => manda('mandos', {evento:'bateria', mando:{...m, primera:true}, lista:mandos()}), 900); });
 window.addEventListener('gamepaddisconnected', e => manda('mandos', {evento:'desconectado', mando:unMando(e.gamepad), lista:mandos()}));
 /* Botón central: un toque abre el menú; mantenerlo acepta lo que ofrece el aviso. Con el teclado, lo mismo con la H */
-let baja = 0, largo = 0; const conAviso = () => { try { return !!(avisando && avisando.man); } catch { return false; } };
+let baja = 0, largo = 0; const conAviso = () => { try { return !!(avisando && avisando.man && !avisando.anim); } catch { return false; } };
 const aprieta = () => { if (baja) return; baja = 1; largo = 0; manda('home', {pulsa:true}); baja = setTimeout(() => { largo = 1; manda('home', {mantener:true}); }, 800); }, suelta = toque => { if (!baja) return; clearTimeout(baja); baja = 0; manda('home', {pulsa:false}); if (!largo && toque) toque(); };
 let antes = false; setInterval(() => { const p = vivos()[0], on = !!(p && p.buttons[16] && p.buttons[16].pressed) && document.hasFocus(); if (on!==antes){ antes = on; if (on) aprieta(); else suelta(() => manda('home', {})); } }, 40);
 let porH = false; window.addEventListener('keydown', e => { if (!/^h$/i.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) || !(porH || conAviso())) return; e.preventDefault(); e.stopImmediatePropagation(); if (!porH){ porH = true; aprieta(); } }, true);

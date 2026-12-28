@@ -179,7 +179,7 @@ document.addEventListener('keydown', e => {
     else if (e.key==='Home'){ e.preventDefault(); troSet(0); }
     else if (e.key==='End'){ e.preventDefault(); troSet(document.querySelectorAll('.trow').length-1); }
     else if (e.key==='x' || e.key==='X'){ e.preventDefault(); revelar(); }
-    else if (e.key==='Enter' && S.tall && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); act('opengame'); }
+    else if (e.key==='Enter' && (S.tall || eligiendo()) && !(document.activeElement && document.activeElement.closest('button,#avatar'))){ e.preventDefault(); act(S.tall ? 'opengame' : 'conjunto'); }
     else if (e.key==='Delete' || e.key.startsWith('Arrow') || e.key.toLowerCase()==='f'){ e.preventDefault(); }
     return;
   }

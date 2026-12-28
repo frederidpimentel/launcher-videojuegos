@@ -346,9 +346,10 @@ function act(a){
   if (a==='avponer'){ ponerAvatar(); return; } if (a==='avsesion'){ sesionAvatar(); return; }
   if (a==='coverclose'){ closeCover(); return; }
   if (a==='trophies' || a==='tall'){ const m = sinLogros(a==='tall' ? null : current()); if (m){ vtoast(m); return; } }
-  if (a==='trophies'){ S.tmenu=false; S.tro=true; S.tall=false; S.from=false; troI=0; renderTro(); return; }
+  if (a==='trophies'){ S.tmenu=false; S.tro=true; S.tall=false; S.from=false; S.tset=''; troI=0; renderTro(); return; }
   if (a==='tall'){ if (S.tro && S.tall) return; if (S.det) soltarDet(); if (!S.tro) selBk = S.sel; troNavF = true; S.tmenu=false; S.tro=true; S.tall=true; S.from=false; troI=0; renderTro(); return; }
-  if (a==='opengame'){ const g = orderedGames()[troI]; if (!g) return; S.back=troI; S.sel=g.id; S.tall=false; S.from=true; troI=0; render(); renderTro(); return; }
+  if (a==='opengame'){ const g = orderedGames()[troI]; if (!g) return; S.back=troI; S.sel=g.id; S.tall=false; S.from=true; S.tset=''; troI=0; render(); renderTro(); return; }
+  if (a==='conjunto'){ const c = eligiendo() && filasConj(S.sel)[troI]; if (!c) return; S.tset = c; troI = 0; renderTro(); return; }
   if (a==='closetro'){ if (S.tro) troBack(); return; }
   if (/^pin/.test(a) && !current().id) return;
   if (a==='modos'){ delete S.modos[current().id]; S.omenu = S.lmenu = false; save(); render(); vtoast('Te lo preguntaré la próxima vez que lo abras.'); return; }

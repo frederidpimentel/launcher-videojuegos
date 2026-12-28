@@ -14,7 +14,7 @@ const deMenu = (abierto, t) => abierto ? 'Cerrar' : t;
 /* Lo que hace A (o Intro) sobre el elemento elegido. '' si no hace nada */
 function ayudaA(){
   const f = document.activeElement, e = f && f.closest && f.closest('button,input,.tile,[data-dn="act"]'), x = st(current().id);
-  if (S.tro && (!e || e.closest('.tl'))){ const r = document.querySelector('.trow.on'); return !r ? '' : S.tall ? 'Ver logros' : ''; }
+  if (S.tro && (!e || e.closest('.tl'))){ const r = document.querySelector('.trow.on'); return !r ? '' : S.tall || eligiendo() ? 'Ver logros' : ''; }
   if (!e || e.classList.contains('tile')){
     if (S.cmodal || S.view || S.det || !current().id) return '';
     if (current().id==='col:') return 'Crear colección';

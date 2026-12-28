@@ -17,22 +17,14 @@ const quietoA = () => matchMedia('(prefers-reduced-motion: reduce)').matches || 
 /* Se resuelve cuando ha desaparecido */
 function mostrarAviso(e, o){
   return new Promise(fin => {
-    llenarAviso(e, o); e.getBoundingClientRect(); e.classList.add('on'); const a = avA = {e, t0:performance.now(), c:0, pie:!!o.pie}; if (o.clase==='cien') fiesta(e);
+    llenarAviso(e, o); e.getBoundingClientRect(); e.classList.add('on'); const a = avA = {e, t0:performance.now(), c:0, pie:!!o.pie};
     a.cierra = ms => { clearTimeout(a.c); a.c = setTimeout(() => { e.classList.remove('on'); if (avA===a) avA = null; setTimeout(() => fin(true), 320); }, ms); }; a.cierra(o.ms || 4500); if (o.luego) seguirAviso(o.luego);
   });
 }
 /* Quita antes de tiempo el que se está viendo. con: solo si ofrecía algo */
-function cerrarAviso(con){ if (avA && (!con || avA.pie)) avA.cierra(0); }
+function cerrarAviso(con){ if (logroA){ if (!con || logroA.o.pie) logroA.corta = logroA.corta || .001; return; } if (avA && (!con || avA.pie)) avA.cierra(0); }
 /* Mientras se mantiene el botón, el aviso se va llenando y no se va */
-function apretarAviso(on){ const a = avA; if (!a || !a.pie) return; a.e.classList.toggle('va', !!on); if (on) clearTimeout(a.c); else a.cierra(2600); }
-/* Juego completado: el trofeo aparece solo, estalla en destellos y la pastilla se abre a los dos lados */
-function fiesta(e){
-  const g = e.querySelector('.mtg'), v = e.querySelector('.mtv'); if (!g || quietoA()) return; const w = v.offsetWidth, h = v.offsetHeight, F = 'cubic-bezier(.22,.8,.3,1)';
-  for (let i = 0; i < 18; i++){ const p = nodoA('i', 'mch'), an = i/18*Math.PI*2 + (i%2)*.17, r = 62 + (i%3)*26; g.append(p); p.animate([{translate:'0 0', scale:0, opacity:0},{translate:`${Math.cos(an)*r*.55}px ${Math.sin(an)*r*.4}px`, scale:1.2, opacity:1, offset:.3},{translate:`${Math.cos(an)*r}px ${Math.sin(an)*r*.72}px`, scale:.2, opacity:0}], {duration:1150+(i%4)*130, delay:300, easing:'cubic-bezier(.1,.7,.3,1)', fill:'both'}).onfinish = () => p.remove(); }
-  const o = nodoA('i', 'mco'); g.append(o); o.animate([{scale:.4, opacity:0},{scale:1, opacity:.9, offset:.25},{scale:2.5, opacity:0}], {duration:900, delay:260, easing:'ease-out', fill:'both'}).onfinish = () => o.remove();
-  g.firstElementChild.animate([{scale:0, rotate:'-50deg'},{scale:1.25, rotate:'8deg', offset:.6},{scale:1, rotate:'0deg'}], {duration:640, easing:F, fill:'backwards'});
-  v.style.overflow = 'hidden'; v.style.height = h+'px'; v.animate([{width:'0px', opacity:0, marginLeft:'-16px'},{width:w+'px', opacity:0, marginLeft:'0px', offset:.55},{width:w+'px', opacity:1, marginLeft:'0px'}], {duration:900, delay:760, easing:F, fill:'backwards'}).onfinish = () => { v.style.overflow = v.style.height = ''; };
-}
+function apretarAviso(on){ if (logroA){ logroA.prieta = !!on && !!logroA.o.pie; return; } const a = avA; if (!a || !a.pie) return; a.e.classList.toggle('va', !!on); if (on) clearTimeout(a.c); else a.cierra(2600); }
 /* Cambia el mensaje del aviso que se está viendo: la pastilla se alarga hacia los dos lados, el texto sale por arriba y el nuevo entra por abajo */
 function seguirAviso(o){ const a = avA; if (!a || a.sigue) return false; a.sigue = true; clearTimeout(a.c); setTimeout(() => cambiarAviso(a, o).then(() => a.cierra(o.ms || 4500)), Math.max(0, 1500-(performance.now()-a.t0))); return true; }
 async function cambiarAviso(a, o){

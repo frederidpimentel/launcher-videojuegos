@@ -228,7 +228,7 @@ document.addEventListener('click', e => {
   const ts = e.target.closest('[data-ts]'); if (ts){ const [k,v] = ts.dataset.ts.split(':'); const igual = v===(k==='A' ? S.tsortA||'recent' : S.tsortG||'un'); menuTro(false); if (!igual){ if (k==='A') S.tsortA = v; else S.tsortG = v; troI = 0; renderTro(); save(); } document.querySelector('.tsw .sortb').focus({preventScroll:true}); return; }
   if (e.target.closest('[data-a="tsortmenu"]')){ menuTro(!S.tmenu); const tb = document.querySelector('.tsw .sortb'); if (tb) tb.focus({preventScroll:true}); if (S.tmenu) enMenu(document.querySelector('.tsw .sortm')); return; }
   if (S.tmenu && !e.target.closest('.tsw')) menuTro(false);
-  const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall){ troI=+tr.dataset.t; act('opengame'); } else { const ya = +tr.dataset.t===troI; troSet(+tr.dataset.t); if (ya) revelar(); } return; }
+  const tr = e.target.closest('[data-t]'); if (tr){ if (S.tall || eligiendo()){ troI=+tr.dataset.t; act(S.tall ? 'opengame' : 'conjunto'); } else { const ya = +tr.dataset.t===troI; troSet(+tr.dataset.t); if (ya) revelar(); } return; }
   const dcc = e.target.closest('#det [data-c]'); if (dcc){ toggleCol(dcc.dataset.c); return; }
   if (e.target.closest('[data-a="sortmenu"]')){ S.menu = S.menu ? false : 'ord'; renderSort(); if (S.menu) enMenu($('sortm')); return; }
   if (S.menu && !e.target.closest('.sortw')){ S.menu = false; renderSort(); }
