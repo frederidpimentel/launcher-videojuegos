@@ -8,7 +8,7 @@ async function seguirEnCola(id, o){
   if (avisando && avisando.id===id && !avisando.luego){ avisando.luego = o; if (seguirAviso(limpioA(o)) || await window.launcher.seguirAviso(limpioA(o)).catch(() => false)) return; } avisoBajo(o);
 }
 function quitarDeCola(id){ for (let i = colaA.length; i--;) if (colaA[i].id===id) colaA.splice(i, 1); }
-const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, clase:o.clase || '', pie:o.pie || '', marca:document.documentElement.dataset.pad || 'xbox', casa:casaPad(), ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
+const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, clase:o.clase || '', pie:o.pie || '', marca:document.documentElement.dataset.pad || 'xbox', casa:casaPad(), control:controlPad(), ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
 async function siguienteAviso(){
   const o = colaA.shift(); if (!o){ avisando = null; return; } avisando = o; if (o.anim && await animarLogro(o).catch(() => false)){ siguienteAviso(); return; }
   SND.play(o.son || 'open'); const q = limpioA(o);
@@ -20,7 +20,7 @@ async function siguienteAviso(){
 /* Logros y trofeos: con su animación y sus sonidos. false: este equipo no puede dibujarla y sale un aviso corriente */
 const SONL = t => [t, (t==='raro' ? 'logro' : t)+'-fin'], sonarLogro = (t, r) => { const [a, b] = SONL(t); SND.muestras([[a, r.sonido],[b, r.salida]]); };
 async function animarLogro(o){
-  const a = {...o.anim, casa:casaPad(), pie:!!o.man, control:modo==='mando' ? 'mando' : 'teclado', quieto:quietoA()}; await SND.prepara(SONL(a.tipo));
+  const a = {...o.anim, casa:casaPad(), pie:!!o.man, control:controlPad(), quieto:quietoA()}; await SND.prepara(SONL(a.tipo));
   if (await window.launcher.pintarAviso({...limpioA(o), anim:a}).catch(() => false)) return true;
   const r = prepararLogro(a); if (!r) return false; sonarLogro(a.tipo, r); await correrLogro(); return true;
 }
@@ -29,8 +29,6 @@ window.launcher.alSonar(({tipo, ...r}) => { if (tipo) sonarLogro(tipo, r); else 
 /* Mantener el botón central, o pulsar el aviso con el ratón, hace lo que ofrece */
 function aceptarAviso(){ const o = avisando; if (!o || !o.man || o.hecho) return; o.hecho = true; cerrarAviso(true); SND.calla(); SND.play('ok'); o.man(); }
 document.addEventListener('click', e => { if (avisando && avisando.man && e.target.closest && e.target.closest('#mtoast,.lhit')){ e.stopImmediatePropagation(); aceptarAviso(); } }, true);
-/* Con teclado, H hace lo mismo mientras el aviso lo diga; el resto del tiempo sigue abriendo el menú */
-window.addEventListener('keydown', e => { if ((e.key!=='h' && e.key!=='H') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !pieL() || (e.target.matches && e.target.matches('input'))) return; e.preventDefault(); e.stopImmediatePropagation(); aceptarAviso(); }, true);
 const AI = d => `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const ICA = {campana:HI.avisos, gente:HI.amigos, nube:'M7 18.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.3A3.9 3.9 0 0 1 17.5 18.5zM12 10.5v3.2M12 16.1v.1', disco:'M4 6.5h16v11H4zM4 13h16M7.5 15.3v.1', foto:'M4 7.5h3.5l1.5-2h6l1.5 2H20v11H4zM12 9.7a3.1 3.1 0 1 0 0 6.2a3.1 3.1 0 1 0 0-6.2z', reloj:'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2', regalo:'M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C9 7.5 7.5 6.5 7.5 5S10 3 12 7.5C14 3 16.5 3.5 16.5 5S15 7.5 12 7.5z', video:'M3.5 6.5h12v11h-12zM15.5 10.5l5-3v9l-5-3z', etiqueta:'M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5zM8 8v.1'};
 /* Imagen de un logro según los datos del launcher, por si Steam no manda la suya */

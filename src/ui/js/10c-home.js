@@ -46,7 +46,7 @@ function espejar(){
   if (!homeS || espV) return; espV = true; queueMicrotask(() => { espV = false; const e = $('home'); if (!homeS || !e) return; const f = document.activeElement, c = e.cloneNode(true); if (e.contains(f)){ const i = [...e.querySelectorAll('*')].indexOf(f), q = c.querySelectorAll('*')[i]; if (q) q.classList.add('foc'); }
     /* La copia no guarda hasta dónde se ha bajado en cada lista */
     { const o = [...e.querySelectorAll('[data-sc]')]; [...c.querySelectorAll('[data-sc]')].forEach((x,n) => { x.dataset.y = Math.round(o[n].scrollTop); }); }
-    c.dataset.pad = document.documentElement.dataset.pad || 'xbox'; c.dataset.casa = casaPad(); if (!reduce()) c.dataset.anima = 1; window.launcher.sobre('pinta', c.outerHTML).catch(() => {}); });
+    c.dataset.pad = document.documentElement.dataset.pad || 'xbox'; c.dataset.casa = casaPad(); c.dataset.modo = modo==='mando' ? 'mando' : 'teclado'; if (!reduce()) c.dataset.anima = 1; window.launcher.sobre('pinta', c.outerHTML).catch(() => {}); });
 }
 const puedeHome = () => !(boot || pinMv || padTest || S.home);
 function abrirHome({foto = '', sobre = false} = {}){
@@ -106,16 +106,16 @@ function teclaHome(k, v){
   if (d){ navHome(d); let n = 0; const otra = () => { if (!homeS || !manoR[k]) return; navHome(d); repR = setTimeout(otra, Math.max(75, 120-(n++)*8)); }; repR = setTimeout(otra, 380); }
   else if (k==='b') atrasHome(); else if (k==='a'){ const f = document.activeElement; if (f && f.dataset && f.dataset.h) f.click(); }
 }
-window.launcher.alTecla(({k, v}) => { manoR[k] = v; manoV = true; ponerModo('mando'); if (homeS) teclaHome(k, v); });
+window.launcher.alTecla(({k, v, teclado}) => { manoR[k] = v; if (!teclado) manoV = true; ponerModo(teclado ? 'teclado' : 'mando'); if (homeS) teclaHome(k, v); });
 document.addEventListener('click', e => { const b = S.home && e.target.closest && e.target.closest('#home [data-h]'); if (b){ e.stopImmediatePropagation(); SND.play('ok'); hacerHome(b.dataset.h); } else if (S.home && e.target.closest('#home')) { e.stopImmediatePropagation(); if (e.target.closest('.hms')) atrasHome(); } }, true);
 window.addEventListener('keydown', e => {
   if (!S.home || e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key)) return; e.stopImmediatePropagation();
   if (e.target.id==='amtx' && !['ArrowUp','ArrowDown','Escape','Tab'].includes(e.key)){ if (e.key==='Enter' && !e.isComposing){ e.preventDefault(); enviarMensaje(); } return; }
   if (e.key.startsWith('Arrow')){ e.preventDefault(); if (e.repeat && e.timeStamp-lastMv < 85) return; lastMv = e.timeStamp; navHome(e.key); }
-  else if (e.key==='Escape' || e.key==='Backspace'){ e.preventDefault(); atrasHome(); } else if (e.key==='h' || e.key==='H'){ e.preventDefault(); cerrarHome(); } else if (e.key==='Tab') e.preventDefault();
+  else if (e.key==='Escape' || e.key==='Backspace'){ e.preventDefault(); atrasHome(); } else if (e.key==='Tab') e.preventDefault();
 }, true);
-window.launcher.alHome(({juego, foto, sobre, pulsa, mantener}) => {
-  if (pulsa!==undefined){ apretarAviso(pulsa); return; } if (mantener){ aceptarAviso(); return; } ponerModo('mando'); if (juego && GAMES.some(g => g.id===juego)){ enJuego = juego; if (S.home) quitarHome(); if (!lanz) lanzar(juego, true); abrirHome({foto, sobre}); } else if (S.home) cerrarHome(); else abrirHome(); });
+window.launcher.alHome(({juego, foto, sobre, pulsa, mantener, teclado}) => {
+  if (pulsa!==undefined){ apretarAviso(pulsa); return; } if (mantener){ aceptarAviso(); return; } ponerModo(teclado ? 'teclado' : 'mando'); if (juego && GAMES.some(g => g.id===juego)){ enJuego = juego; if (S.home) quitarHome(); if (!lanz) lanzar(juego, true); abrirHome({foto, sobre}); } else if (S.home) cerrarHome(); else abrirHome(); });
 
 /* ===== Avisos del mando =====
    Al conectarlo: su nombre y, en el mismo aviso, la batería en cuanto se conoce. Mientras se usa: solo la batería, una vez al bajar de cada escalón. */

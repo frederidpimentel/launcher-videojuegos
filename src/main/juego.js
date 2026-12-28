@@ -138,6 +138,7 @@ function crearPartida({ avisar, anotar = () => {}, root = () => '', ventanas = n
     /* El juego está delante: su ventana es la activa */
     /* otras: ventanas de Steam. Si una acaba de ponerse encima, el que estaba delante era el juego */
     async delante(otras = []){ const q = p; if (!q || !q.abierto || !ventanas) return false; const a = await ventanas.activa(); if (q.juego.has(a)){ q.activa = a; return true; } if (q.apartado || !q.juego.size || !otras.includes(a)) return false; if (!q.juego.has(q.activa)) q.activa = [...q.juego].at(-1); return true; },
+    get ventanas(){ return p && p.abierto ? [...p.juego] : []; },
     get ventana(){ return p ? p.activa : ''; },
     /* traer(): intenta poner delante el launcher sin tocar el juego. Si el escritorio no lo permite, se minimiza el juego y el launcher
        queda a la vista. El juego sigue en marcha detrás */

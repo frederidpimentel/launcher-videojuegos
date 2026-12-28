@@ -68,7 +68,7 @@ function ayudas(){
     if (id && S.filter!=='library') pon(['P'], null, (S.pins||[]).includes(id) ? 'Desfijar' : 'Fijar');
     pon(['M'], null, S.snd===false ? 'Activar sonido' : 'Silenciar');
   }
-  pon(['Re Pág','Av Pág'], ['l','r'], 'Secciones'); if (tab) pon(['H'], ['home'], 'Menú');
+  pon(['Re Pág','Av Pág'], ['l','r'], 'Secciones'); if (tab) pon([ATAJO], ['home'], 'Menú');
   return l;
 }
 function pintarAyudas(){

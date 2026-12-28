@@ -138,7 +138,7 @@ const aqui = t => { setTimeout(() => vtoast('Prototipo: '+t), 1400); return true
 /* ===== Juego simulado: el arte a pantalla completa hace de juego ===== */
 function pantallaJuego(){
   const L = lanz; if (!L || L.e.querySelector('.pjg')) return; const e = document.createElement('div'); e.className = 'pjg'; Object.assign(e.style, {position:'absolute', inset:0, background:'#05070d center/cover', opacity:0, transition:'opacity .8s'}); e.style.backgroundImage = `url('arte/${L.id}/banner')`;
-  e.innerHTML = '<p style="position:absolute;left:50%;top:32px;translate:-50% 0;margin:0;padding:10px 20px;border-radius:99px;background:rgba(5,8,16,.78);color:#fff;font-size:17px;white-space:nowrap">Juego simulado. Pulsa H o el botón central del mando para abrir el menú Home</p>';
+  e.innerHTML = '<p style="position:absolute;left:50%;top:32px;translate:-50% 0;margin:0;padding:10px 20px;border-radius:99px;background:rgba(5,8,16,.78);color:#fff;font-size:17px;white-space:nowrap">Juego simulado. Pulsa Shift + Tab o el botón central del mando para abrir el menú Home</p>';
   L.e.insertBefore(e, L.e.querySelector('.lzp')); e.getBoundingClientRect(); e.style.opacity = 1; setTimeout(() => { const p = e.querySelector('p'); p.style.transition = 'opacity .6s'; p.style.opacity = 0; }, 6000);
 }
 async function jugar(id){
@@ -208,15 +208,13 @@ window.launcher = {
 };
 
 /* ===== Mando: el navegador da el nombre y los botones; la batería es de ejemplo ===== */
-const vivos = () => { try { return [...navigator.getGamepads()].filter(Boolean); } catch { return []; } }, unMando = p => { const ps = /054c|dualsense|dualshock|playstation/i.test(p.id), sw = /057e|nintendo|switch/i.test(p.id), st = /28de|steam/i.test(p.id), xb = !st && /045e|xbox|x-box|microsoft/i.test(p.id); return {id:'m'+p.index, nombre:ps ? 'Mando de PlayStation' : sw ? 'Mando de Nintendo' : st ? 'Mando de Steam' : xb ? 'Mando de Xbox' : 'Mando', poca:false, marca:ps ? 'ps' : sw ? 'switch' : st ? 'steam' : xb ? 'xbox' : 'otro', uso:p.timestamp, bat:{pc:62, n:3, carga:false}, leyendo:false, boton:true}; }, mandos = () => vivos().map(unMando);
+const vivos = () => { try { return [...navigator.getGamepads()].filter(Boolean); } catch { return []; } }, unMando = p => { const ps = /054c|dualsense|dualshock|playstation/i.test(p.id), sw = /057e|nintendo|switch/i.test(p.id), st = /28de|steam/i.test(p.id), xb = !st && /045e|xbox|x-box|microsoft/i.test(p.id); return {id:'m'+p.index, nombre:ps ? 'Mando de PlayStation' : sw ? 'Mando de Nintendo' : st ? 'Mando de Steam' : xb ? 'Mando de Xbox' : 'Mando', poca:false, marca:ps ? 'ps' : sw ? 'switch' : st ? 'steam' : xb ? 'xbox' : 'otro', uso:p.timestamp, bat:{pc:62, n:3, carga:false}, leyendo:false, boton:true, central:p.buttons.length>16}; }, mandos = () => vivos().map(unMando);
 window.addEventListener('gamepadconnected', e => { const m = unMando(e.gamepad); manda('mandos', {evento:'conectado', mando:{...m, bat:null}, lista:mandos()}); setTimeout(() => manda('mandos', {evento:'bateria', mando:{...m, primera:true}, lista:mandos()}), 900); });
 window.addEventListener('gamepaddisconnected', e => manda('mandos', {evento:'desconectado', mando:unMando(e.gamepad), lista:mandos()}));
-/* Botón central: un toque abre el menú; mantenerlo acepta lo que ofrece el aviso. Con el teclado, lo mismo con la H */
-let baja = 0, largo = 0; const conAviso = () => { try { return !!(avisando && avisando.man && !avisando.anim); } catch { return false; } };
+/* Botón central: un toque abre el menú; mantenerlo acepta lo que ofrece el aviso. Con el teclado, Shift + Tab lo lleva la propia interfaz */
+let baja = 0, largo = 0;
 const aprieta = () => { if (baja) return; baja = 1; largo = 0; manda('home', {pulsa:true}); baja = setTimeout(() => { largo = 1; manda('home', {mantener:true}); }, 800); }, suelta = toque => { if (!baja) return; clearTimeout(baja); baja = 0; manda('home', {pulsa:false}); if (!largo && toque) toque(); };
 let antes = false; setInterval(() => { const p = vivos()[0], on = !!(p && p.buttons[16] && p.buttons[16].pressed) && document.hasFocus(); if (on!==antes){ antes = on; if (on) aprieta(); else suelta(() => manda('home', {})); } }, 40);
-let porH = false; window.addEventListener('keydown', e => { if (!/^h$/i.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) || !(porH || conAviso())) return; e.preventDefault(); e.stopImmediatePropagation(); if (!porH){ porH = true; aprieta(); } }, true);
-window.addEventListener('keyup', e => { if (porH && /^h$/i.test(e.key)){ porH = false; suelta(() => S.home ? cerrarHome() : abrirHome()); } }, true);
 
 /* Aquí no hace falta ninguna clave: los campos se rellenan solos y no admiten texto, para que nadie escriba la suya */
 new MutationObserver(() => { for (const id of ['skey','sgkey']){ const i = document.getElementById(id); if (i && !i.readOnly){ i.readOnly = true; i.value = '0'.repeat(32); i.title = 'El prototipo no usa claves'; } } }).observe(document.documentElement, {childList:true, subtree:true});

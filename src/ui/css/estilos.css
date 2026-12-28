@@ -934,3 +934,7 @@ kbd.g-home::after,.casa{display:block;width:var(--hw);height:var(--hw)}.casa{bac
 :is([data-casa=xbox],[data-casa=ps],[data-casa=steam]){--hw:100%}
 :is([data-casa=xbox],[data-casa=ps],[data-casa=steam]) kbd:is(.g-home,:has(>.casa)){display:inline-block;box-sizing:border-box;width:24px;min-width:24px;height:24px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;vertical-align:middle}
 [data-casa=ps] kbd:is(.g-home,:has(>.casa)){width:28px;min-width:28px}
+/* Shift + Tab */
+.mas{font-style:normal;margin:0 6px 0 2px;opacity:.8}.sinh{display:none;align-items:center}[data-casa=no] .sinh{display:inline-flex}[data-casa=no] .kp .g-home{display:none}
+#lesc kbd.te.an{width:auto;padding:0 8px}
+.mto .mth :is(.cm,.ck){display:none;align-items:center;gap:8px}.mto[data-control=mando] .cm,.mto[data-control=teclado] .ck{display:inline-flex}.mto .mth kbd.an{width:auto;padding:0 8px;line-height:24px}

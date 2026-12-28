@@ -17,6 +17,7 @@
 
   /* ===== Preguntas y errores al abrir un juego ===== */
   /* Cada gancho se pone en cuanto existe lo que necesita: recién abierta, la interfaz de Steam tarda en crear sus almacenes */
+  let quitaAtajo = () => {};
   const GANCHOS = {
     /* La interfaz de Steam pide la ficha del juego justo antes de dibujar su pregunta. Si esa petición no contesta, la ventana no sale;
        se guarda para poder dársela más tarde (soltar) */
@@ -40,10 +41,10 @@
       if (s.BShowToast === ver) throw 0; bajas.push(() => { delete s.BShowToast; if (s.BShowToast !== ver) s.BShowToast = ver; if (son){ delete s.ChooseSound; if (s.ChooseSound !== son) s.ChooseSound = son; } });
     },
     /* Botón Guía: la interfaz de Steam lo recibe y abre o cierra su interfaz superpuesta sobre el juego. Solo se corta eso, y solo si el
-       usuario dejó ese botón para el launcher; con Mayús+Tab o cuando la pide el juego, sigue abriéndose */
+       usuario dejó ese botón para el launcher. Con Shift + Tab, que también abre el menú del launcher, igual. Cuando la pide el juego, sigue abriéndose */
     guia(){
       const O = C.Overlay, U = C.System && C.System.UI, mio = () => { try { return vivo() && window.settingsStore.clientSettings.controller_guide_button_focus_steam !== true; } catch { return false; } };
-      if (!O || !O.SetOverlayState || !window.settingsStore.clientSettings) throw 0; let toque = 0; const orig = O.SetOverlayState, juego = id => { const f = ficha(id); return f && f.gameid ? String(f.gameid) : String(id); };
+      if (!O || !O.SetOverlayState || !window.settingsStore.clientSettings) throw 0; let toque = 0, atajoT = 0, abiertaT = 0, cual = 0; const orig = O.SetOverlayState, juego = id => { const f = ficha(id); return f && f.gameid ? String(f.gameid) : String(id); };
       if (U && U.RegisterForSystemKeyEvents){
         oye(f => U.RegisterForSystemKeyEvents(f), () => { toque = Date.now(); }); const reg = U.RegisterForSystemKeyEvents;
         /* Lo que se registre desde ahora (la interfaz de cada juego se crea al abrirlo) no se entera de ese botón */
@@ -53,7 +54,8 @@
       const n = function(g, e){ if (mio() && +e !== 0 && en('HandleGamepadGuideButtonEvents')) return; return orig.apply(this, arguments); }; try { O.SetOverlayState = n; } catch { /* de solo lectura */ }
       if (O.SetOverlayState === n) bajas.push(() => { O.SetOverlayState = orig; });
       /* Si aun así se abre por ese botón, se cierra al momento */
-      if (O.RegisterForOverlayActivated) oye(f => O.RegisterForOverlayActivated(f), (pid, id, abierta, boton) => { if (abierta && mio() && (boton === true || Date.now() - toque < 1000)) orig.call(O, juego(id), 0); });
+      quitaAtajo = () => { atajoT = Date.now(); if (cual && atajoT - abiertaT < 1200) orig.call(O, juego(cual), 0); };
+      if (O.RegisterForOverlayActivated) oye(f => O.RegisterForOverlayActivated(f), (pid, id, abierta, boton) => { if (abierta){ abiertaT = Date.now(); cual = id; } if (abierta && vivo() && Date.now() - atajoT < 1200){ orig.call(O, juego(id), 0); return; } if (abierta && mio() && (boton === true || Date.now() - toque < 1000)) orig.call(O, juego(id), 0); });
     }
   };
   function poner(){ let n = 0; for (const k in GANCHOS) if (!partes[k]){ try { GANCHOS[k](); partes[k] = true; } catch { partes[k] = false; n++; } } return n; }
@@ -125,6 +127,7 @@
     /* Se devuelve la pregunta a Steam para que la enseñe él */
     soltar: () => { const n = retenidas.length; retenidas.splice(0).forEach(r => r.ya()); return n; },
     avance: a => espera(new Promise(r => A.GetGameActionDetails(a, g => r({ hecho: parseInt(g.strNumDone, 10) || 0, total: parseInt(g.strNumTotal, 10) || 0, tarea: g.strTaskName || '', espera: !!g.bWaitingForUI }))), 1500),
+    atajo: () => { quitaAtajo(); return true; },
     cerrarJuego: id => { const f = ficha(id); A.TerminateApp(f && f.gameid ? String(f.gameid) : String(id), false); return true; },
     desinstalar: id => { C.Installs.OpenUninstallWizard([+id], '0', true); return true; },
     ajustes: l => { const o = {}, c = window.settingsStore.clientSettings; for (const k of l) o[k] = c[k]; return o; },

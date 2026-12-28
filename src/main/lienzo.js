@@ -17,7 +17,7 @@ function crearLienzo({ BrowserWindow, pagina, tam = null, mandos = '-', anotar =
     if (c || !ruta) return !!c;
     const p = c = spawn(ruta, ['lienzo', mandos], { stdio: ['pipe', 'pipe', 'ignore'] }), fin = () => { if (c !== p) return; c = null; medida = null; resto = ''; tiene = 0; esperas.splice(0).forEach(e => e.r(null)); };
     p.on('error', e => { anotar('lienzo: ' + e.code); fin(); }); p.on('exit', k => { if (k) anotar('lienzo: termina con ' + k); fin(); }); p.stdin.on('error', () => {});
-    p.stdout.on('data', t => { const l = (resto + t).split('\n'); resto = l.pop(); for (const x of l){ const [q, ...a] = x.split(' '); if (q.length === 1){ alTecla(q, a[0] === '1'); continue; } const i = esperas.findIndex(e => e.q === q); if (i >= 0) esperas.splice(i, 1)[0].r(a.map(Number)); } });
+    p.stdout.on('data', t => { const l = (resto + t).split('\n'); resto = l.pop(); for (const x of l){ const [q, ...a] = x.split(' '); if (q.length === 1){ alTecla(q, a[0] === '1', a[1] === '1'); continue; } const i = esperas.findIndex(e => e.q === q); if (i >= 0) esperas.splice(i, 1)[0].r(a.map(Number)); } });
     return true;
   }
   /* Manda la orden y espera la respuesta «q» */
@@ -52,8 +52,8 @@ function crearLienzo({ BrowserWindow, pagina, tam = null, mandos = '-', anotar =
     ver: (ventana, si) => { const n = parseInt(ventana, 16) || 0; return n && c ? pide(orden('O', n, si ? 1 : 0), 'visto', 800) : Promise.resolve(null); },
     /* Espera a que esa ventana ocupe toda la pantalla y se quede quieta */
     llena: async (ventana, ms) => ((await pide(orden('L', parseInt(ventana, 16) || 0, ms), 'lleno', ms + 1000)) || [0])[0] === 1,
-    /* Devuelve cuántos mandos retiene */
-    async retener(on){ if (!on){ tiene = 0; di(orden('G', 0)); return 0; } if (!proceso()) return 0; tiene = ((await pide(orden('G', 1), 'mandos', 1500)) || [0])[0]; return tiene; }, get reteniendo(){ return tiene > 0; },
+    /* on: 2, mandos y teclado; 1, mandos. Devuelve cuántos mandos y teclados retiene */
+    soltarTeclado(){ if (c) di(orden('K')); }, async retener(on){ if (!on){ tiene = 0; di(orden('G', 0)); return 0; } if (!proceso()) return 0; tiene = ((await pide(orden('G', on), 'mandos', 1500)) || [0]).reduce((x, y) => x + y, 0); return tiene; }, get reteniendo(){ return tiene > 0; },
     get activo(){ return !!c; }, get medida(){ return medida; },
     cerrar(){ tiene = 0; if (c) try { c.stdin.end(orden('Q')); } catch { /* ya terminó */ } c = null; medida = null; esperas.splice(0).forEach(e => e.r(null)); if (v && !v.isDestroyed()){ clearTimeout(v._t); v.destroy(); } v = null; }
   };

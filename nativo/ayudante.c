@@ -4,7 +4,7 @@
      ayudante vigila              lee órdenes por la entrada, una por línea:
         puntero 1|0   oculta el puntero sobre las ventanas X11 (los juegos) hasta que se use el ratón o el teclado
         mando         se acaba de usar el mando: el puntero vuelve a ocultarse. Al volver al ratón o al teclado escribe «t» en la salida
-        h 1|0         mientras un aviso dice «Pulsa H», escribe «h» en la salida cuando se pulsa esa tecla. Ninguna otra se mira ni se anota
+        atajo v…      en esas ventanas (las del juego), Shift + Tab ya no llega al juego ni a Steam: escribe «h» en la salida. Sin ventanas, lo suelta
      ayudante lienzo [carpeta]    ventana transparente encima de todo, que no recibe ratón ni teclado ni quita el foco al juego. Lee órdenes
                                   binarias por la entrada (ver lienzo) y escribe líneas en la salida. También retiene los mandos mientras se le
                                   pida, para que lo que se pulse en el menú no llegue al juego. «carpeta» sustituye a /dev/input en las pruebas
@@ -13,6 +13,7 @@
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
+#include <X11/XKBlib.h>
 #include <X11/extensions/shape.h>
 #include <X11/extensions/XInput2.h>
 #include <X11/extensions/Xfixes.h>
@@ -49,15 +50,17 @@ static int captura(const char *s){
 
 static volatile sig_atomic_t fin = 0; static void salir(int s){ (void)s; fin = 1; }
 
+/* Shift + Tab en una ventana, con Bloq Mayús y Bloq Num puestos o no */
+static void atajo(Display *d, Window w, int k, int on){ static const unsigned X[] = { 0, LockMask, Mod2Mask, LockMask | Mod2Mask }; for (int i = 0; i < 4; i++) if (on) XGrabKey(d, k, ShiftMask | X[i], w, True, GrabModeAsync, GrabModeAsync); else XUngrabKey(d, k, ShiftMask | X[i], w); }
 static int vigila(void){
-  Display *d = XOpenDisplay(NULL); int op = 0, e, r, quiere = 0, oculto = 0, pad = 0, h = 0, th = 0; double mov = 0, t0 = 0; Window raiz = 0;
+  Display *d = XOpenDisplay(NULL); int op = 0, e, r, quiere = 0, oculto = 0, pad = 0, th = 0, na = 0; Window va[16]; double tab = -1e9, mov = 0, t0 = 0; Window raiz = 0;
   struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = salir; sigaction(SIGTERM, &sa, NULL); sigaction(SIGINT, &sa, NULL); sigaction(SIGHUP, &sa, NULL);
   if (d){
     XSetErrorHandler(nada); raiz = DefaultRootWindow(d); int ma = 2, mi = 2, fa = 4, fi = 0;
     if (!XFixesQueryExtension(d, &e, &r) || !XFixesQueryVersion(d, &fa, &fi) || !XQueryExtension(d, "XInputExtension", &op, &e, &r) || XIQueryVersion(d, &ma, &mi) != Success){ XCloseDisplay(d); d = NULL; }
     else {
       unsigned char m[XIMaskLen(XI_LASTEVENT)]; memset(m, 0, sizeof m); XISetMask(m, XI_RawMotion); XISetMask(m, XI_RawButtonPress); XISetMask(m, XI_RawKeyPress);
-      XIEventMask em = { XIAllMasterDevices, sizeof m, m }; XISelectEvents(d, raiz, &em, 1); XFlush(d); th = XKeysymToKeycode(d, XK_h);
+      XIEventMask em = { XIAllMasterDevices, sizeof m, m }; XISelectEvents(d, raiz, &em, 1); XFlush(d); th = XKeysymToKeycode(d, XK_Tab); XkbSetDetectableAutoRepeat(d, True, NULL);
     }
   }
   char buf[16384]; size_t l = 0;
@@ -72,14 +75,19 @@ static int vigila(void){
         *s = 0;
         if (!strncmp(q, "puntero ", 8)){ quiere = q[8] == '1'; if (quiere) OCULTA; else ENSENA; }
         else if (!strcmp(q, "mando")){ pad = 1; mov = 0; OCULTA; }
-        else if (!strncmp(q, "h ", 2)) h = q[2] == '1';
+        else if (!strncmp(q, "atajo", 5) && d && th){
+          for (int i = 0; i < na; i++) atajo(d, va[i], th, 0);
+          na = 0; char *c = q + 5, *f; while (na < 16){ Window w = strtoul(c, &f, 16); if (f == c) break; c = f; if (w) atajo(d, va[na++] = w, th, 1); } XFlush(d);
+        }
         q = s + 1;
       }
       l = strlen(q); memmove(buf, q, l + 1); if (l > sizeof buf - 2) l = 0;
     }
     while (d && XPending(d)){
-      XEvent ev; XNextEvent(d, &ev); XGenericEventCookie *c = &ev.xcookie; if (ev.type != GenericEvent || c->extension != op || !XGetEventData(d, c)) continue;
-      if (h && th && c->evtype == XI_RawKeyPress && ((XIRawEvent *)c->data)->detail == th){ h = 0; puts("h"); fflush(stdout); }
+      XEvent ev; XNextEvent(d, &ev); XGenericEventCookie *c = &ev.xcookie;
+      /* Se suelta el teclado al momento, y la tecla mantenida cuenta una sola vez */
+      if (ev.type == KeyPress){ XUngrabKeyboard(d, CurrentTime); XFlush(d); { double t = ahora(); if (t - tab > 700){ puts("h"); fflush(stdout); } tab = t; } continue; } if (ev.type == KeyRelease){ tab = -1e9; continue; }
+      if (ev.type != GenericEvent || c->extension != op || !XGetEventData(d, c)) continue;
       if (oculto || pad){
         int usa = c->evtype != XI_RawMotion;                                           /* tecla o botón del ratón */
         if (!usa){
@@ -160,11 +168,16 @@ static void leer(Pad *p, int habla){
      M x y ancho alto [ventana]  la coloca (sobre esa ventana, si se da; con ancho 0, toda la pantalla) · P x y ancho alto + píxeles BGRA (color ya multiplicado por alfa)
      N color nivel(0…256) ms   funde los píxeles con ese color liso · F opacidad(0…256) ms   se desvanece hasta ahí
      O ventana 0|1  deja de verse (sin cerrarla ni quitarle el foco) o vuelve a verse
-     L ventana ms  espera a que esa ventana ocupe toda la pantalla · G 1|0   retiene o suelta los mandos · Q   termina
+     L ventana ms  espera a que esa ventana ocupe toda la pantalla · G 2|1|0   retiene los mandos y el teclado, solo los mandos, o los suelta · K   suelta solo el teclado · Q   termina
    Respuestas: «lienzo ancho alto», «lleno 1|0», «quieto» (acabó de desvanecerse), «liso» (acabó de fundirse), «mandos n», y las letras de los botones */
+/* Teclado con el menú abierto: mientras se retiene, el juego no lo recibe. Las mismas letras que un mando, con un 1 al final; k: Shift + Tab */
+static char letra(Display *d, XKeyEvent *e){
+  KeySym s = XkbKeycodeToKeysym(d, e->keycode, 0, 0);
+  return s == XK_Left ? 'l' : s == XK_Right ? 'r' : s == XK_Up ? 'u' : s == XK_Down ? 'd' : s == XK_Return || s == XK_KP_Enter || s == XK_space ? 'a' : s == XK_Escape || s == XK_BackSpace ? 'b' : s == XK_Tab && (e->state & ShiftMask) ? 'k' : 0;
+}
 static int lienzo(const char *dir){
   Display *d = XOpenDisplay(NULL); if (!d) return 2; XSetErrorHandler(nada); int sc = DefaultScreen(d), W = DisplayWidth(d, sc), H = DisplayHeight(d, sc); Window raiz = RootWindow(d, sc), w = 0, h; XVisualInfo vi; if (!XMatchVisualInfo(d, sc, 32, TrueColor, &vi)) return 4;
-  int an = 0, al = 0, k = 0, k0 = 0, k1 = 0, l = 0, l0 = 0, l1 = 0, suelta = 0; uint32_t color = 0xff000000u; double t0 = 0, dur = 0, tN = 0, durN = 0, tS = 0, tL = 0, tQ = 0; Window vL = 0; uint32_t *im = NULL, *f = NULL; XImage *xi = NULL; GC g = 0;
+  int an = 0, al = 0, k = 0, k0 = 0, k1 = 0, l = 0, l0 = 0, l1 = 0, suelta = 0, tec = 0; double sT = 0; char abajo[256]; memset(abajo, 0, sizeof abajo); XkbSetDetectableAutoRepeat(d, True, NULL); uint32_t color = 0xff000000u; double t0 = 0, dur = 0, tN = 0, durN = 0, tS = 0, tL = 0, tQ = 0; Window vL = 0; uint32_t *im = NULL, *f = NULL; XImage *xi = NULL; GC g = 0;
   uint8_t cab[32]; size_t lc = 0, falta = 0, van = 0; int32_t *A = (int32_t *)(cab + 4); int px = 0, py = 0, pa = 0, pl = 0; uint8_t *fila = NULL; size_t capF = 0; Pixmap bp = 0; Window vO = 0; Atom opac = XInternAtom(d, "_NET_WM_WINDOW_OPACITY", False);
   signal(SIGPIPE, SIG_IGN); fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
   #define MEZ(c, k) (((((c) & 0xff00ffu) * (uint32_t)(k) >> 8) & 0xff00ffu) | ((((c) >> 8 & 0xff00ffu) * (uint32_t)(k)) & 0xff00ff00u))
@@ -175,12 +188,15 @@ static int lienzo(const char *dir){
     if (durN > 0){ double q = (t - tN) / durN; if (q >= 1) q = 1; int n = l0 + (int)lround((l1 - l0) * q); if (n != l){ l = n; if (!(dur > 0)) PINTA(0, 0, an, al); } if (q >= 1){ durN = 0; printf("liso\n"); fflush(stdout); } ms = 12; }
     if (dur > 0){ double q = (t - t0) / dur; if (q >= 1) q = 1; int n = k0 + (int)lround((k1 - k0) * (q * (2 - q))); if (n != k){ k = n; PINTA(0, 0, an, al); } if (q >= 1){ dur = 0; if (!k && w) XUnmapWindow(d, w); printf("quieto\n"); fflush(stdout); } XFlush(d); ms = 12; }
     if (vL){ XWindowAttributes a; int x = 0, y = 0; XSync(d, False); int ok = XGetWindowAttributes(d, vL, &a) && a.map_state == IsViewable && XTranslateCoordinates(d, vL, raiz, 0, 0, &x, &y, &h) && x <= 1 && y <= 1 && x + a.width >= W - 1 && y + a.height >= H - 1; if (!ok) tQ = 0; else if (!tQ) tQ = t; if ((tQ && t - tQ > 260) || t > tL){ printf("lleno %d\n", !!tQ); fflush(stdout); vL = 0; } ms = 30; }
-    if (suelta && (!pulsados() || t - tS > 700)){ soltar(); suelta = 0; } if (suelta && ms < 0) ms = 20;
+    if (suelta && (!pulsados() || t - tS > 700)){ soltar(); suelta = 0; }
+    /* El teclado se devuelve cuando ya no hay teclas pulsadas, para que Shift + Tab no vuelva a contar en el juego */
+    if (sT){ if (!memchr(abajo, 1, sizeof abajo) || t - sT > 4000){ XUngrabKeyboard(d, CurrentTime); tec = 0; sT = 0; } else if (ms < 0 || ms > 20) ms = 20; } if (suelta && ms < 0) ms = 20;
     struct pollfd p[2 + PADS]; p[0] = (struct pollfd){ 0, POLLIN, 0 }; p[1] = (struct pollfd){ ConnectionNumber(d), POLLIN, 0 }; for (int i = 0; i < np; i++) { p[2 + i] = (struct pollfd){ pads[i].real ? pads[i].fd : -1, POLLIN, 0 }; if (!pads[i].real && (ms < 0 || ms > 15)) ms = 15; }
     XFlush(d);
     if (!XPending(d) && poll(p, 2 + np, ms) < 0 && errno != EINTR) break;
     for (int i = 0; i < np; i++) if (pads[i].fd >= 0) leer(&pads[i], !suelta && !calla(&pads[i]));
-    while (XPending(d)){ XEvent ev; XNextEvent(d, &ev); if (ev.type == Expose && ev.xexpose.count == 0) PINTA(0, 0, an, al); }
+    while (XPending(d)){ XEvent ev; XNextEvent(d, &ev); if (ev.type == Expose && ev.xexpose.count == 0) PINTA(0, 0, an, al);
+      if (tec && (ev.type == KeyPress || ev.type == KeyRelease)){ int v = ev.type == KeyPress, c = ev.xkey.keycode & 255; if (abajo[c] == v) continue; abajo[c] = v; char q = letra(d, &ev.xkey); if (q && !sT){ printf("%c %d 1\n", q, v); fflush(stdout); } } }
     for (;;){                                                                      /* órdenes */
       if (falta){ ssize_t n = read(0, fila + van, falta - van); if (n == 0) goto fin; if (n < 0){ if (errno == EAGAIN) break; goto fin; } van += n; if (van < falta) continue;
         if (px >= 0 && py >= 0 && px + pa <= an && py + pl <= al && im){ for (int j = 0; j < pl; j++) memcpy(im + (size_t)(py + j) * an + px, fila + (size_t)j * pa * 4, (size_t)pa * 4); PINTA(px, py, pa, pl); XFlush(d); } falta = van = 0; continue; }
@@ -210,7 +226,11 @@ static int lienzo(const char *dir){
         case 'F': if (w && A[0] > 0){ XMapRaised(d, w); PINTA(0, 0, an, al); } k0 = k; k1 = A[0] < 0 ? 0 : A[0] > 256 ? 256 : A[0]; t0 = ahora(); dur = A[1] > 0 ? A[1] : 1; break;
         case 'L': vL = (uint32_t)A[0]; tL = ahora() + A[1]; tQ = 0; if (!vL){ printf("lleno 0\n"); fflush(stdout); } break;
         case 'O': vO = (uint32_t)A[0]; if (vO && !A[1]){ unsigned long z = 0; XChangeProperty(d, vO, opac, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&z, 1); } else if (vO){ XDeleteProperty(d, vO, opac); vO = 0; } XSync(d, False); printf("visto\n"); fflush(stdout); break;
-        case 'G': if (A[0]){ if (suelta){ soltar(); suelta = 0; } if (!np) retener(dir); printf("mandos %d\n", np); fflush(stdout); } else if (np){ suelta = 1; tS = ahora(); } break;
+        case 'G': if (A[0]){ if (suelta){ soltar(); suelta = 0; } if (!np) retener(dir);
+          /* Justo después del atajo, el teclado puede seguir ocupado un instante */
+          sT = 0; for (int i = 0; A[0] > 1 && !tec && i < 12; i++){ if (XGrabKeyboard(d, raiz, False, GrabModeAsync, GrabModeAsync, CurrentTime) == GrabSuccess) tec = 1; else usleep(20000); }
+          { char m[32]; XQueryKeymap(d, m); for (int i = 0; i < 256; i++) abajo[i] = tec && (m[i / 8] >> (i % 8) & 1); } printf("mandos %d %d\n", np, tec); fflush(stdout); } else { if (tec) sT = ahora(); if (np){ suelta = 1; tS = ahora(); } } break;
+        case 'K': if (tec) sT = ahora(); break;
         case 'Q': goto fin;
         default: goto fin;
       }

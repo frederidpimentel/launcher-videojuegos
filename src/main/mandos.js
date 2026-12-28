@@ -54,7 +54,7 @@ async function bateriaBt(uniq, correr = pide){
    primera: true si es la primera vez que se sabe) · 'usado' (se pasa a usar otro de los conectados) · 'nivel' (ha bajado de escalón mientras se usa: 2, 1 o 0 rayas) */
 function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = () => {}, alPulsar = () => {}, alSoltar = () => {}, alMantener = () => {}, alUsar = () => {}, alCambiar = () => {}, anotar = () => {}, paso = 35, repaso = 2000, largo = 800, cada = 30000, dudoso = 20000, seguido = 700, externa = bateriaBt } = {}){
   const abiertos = new Map(), ultimas = new Map(); let reloj = null, buscar = null, vigia = null, primera = true, usoT = 0, bat = 0, pronto = null;
-  const publico = m => ({ id: m.id, nombre: m.nombre, poca: !m.bat && (bateria(m.dir) || {}).n === 0, marca: { '054c': 'ps', '045e': 'xbox', '28de': 'steam', '057e': 'switch' }[m.v] || 'otro', uso: m.uso || 0, bat: m.bat, leyendo: !m.bat && Date.now() - m.t < dudoso + 5000, boton: m.fd !== null });
+  const publico = m => ({ id: m.id, nombre: m.nombre, poca: !m.bat && (bateria(m.dir) || {}).n === 0, marca: { '054c': 'ps', '045e': 'xbox', '28de': 'steam', '057e': 'switch' }[m.v] || 'otro', uso: m.uso || 0, bat: m.bat, leyendo: !m.bat && Date.now() - m.t < dudoso + 5000, boton: m.fd !== null, central: m.central });
   const lista = () => [...abiertos.values()].map(publico);
   function repasar(){
     let l = []; try { l = fs.readdirSync(sys).filter(x => /^event\d+$/.test(x)); } catch { return; }
@@ -64,7 +64,7 @@ function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = ()
       const d = path.join(sys, k, 'device'); if (!tiene(lee(path.join(d, 'capabilities/key')), BOTON)) continue;
       const v = lee(path.join(d, 'id/vendor')).toLowerCase(), p = lee(path.join(d, 'id/product')).toLowerCase(); let dir = d; try { dir = fs.realpathSync(d); } catch { /* tal cual */ }
       if (v === '28de' && p === '11ff') continue;                                    /* el mando virtual que crea Steam repite lo que hace el de verdad */
-      const uniq = lee(path.join(d, 'uniq')), m = { id: k, v, p, dir, uniq, nombre: nombreDe(v, p, lee(path.join(d, 'name'))), fd: null, bat: null, abajo: 0, nivel: null, intentos: 0, t: Date.now(), prueba: 0 };
+      const uniq = lee(path.join(d, 'uniq')), claves = lee(path.join(d, 'capabilities/key')), m = { central: tiene(claves, CENTRO) || tiene(claves, INICIO), id: k, v, p, dir, uniq, nombre: nombreDe(v, p, lee(path.join(d, 'name'))), fd: null, bat: null, abajo: 0, nivel: null, intentos: 0, t: Date.now(), prueba: 0 };
       if (!primera) m.uso = Date.now(); abiertos.set(k, m); abrir(k, m); anotar(`mando: ${m.nombre} (${v}:${p})${m.fd === null ? ' · sin acceso a sus botones' : ''}`);
       if (!primera) alCambiar('conectado', publico(m), lista()); confirmar(m);
     }
@@ -100,7 +100,7 @@ function crearMandos({ dev = '/dev/input', sys = '/sys/class/input', alHome = ()
         let n; try { n = fs.readSync(m.fd, buf, 0, buf.length, null); } catch (e){ if (e.code !== 'EAGAIN') quitar(k, m); break; }
         for (let i = 0; i + 24 <= n; i += 24){
           const t = buf.readUInt16LE(i + 16), c = buf.readUInt16LE(i + 18), x = buf.readInt32LE(i + 20);
-          if ((t === EV_KEY && x === 1) || (t === EV_ABS && (c === 16 || c === 17) && x)){ const h = Date.now(); if (h - usoT > 400){ usoT = h; const otro = [...abiertos.values()].some(q => q !== m && (q.uso || 0) >= (m.uso || 0)); m.uso = h; alUsar(); if (otro) alCambiar('usado', publico(m), lista()); } }
+          if ((t === EV_KEY && x === 1) || (t === EV_ABS && (c === 16 || c === 17) && x)){ const h = Date.now(); if (h - usoT > 400){ usoT = h; const otro = [...abiertos.values()].some(q => q !== m && (q.uso || 0) >= (m.uso || 0)); m.uso = h; alUsar(publico(m)); if (otro) alCambiar('usado', publico(m), lista()); } }
           /* El toque cuenta al soltar. Si se deja pulsado es otra cosa, y al soltar ya no abre el menú */
           if (t === EV_KEY && (c === CENTRO || c === INICIO)){ clearTimeout(m.dejado); if (x === 1){ m.abajo = Date.now(); alPulsar(); m.dejado = setTimeout(() => { if (!m.abajo || !viva(m)) return; m.abajo = 0; alMantener(publico(m)); }, largo); } else if (x === 0){ alSoltar(); if (m.abajo && Date.now() - m.abajo < largo) alHome(publico(m)); m.abajo = 0; } }
         }

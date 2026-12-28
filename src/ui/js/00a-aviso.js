@@ -5,13 +5,15 @@ function textoAviso(o){
   const c = nodoA('span', 'mtx'), b = nodoA('b'); b.textContent = o.titulo || ''; c.append(b); if (o.texto){ const m = nodoA('em'); m.textContent = o.texto; c.append(m); }
   if (o.barra >= 0){ const q = nodoA('i', 'mtb'), r = nodoA('i'); r.style.width = Math.min(100, o.barra) + '%'; q.append(r); c.append(q); }
   /* Lo que se puede hacer manteniendo pulsado el botón central */
-  if (o.pie){ const q = nodoA('span', 'mth'); q.append('Mantén', nodoA('kbd', 'gb g-home'), o.pie); c.append(q); } return c;
+  if (o.pie){ const q = nodoA('span', 'mth'); const m = nodoA('span', 'cm'), k = nodoA('span', 'ck'), t = x => { const y = nodoA('kbd', 'an'); y.textContent = x; return y; }; m.append('Mantén', nodoA('kbd', 'gb g-home')); k.append('Pulsa', t('Shift'), '+', t('Tab')); q.append(m, k, o.pie); c.append(q); } return c;
 }
 function llenarAviso(e, o){
-  e.className = 'vtoast mto' + (o.clase ? ' ' + o.clase : '') + (o.pie ? ' con' : ''); e.dataset.pad = o.marca || 'xbox'; e.dataset.casa = o.casa || 'otro'; e.removeAttribute('style'); e.replaceChildren(); const ico = () => { const i = nodoA('span', 'mtg'); i.innerHTML = o.icono; return i; };
+  e.className = 'vtoast mto' + (o.clase ? ' ' + o.clase : '') + (o.pie ? ' con' : ''); e.dataset.pad = o.marca || 'xbox'; e.dataset.casa = o.casa || 'otro'; e.dataset.control = o.control || 'mando'; e.removeAttribute('style'); e.replaceChildren(); const ico = () => { const i = nodoA('span', 'mtg'); i.innerHTML = o.icono; return i; };
   if (o.imagen){ const i = nodoA('img', 'mti'); i.alt = ''; i.onerror = () => { if (o.icono) i.replaceWith(ico()); else i.remove(); }; i.src = o.imagen; e.append(i); } else if (o.icono) e.append(ico());
   const v = nodoA('span', 'mtv'); v.append(textoAviso(o)); e.append(v); const p = nodoA('span', 'mtp'); p.innerHTML = o.pila || ''; e.append(p); if (o.pie) e.append(nodoA('i', 'mtf')); return e;
 }
+/* Se ha pasado del mando al teclado, o al revés, con un aviso a la vista */
+function ponerControl(c, casa){ controlL = c; if (avA) avA.e.dataset.control = c; if (casa && casa!=='no') for (const e of [avA && avA.e, logroA && logroA.e]) if (e) e.dataset.casa = casa; }
 let avA = null;      /* el que se está viendo */
 const quietoA = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
 /* Se resuelve cuando ha desaparecido */

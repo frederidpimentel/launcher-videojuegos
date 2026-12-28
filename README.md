@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). **Beta 0.13.3**.
+Aplicación para Linux (Electron). **Beta 0.13.4**.
 
 ## Uso
 
@@ -110,9 +110,9 @@ Siguen siendo de Steam: el inicio de sesión, sus actualizaciones y las páginas
 
 ## Menú Home
 
-Se abre con el botón central del mando o con la tecla H, desde cualquier sección o con un juego delante. Con un juego delante, el juego sigue en marcha, con el foco y a pantalla completa: una página que no se ve (`sobre.html`) dibuja una copia del menú y el ayudante enseña sus píxeles en una ventana transparente (X11, `override-redirect`) que no recibe ratón ni teclado.
+Se abre con el botón central del mando o con Shift + Tab, desde cualquier sección o con un juego delante. Con un juego delante, el juego sigue en marcha, con el foco y a pantalla completa: una página que no se ve (`sobre.html`) dibuja una copia del menú y el ayudante enseña sus píxeles en una ventana transparente (X11, `override-redirect`) que no recibe ratón ni teclado.
 
-Mientras el menú está abierto, el ayudante retiene los mandos (`EVIOCGRAB`), para que ni el juego ni Steam reciban lo que se pulsa, y manda cada botón a la interfaz. Antes de retenerlos los deja en reposo. También los retiene mientras el launcher está delante con un juego abierto detrás. Si no se pueden retener, el menú se abre en el launcher sobre una imagen del juego.
+Con el juego delante, Shift + Tab se reserva solo en sus ventanas (`XGrabKey`): no le llega al juego ni a la superposición de Steam, que usaba esa combinación. Mientras el menú está abierto, el ayudante retiene los mandos (`EVIOCGRAB`) y el teclado (`XGrabKeyboard`), para que ni el juego ni Steam reciban lo que se pulsa, y manda cada botón a la interfaz. Antes de retenerlos los deja en reposo. También los retiene mientras el launcher está delante con un juego abierto detrás. Si no se pueden retener, el menú se abre en el launcher sobre una imagen del juego.
 
 Al pasar al menú principal y al volver al juego, un fundido a negro tapa el cambio de ventana: algunos juegos salen de la pantalla completa al perder el foco. Mientras el escritorio minimiza el juego, su ventana se deja transparente (`_NET_WM_WINDOW_OPACITY`) para que no se vea su animación; después se quita esa marca.
 

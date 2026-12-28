@@ -283,7 +283,14 @@ async function carro(que, v){
   return que === 'quitar' ? carrito.quitar(v) : que === 'vaciar' ? carrito.vaciar() : { ok: false, error: 'rechazo' };
 }
 /* ===== Abrir un juego: sin las ventanas informativas de Steam, y con aviso propio cuando Steam necesita una respuesta ===== */
-const ayudante = crearAyudante({ anotar: registro.anotar, alTeclado: () => usa('teclado'), alH: () => { if (avisos.activo) avisos.ejecutar('cerrarAviso(true)'); alUi('home', { mantener: true }); } }), volumen = crearVolumen();
+const ayudante = crearAyudante({ anotar: registro.anotar, alTeclado: () => usa('teclado'), alAtajo: () => atajo().catch(e => registro.anotar('atajo: ' + e.message)) }), volumen = crearVolumen();
+/* Shift + Tab con el juego delante: acepta lo que ofrezca el aviso que se está viendo; si no ofrece nada, abre el menú */
+let ofrece = false; const esperaA = on => { ofrece = on; };
+async function atajo(){
+  usa('teclado'); if (cliente.listo) cliente.pide('atajo').catch(() => {});
+  if (ofrece){ ofrece = false; avisos.ejecutar('cerrarAviso(true)'); alUi('home', { mantener: true }); return; } if (!menu.reteniendo){ pulsado = null; await home(true); }
+}
+setInterval(() => ayudante.atajo(partida.ventanas), 1000);
 let ordenA = Promise.resolve();      /* los estados llegan a la interfaz en el orden en que ocurren */
 const partida = crearPartida({ anotar: registro.anotar, root: () => lib.root, ventanas, ayudante, avisar: (...x) => { ordenA = ordenA.then(() => avisarUi(...x)).catch(() => {}); } });
 async function avisarUi(id, estado, d = {}){
@@ -319,7 +326,7 @@ const casaOk = c => ['xbox', 'ps', 'steam'].includes(c) ? c : 'otro';
 const imagenOk = u => typeof u === 'string' && u.length <= 9e5 && /^(data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+|(arte|logro|amigo)\/[\w/-]+)$/.test(u) ? u : '';
 const limpiaAviso = o => {
   const q = {}; for (const k of ['titulo', 'texto', 'icono', 'pila', 'imagen']) q[k] = typeof o[k] === 'string' ? o[k].slice(0, k === 'imagen' ? 9e5 : 4000) : ''; q.imagen = imagenOk(q.imagen);
-  q.pie = typeof o.pie === 'string' ? o.pie.slice(0, 80) : ''; q.marca = o.marca === 'ps' ? 'ps' : 'xbox'; q.casa = casaOk(o.casa);
+  q.pie = typeof o.pie === 'string' ? o.pie.slice(0, 80) : ''; q.marca = o.marca === 'ps' ? 'ps' : 'xbox'; q.casa = casaOk(o.casa); q.control = o.control === 'teclado' ? 'teclado' : 'mando';
   q.barra = o.barra >= 0 ? Math.min(100, +o.barra) : -1; q.ms = Math.max(1500, Math.min(20000, +o.ms || 4500)); if (o.luego && typeof o.luego === 'object') q.luego = limpiaAviso({ ...o.luego, luego: null });
   const a = o.anim; if (a && ['logro', 'raro', 'dlc', 'juego', 'total'].includes(a.tipo)) q.anim = { tipo: a.tipo, nombre: String(a.nombre || '').slice(0, 200), logros: Math.max(0, Math.min(9999, a.logros | 0)), imagen: imagenOk(a.imagen), titulo: typeof a.titulo === 'string' ? a.titulo.slice(0, 80) : '', casa: casaOk(a.casa), pie: !!a.pie, quieto: !!a.quieto }; return q;
 };
@@ -327,14 +334,14 @@ const limpiaAviso = o => {
 async function logroEncima(a){
   const chico = a.tipo === 'logro' || a.tipo === 'raro', tam = chico ? { an: 880, al: 336 } : null; if (!await avisos.preparar(partida.ventana, 0, tam)) return false; await avisos.ejecutar('despejar()');
   const r = await avisos.ejecutar(`prepararLogro(${JSON.stringify({ ...a, encima: true, control: usado, ...(chico ? { vista: [1100, 720] } : {}) })})`); if (!r || !(r.fin > 0)) return false;
-  await avisos.fundir(256, 1); alUi('sonar', { tipo: a.tipo, sonido: r.sonido, salida: r.salida }); const t = a.pie ? [setTimeout(ayudante.espera, r.cambio * 1000, true), setTimeout(ayudante.espera, r.fuera * 1000, false)] : [];
-  const ok = await avisos.ejecutar('correrLogro()'); t.forEach(clearTimeout); if (a.pie) ayudante.espera(false); await avisos.fundir(0, 1); clearTimeout(avisoT); avisoT = setTimeout(() => avisos.cerrar(), 60000); return ok === true;
+  await avisos.fundir(256, 1); alUi('sonar', { tipo: a.tipo, sonido: r.sonido, salida: r.salida }); const t = a.pie ? [setTimeout(esperaA, r.cambio * 1000, true), setTimeout(esperaA, r.fuera * 1000, false)] : [];
+  const ok = await avisos.ejecutar('correrLogro()'); t.forEach(clearTimeout); esperaA(false); await avisos.fundir(0, 1); clearTimeout(avisoT); avisoT = setTimeout(() => avisos.cerrar(), 60000); return ok === true;
 }
-/* Lo último que se ha usado con el juego delante: decide si el aviso dice «Mantén» o «Pulsa H» */
-let usado = 'teclado'; function usa(que){ if (que === usado) return; usado = que; if (avisos.activo) avisos.ejecutar(`controlL = '${que}'`); }
+/* Lo último que se ha usado con el juego delante: decide si el aviso pide el botón central o Shift + Tab. Un mando sin ese botón cuenta como teclado */
+let usado = 'teclado'; let casaU = ''; function usa(que, casa = casaU){ if (que === usado && casa === casaU) return; usado = que; casaU = casa; if (avisos.activo) avisos.ejecutar(`ponerControl('${que}', '${casa}')`); }
 async function pintarAviso(o){
   if (!sobreJuego() || !o || typeof o !== 'object') return false; const q = limpiaAviso(o); clearTimeout(avisoT); await partida.delante();
-  const p = avisoVa = avisoVa.then(async () => { if (q.anim){ if (await logroEncima(q.anim)) return true; alUi('sonar', {}); } if (!await avisos.preparar(partida.ventana, 34)) return false; await avisos.ejecutar('despejar()'); await avisos.fundir(256, 1); const ok = await avisos.ejecutar(`ponerAviso(${JSON.stringify(q)})`); await avisos.fundir(0, 1); clearTimeout(avisoT); avisoT = setTimeout(() => avisos.cerrar(), 60000); return ok === true; }).catch(e => { registro.anotar('aviso: ' + e.message); return false; });
+  const p = avisoVa = avisoVa.then(async () => { if (q.anim){ if (await logroEncima(q.anim)) return true; alUi('sonar', {}); } if (!await avisos.preparar(partida.ventana, 34)) return false; await avisos.ejecutar('despejar()'); await avisos.fundir(256, 1); q.control = usado; esperaA(!!q.pie); const ok = await avisos.ejecutar(`ponerAviso(${JSON.stringify(q)})`); esperaA(false); await avisos.fundir(0, 1); clearTimeout(avisoT); avisoT = setTimeout(() => avisos.cerrar(), 60000); return ok === true; }).catch(e => { registro.anotar('aviso: ' + e.message); return false; });
   return p;
 }
 /* Añade un segundo mensaje al aviso que se está viendo, por ejemplo la batería cuando el mando la comunica */
@@ -394,7 +401,7 @@ const alUi = (canal, d) => { if (listo && win && !win.isDestroyed()) win.webCont
 const prueba = !app.isPackaged && process.env.LAUNCHER_MANDOS;
 /* Mantener el botón central acepta el aviso que se esté viendo: la interfaz decide si tiene algo que aceptar */
 const apretar = on => { alUi('home', { pulsa: on }); if (avisos.activo) avisos.ejecutar(`apretarAviso(${!!on})`); };
-const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { apretar(true); if (!menu.reteniendo) antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alSoltar: () => apretar(false), alMantener: () => { apretar(false); if (avisos.activo) avisos.ejecutar('cerrarAviso(true)'); if (!menu.reteniendo) alUi('home', { mantener: true }); }, alHome: () => { if (!menu.reteniendo) home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: () => { usa('mando'); ayudante.mando(); },
+const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { apretar(true); if (!menu.reteniendo) antesDeSteam().catch(e => registro.anotar('botón: ' + e.message)); }, alSoltar: () => apretar(false), alMantener: () => { apretar(false); if (avisos.activo) avisos.ejecutar('cerrarAviso(true)'); if (!menu.reteniendo) alUi('home', { mantener: true }); }, alHome: () => { if (!menu.reteniendo) home().catch(e => registro.anotar('home: ' + e.message)); }, alUsar: m => { usa(m.central ? 'mando' : 'teclado', m.central ? casaOk(m.marca) : undefined); ayudante.mando(); },
   alCambiar: (evento, mando, lista) => {
     alUi('mandos', { evento, mando, lista }); if (!lista.length) usa('teclado'); if (partida.id && evento !== 'bateria') puntero(true);
     /* Con el juego delante lo dibuja el launcher encima; con otro programa, el escritorio */
@@ -411,14 +418,15 @@ async function antesDeSteam(){
   if (n) registro.anotar(`botón central: Steam retirado (${n})`);
 }
 /* ===== Menú Home encima del juego: el juego sigue en marcha y con el foco; los mandos se retienen para que solo muevan el menú ===== */
-const menu = crearLienzo({ BrowserWindow, pagina: 'app://launcher/sobre.html', mandos: prueba ? path.join(prueba, 'dev') : '/dev/input', anotar: registro.anotar, alTecla: (k, v) => {
+const menu = crearLienzo({ BrowserWindow, pagina: 'app://launcher/sobre.html', mandos: prueba ? path.join(prueba, 'dev') : '/dev/input', anotar: registro.anotar, alTecla: (k, v, teclado) => {
+  if (teclado) usa('teclado'); if (k === 'k'){ if (v) alUi('home', { teclado: true }); return; } if (teclado){ alUi('tecla', { k, v, teclado }); return; }
   if (k === 'h'){ if (v) abajoH = Date.now(); else { if (abajoH && Date.now() - abajoH < 900) alUi('home', {}); abajoH = 0; } return; } ayudante.mando(); alUi('tecla', { k, v }); } });
 let sobre = false, visto = false, menuT = null, abajoH = 0;
-async function abrirSobre(){
-  if (!await menu.preparar(partida.ventana)) return false; if (!await menu.retener(true)){ registro.anotar('menú Home: no se pueden retener los mandos'); return false; }
-  sobre = true; visto = false; win.webContents.setBackgroundThrottling(false); await menu.ejecutar('despejar()'); await menu.negro(false, 1); alUi('home', { juego: partida.id, sobre: true }); return true;
+async function abrirSobre(teclado){
+  if (!await menu.preparar(partida.ventana)) return false; if (!await menu.retener(2)){ registro.anotar('menú Home: no se pueden retener los mandos ni el teclado'); return false; }
+  sobre = true; visto = false; win.webContents.setBackgroundThrottling(false); await menu.ejecutar('despejar()'); await menu.negro(false, 1); alUi('home', { juego: partida.id, sobre: true, teclado }); return true;
 }
-async function quitarSobre(ms){ if (!sobre) return; sobre = false; soltadoH = Date.now(); if (!(win.isFocused() && partida.id)) menu.retener(false); await menu.fundir(0, ms); menu.ejecutar('despejar()'); if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true); }
+async function quitarSobre(ms){ if (!sobre) return; sobre = false; soltadoH = Date.now(); menu.soltarTeclado(); if (!(win.isFocused() && partida.id)) menu.retener(false); await menu.fundir(0, ms); menu.ejecutar('despejar()'); if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true); }
 const traer = async () => { if (await ventanas.propia(win.getTitle()) === null) return false; await pausa(160); return win.isFocused(); };
 async function alLauncher(){ await partida.apartar({ traer }); if (!win.isFocused()){ await pausa(350); if (!win.isFocused()){ if (win.isMinimized()) win.restore(); win.focus(); } } }
 /* El negro del menú se queda puesto hasta que el launcher está delante y ha dibujado. Mientras, la ventana del juego no se ve: el escritorio
@@ -433,17 +441,17 @@ async function conSobre(que, v){
   return false;
 }
 /* Un toque del botón. En el launcher solo abre o cierra el menú; con el juego delante se dibuja encima de él */
-async function home(){
-  if (!win || win.isDestroyed() || homeVa || sobre || Date.now() - soltadoH < 250) return; const q = pulsado && Date.now() - pulsado.t < 2000 ? pulsado : null; pulsado = null; if (q) await q.listo; if (q ? q.mio : win.isFocused()){ alUi('home', {}); return; }
+async function home(teclado = false){
+  if (!win || win.isDestroyed() || homeVa || sobre || Date.now() - soltadoH < 250) return; const q = pulsado && Date.now() - pulsado.t < 2000 ? pulsado : null; pulsado = null; if (q) await q.listo; if (q ? q.mio : win.isFocused()){ alUi('home', { teclado }); return; }
   homeVa = true;
   try {
     /* También sirve para un juego abierto directamente desde Steam */
     if (!partida.id){ const j = enMarcha(); if (!j || !paquete().juegos.some(g => g.id === j)) return; partida.seguir(j); await pausa(900); }
-    if (!(q && q.juego) && !await partida.delante()) return; if (await abrirSobre()) return;
+    if (!(q && q.juego) && !await partida.delante()) return; if (await abrirSobre(teclado)) return;
     /* Si no se puede dibujar encima, se guarda la imagen del juego y el menú sale en el launcher */
     const c = await ayudante.captura(partida.ventana); foto = null;
     if (c) try { foto = { t: Date.now(), b: nativeImage.createFromBitmap(c.datos, { width: c.ancho, height: c.alto }).toJPEG(88) }; } catch { /* se verá el arte del juego */ }
-    alUi('home', { juego: partida.id, foto: foto ? `foto?t=${foto.t}` : '' }); await pausa(60); await alLauncher();
+    alUi('home', { juego: partida.id, foto: foto ? `foto?t=${foto.t}` : '', teclado }); await pausa(60); await alLauncher();
   } finally { homeVa = false; }
 }
 /* Lo que se puede hacer con el juego abierto desde la interfaz. Al volver, un fundido tapa el momento en que el juego recupera la pantalla completa */
@@ -573,7 +581,7 @@ function crearVentana(){
   setTimeout(mostrar, 5000);
   win.on('closed', () => { avisos.cerrar(); menu.cerrar(); }); win.on('close', () => { try { guardar(datos('ventana.json'), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() })); } catch { /* no impide cerrar */ } });
   /* Con un juego en segundo plano, el mando solo mueve lo que está delante */
-  win.on('focus', () => { revisar(); alVolver(); if (partida.id && partida.ventana && !sobre) menu.retener(true); }); win.on('blur', () => { sinFoco = Date.now(); if (!sobre && partida.id) menu.retener(false); });
+  win.on('focus', () => { revisar(); alVolver(); if (partida.id && partida.ventana && !sobre) menu.retener(1); }); win.on('blur', () => { sinFoco = Date.now(); if (!sobre && partida.id) menu.retener(false); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('before-input-event', (e, k) => {

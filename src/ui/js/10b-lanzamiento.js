@@ -44,9 +44,9 @@ function soltarLanzamiento(){ const L = lanz; if (!L) return; lanz = null; clear
 /* Pulsar algo sobre el negro no lo quita: dice qué está pasando */
 function tocarLanzamiento(){
   if (!lanz || S.home || performance.now()-lanz.t0 < LZ.fin) return; const p = lanz.e.querySelector('.lzp'), L = lanz;
-  p.innerHTML = `<span>${L.hay || L.visto ? `${L.g.title} sigue abierto.` : `${L.g.title} se está abriendo.`}</span>${pista(['H'], ['home'], 'Menú')}`; p.hidden = false; clearTimeout(L.pT); L.pT = setTimeout(() => { p.hidden = true; }, 3500);
+  p.innerHTML = `<span>${L.hay || L.visto ? `${L.g.title} sigue abierto.` : `${L.g.title} se está abriendo.`}</span>${pista([ATAJO], ['home'], 'Menú')}`; p.hidden = false; clearTimeout(L.pT); L.pT = setTimeout(() => { p.hidden = true; }, 3500);
 }
-window.addEventListener('keydown', e => { if (!lanz || S.home || /^F\d+$/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.key==='h' || e.key==='H') abrirHome(); else tocarLanzamiento(); }, true);
+window.addEventListener('keydown', e => { if (!lanz || S.home || /^F\d+$|^Shift$/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) tocarLanzamiento(); }, true);
 window.addEventListener('pointerdown', e => { if (!lanz || S.home) return; e.preventDefault(); e.stopImmediatePropagation(); tocarLanzamiento(); }, true);
 /* Si se llega aquí con el juego abierto (por ejemplo, con Alt+Tab), se dice cómo seguir */
 window.addEventListener('focus', () => setTimeout(() => { if (lanz && lanz.hay && document.hasFocus()) tocarLanzamiento(); }, 500));
