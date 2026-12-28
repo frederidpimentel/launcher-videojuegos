@@ -2,8 +2,8 @@
 /* Abrir otro programa (Steam, casi siempre) sin que dependa del launcher: con su propio grupo, sin las variables que Electron pone para sí mismo
    y sin heredar sus archivos ni sus conexiones abiertas, que Electron no cierra por su cuenta */
 const { spawn } = require('node:child_process');
-const { rutaDe } = require('./ayudante');
-function entorno(){ const e = { ...process.env }; for (const k of Object.keys(e)) if (/^(ELECTRON_|CHROME_|NODE_|GIO_LAUNCHED_|DESKTOP_STARTUP_ID$|XDG_ACTIVATION_TOKEN$|ORIGINAL_XDG_)/.test(k)) delete e[k]; return e; }
+const { rutaDe } = require('./ayudante'), idioma = require('./idioma');
+function entorno(){ const e = { ...process.env }; for (const k of Object.keys(e)) if (/^(ELECTRON_|CHROME_|NODE_|GIO_LAUNCHED_|DESKTOP_STARTUP_ID$|XDG_ACTIVATION_TOKEN$|ORIGINAL_XDG_)/.test(k)) delete e[k]; return { ...e, ...idioma.entorno() }; }
 /* Devuelve si se pudo abrir. ms: cuánto se espera por si falla nada más empezar */
 function soltar(l, ms = 250){
   const a = rutaDe(), [c, ...r] = a ? [a, 'abre', ...l] : l;

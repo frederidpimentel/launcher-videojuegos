@@ -13,7 +13,8 @@ function start(data){
   { const f0 = visible()[0]; if (f0) S.sel = f0.id; }
   S.view = ''; S.sg = ''; S.sec = 'user'; S.rst = false; applyCfg(); renderView();
   render();
-  if (cfg('askp') || conPin) bootStart(cfg('askp') ? undefined : 'pin'); else { enfocarInicio(); stackTiles(); }
+  const vuelve = (() => { try { const x = sessionStorage.getItem('vuelve'); sessionStorage.removeItem('vuelve'); return x; } catch { return ''; } })();      /* recargado para cambiar de idioma: se sigue donde se estaba */
+  if (vuelve){ if (vuelve==='lang'){ S.view = 'settings'; S.sec = 'lang'; renderView(); render(); } enfocarInicio(); stackTiles(); } else if (cfg('askp') || conPin) bootStart(cfg('askp') ? undefined : 'pin'); else { enfocarInicio(); stackTiles(); }
   /* Todo está en su sitio: se descubre la interfaz y se pide que aparezca la ventana */
   document.documentElement.classList.remove('cargando');
   requestAnimationFrame(() => requestAnimationFrame(() => window.launcher.lista())); arranque = performance.now(); leerGuia(); if (cfg('enlace')) window.launcher.enlace('on').catch(() => {});

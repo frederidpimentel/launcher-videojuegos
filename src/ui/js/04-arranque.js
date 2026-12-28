@@ -1,6 +1,6 @@
 /* ===== Arranque del launcher ===== */
 /* Perfil: neutro hasta que se conecta la cuenta de Steam; entonces toma su nombre y su foto */
-const ANON = {n:'Jugador', img:'', anon:true}, PROFILES = [ANON];
+const ANON = {n:tx('Jugador'), img:'', anon:true}, PROFILES = [ANON];
 let boot = null, bootPadHeld = true;
 const pface = q => q.img ? `<img src="${q.img}" alt="">` : q.anon ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.200a4.100 4.100 0 1 1 0 8.200 4.100 4.100 0 0 1 0-8.200zM4.200 20c0-3.900 3.500-6.300 7.800-6.300s7.800 2.400 7.800 6.300z"/></svg>' : q.n[0];
 /* Ancho útil: sin el hueco reservado para la barra de desplazamiento */
@@ -23,10 +23,10 @@ function bootStage(n){ bootClear(); boot.st = n; boot.el.dataset.st = n; }
 function bootStart(mode){
   if (boot){ bootClear(); boot.el.remove(); }
   const el = document.createElement('div'); el.className = 'boot'; el.id = 'boot'; el.tabIndex = -1;
-  el.setAttribute('role','dialog'); el.setAttribute('aria-label','Inicio del launcher');
+  el.setAttribute('role','dialog'); el.setAttribute('aria-label',tx('Inicio del launcher'));
   el.innerHTML = `<div class="bbg"></div><div class="bsc"></div><canvas class="bpo" aria-hidden="true"></canvas>
-    <div class="bprof"><h2>¿Quién va a jugar?</h2><div class="bpfs">${PROFILES.map(q => `<button class="bpf"><i>${pface(q)}</i>${q.n}</button>`).join('')}<button class="bpf add"><i>+</i>Añadir perfil</button></div><p class="bnote" role="status"></p></div>
-    <div class="bpress"><span>Pulsa cualquier botón</span></div><span class="clock bclk"></span><div class="keys bkeys">${pista(['←','→'],['dh'],'Elegir')}${pista(['Enter'],['a'],'Entrar')}${pista(['Esc'],['b'],'Volver')}</div><div class="bfr"></div>`;
+    <div class="bprof"><h2>${tx('¿Quién va a jugar?')}</h2><div class="bpfs">${PROFILES.map(q => `<button class="bpf"><i>${pface(q)}</i>${q.n}</button>`).join('')}<button class="bpf add"><i>+</i>${tx('Añadir perfil')}</button></div><p class="bnote" role="status"></p></div>
+    <div class="bpress"><span>${tx('Pulsa cualquier botón')}</span></div><span class="clock bclk"></span><div class="keys bkeys">${pista(['←','→'],['dh'],tx('Elegir'))}${pista(['Enter'],['a'],tx('Entrar'))}${pista(['Esc'],['b'],tx('Volver'))}</div><div class="bfr"></div>`;
   document.body.appendChild(el);
   document.documentElement.classList.add('boot-on'); $('app').inert = true;
   boot = {el, st:0, i:0, T:[]}; el.dataset.st = 0; bootPadHeld = true; el.focus({preventScroll:true});
@@ -89,21 +89,21 @@ function bootPress(){   /* 2. Pulsa cualquier botón */
   if (first){ const b = bootPill(); bootFrame(b, b.h/2, true); } else bootPlace();
   el.querySelector('.bfr').style.opacity = 1; el.focus({preventScroll:true});
 }
-function bootProfiles(ya){ bootStage(2); bootAyudas('Entrar','Volver'); SND.play('open'); bootPick(0, true, ya); }   /* 3. El marco rodea la foto de perfil */
+function bootProfiles(ya){ bootStage(2); bootAyudas(tx('Entrar'),tx('Volver')); SND.play('open'); bootPick(0, true, ya); }   /* 3. El marco rodea la foto de perfil */
 function bootPick(i, quiet, ya){
   const b = [...boot.el.querySelectorAll('.bpf')]; i = Math.max(0, Math.min(b.length-1, i));
   if (!quiet && i!==boot.i) SND.play('nav');
   boot.i = i; b.forEach((x,k) => x.classList.toggle('on', k===i)); b[i].focus({preventScroll:true}); bootPlace(ya);
-  boot.el.querySelector('.bkeys .pi:nth-child(2) em').textContent = i>=PROFILES.length ? 'Añadir' : 'Entrar';
+  boot.el.querySelector('.bkeys .pi:nth-child(2) em').textContent = i>=PROFILES.length ? tx('Añadir') : tx('Entrar');
 }
 function bootEnter(){
-  if (boot.i>=PROFILES.length){ SND.play('ok'); boot.el.querySelector('.bnote').textContent = 'Por ahora el launcher usa una sola cuenta de Steam.'; return; }
+  if (boot.i>=PROFILES.length){ SND.play('ok'); boot.el.querySelector('.bnote').textContent = tx('Por ahora el launcher usa una sola cuenta de Steam.'); return; }
   if (conPin && !boot.pinOk){ bootPin(); return; }
   /* 4. La foto viaja a la cabecera y el marco, a la portada seleccionada */
   const q = PROFILES[boot.i], el = boot.el, a = (boot.pinOk ? el.querySelector('.bpa') : el.querySelectorAll('.bpf i')[boot.i]).getBoundingClientRect(), z = $('avatar').getBoundingClientRect(), t = $('row').querySelector('.tile.sel');
   bootStage(3); SND.play('play');
   const done = () => { document.documentElement.classList.remove('boot-on'); $('app').inert = false; $('avatar').style.visibility = ''; el.remove(); boot = null; cr = null; snapT = performance.now()+120; enfocarInicio(); setTimeout(ofrecerGuia, 900); };
-  $('avatar').innerHTML = pface(q); $('avatar').setAttribute('aria-label', 'Perfil de '+q.n);
+  $('avatar').innerHTML = pface(q); $('avatar').setAttribute('aria-label', `${tx('Perfil de {0}', q.n)}`);
   if (reduce()){ done(); return; }
   $('avatar').style.visibility = 'hidden';      /* la foto no está en su sitio hasta que llega */
   const fl = document.createElement('div'); fl.className = 'bfly'; fl.innerHTML = pface(q); Object.assign(fl.style, {left:a.left+'px', top:a.top+'px', width:a.width+'px', height:a.height+'px'}); el.appendChild(fl);

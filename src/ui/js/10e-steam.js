@@ -35,46 +35,46 @@ const ICA = {campana:HI.avisos, gente:HI.amigos, nube:'M7 18.5a4.5 4.5 0 0 1-.4-
 const imgLogro = (id, n) => { const i = (LOG[id] || []).findIndex(x => x.n===n); return i<0 ? '' : `logro/${id}/${i}/1`; };
 /* Lo que Steam iba a decir, dicho por el launcher. null: ya lo cuenta el launcher por su lado, o es publicidad de la propia interfaz de Steam */
 function avisoSteam(d){
-  const g = GAMES.find(x => x.id===d.id), j = (g && g.title) || d.juego || 'El juego', f = FRIENDS.find(x => x.id===d.quien), quien = (f && f.n) || d.titulo || 'Un amigo', cara = f && f.img ? f.img : '', arte = g ? `arte/${g.id}/cabecera` : '';
-  const A = (titulo, texto, icono, o) => ({titulo, texto, icono:AI(ICA[icono] || ICA.campana), ...o}), min = s => Math.max(1, Math.round(s/60)), pl = (n, a, b) => `${n} ${n===1 ? a : b}`;
+  const g = GAMES.find(x => x.id===d.id), j = (g && g.title) || d.juego || tx('El juego'), f = FRIENDS.find(x => x.id===d.quien), quien = (f && f.n) || d.titulo || tx('Un amigo'), cara = f && f.img ? f.img : '', arte = g ? `arte/${g.id}/cabecera` : '';
+  const A = (titulo, texto, icono, o) => ({titulo, texto, icono:AI(ICA[icono] || ICA.campana), ...o}), min = s => Math.max(1, Math.round(s/60));
   switch (d.tipo){
-    case 1: return g ? null : A('Descarga completada', `${j} está listo para jugar.`, 'disco');
-    case 3: return A(quien, `Está jugando a ${d.nombre || j}`, 'gente', {imagen:cara});
-    case 4: return A(quien, 'Se ha conectado', 'gente', {imagen:cara});
-    case 5: return d.hecho && !(d.de>0 && d.van<d.de) ? A('Logro desbloqueado', d.nombre || d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), son:'done', ms:6000, anim:{tipo:esRaro(((LOG[d.id] || []).find(x => x.n===d.nombre) || {}).p) ? 'raro' : 'logro', nombre:d.nombre || d.texto, imagen:d.imagen || imgLogro(d.id, d.nombre) || 'logro/0/0/1'}}) : A(d.nombre || 'Progreso de un logro', d.de>0 ? `${d.van} de ${d.de}` : d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), barra:d.de>0 ? Math.round(d.van*100/d.de) : -1});
-    case 6: return A('Batería del PC baja', d.pc>=0 ? `Queda un ${Math.round(d.pc*(d.pc<=1 ? 100 : 1))} %. Conéctalo pronto.` : 'Conéctalo pronto.', 'reloj', {son:'close', ms:7000});
-    case 7: return A('Actualización de Steam', 'Se instalará la próxima vez que Steam se reinicie.', 'campana');
-    case 8: if (d.inv && st(d.inv).status==='installed') return A(quien, `Te invita a jugar a ${j}`, 'gente', {imagen:cara, ms:15000, pie:'para aceptar', man:() => aceptarInvitacion(d.quien, d.invT, d.inv)}); if (d.inv) return A(quien, `Te invita a jugar a ${j}, que no tienes instalado`, 'gente', {imagen:cara, ms:8000});
-    case 9: return A(quien, d.texto || 'Te ha enviado un mensaje', 'gente', {imagen:cara, ms:6000});
-    case 2: case 10: return A('Solicitud de amistad', d.n>1 ? `Tienes ${d.n} solicitudes nuevas` : 'Tienes una solicitud nueva', 'gente');
-    case 12: return A('Grupo familiar', `Alguien de tu familia quiere jugar. ${j} se cerrará en ${pl(min(d.n),'minuto','minutos')}.`, 'reloj', {ms:9000, son:'close'});
-    case 14: return A('Captura guardada', j==='El juego' ? '' : j, 'foto');
-    case 15: return A('No se pudo subir la partida', `${j}: Steam lo volverá a intentar cuando tenga conexión.`, 'nube', {ms:7000, son:'close'});
-    case 16: return A('Las partidas no coinciden', `${j}: la de este PC y la de la nube son distintas. Lo elegirás al abrirlo.`, 'nube', {ms:7000, son:'close'});
-    case 17: return A(quien, 'Te está llamando por Steam', 'gente', {imagen:cara, ms:8000});
-    case 19: return A('Regalo', d.nombre ? `${d.nombre} te ha enviado un regalo` : 'Has recibido un regalo', 'regalo');
-    case 20: return A('Objetos nuevos', `Tienes ${pl(d.n,'objeto nuevo','objetos nuevos')} en tu inventario`, 'regalo');
-    case 21: return A('Encuesta de Steam', 'Steam te invita a su encuesta de hardware.', 'campana');
-    case 22: return A('Queda poco espacio', 'La unidad de tus juegos está casi llena.', 'disco', {son:'close'});
-    case 23: return A('Temperatura del PC', d.texto || 'El equipo puede ir más lento hasta que vuelva a la normalidad.', 'reloj', {son:'close'});
-    case 27: case 39: return A(d.titulo || 'Comentario nuevo', d.texto || 'Tienes un comentario nuevo en Steam', 'gente');
-    case 28: return A('Lista de deseos', `${j} está de oferta o ya se puede comprar`, 'etiqueta', {imagen:arte});
-    case 29: case 60: return A('Intercambio', 'Tienes una oferta de intercambio en Steam', 'regalo');
-    case 30: return A('Te toca', `${j}: es tu turno`, 'campana', {imagen:arte});
-    case 35: return A('Prueba del juego', `${j}: la prueba está a punto de terminar`, 'reloj');
-    case 36: case 66: return A('Steam perdió la conexión', 'Volverá a intentarlo solo.', 'nube', {son:'close'});
-    case 37: return A(d.titulo || 'Ofertas en Steam', d.texto || 'Hay ofertas nuevas en la tienda', 'etiqueta');
-    case 38: return A('Temporizador', 'Se acabó el tiempo.', 'reloj', {son:'done'});
-    case 40: return A('Controles', d.texto || d.titulo || 'Ha cambiado el conjunto de controles', 'campana');
-    case 43: return A('Remote Play', d.si ? 'Ha empezado la transmisión' : 'Ha terminado la transmisión', 'video');
-    case 44: return A('Grupo familiar', 'Te han invitado a un grupo familiar.', 'gente');
-    case 45: return A('Tiempo de juego', `Te ${d.n===1 ? 'queda' : 'quedan'} ${pl(d.n,'minuto','minutos')}.`, 'reloj', {ms:8000, son:'close'});
-    case 46: case 48: case 49: return A('Grupo familiar', 'Tienes una petición pendiente en Steam.', 'gente');
-    case 47: case 51: case 52: return A('Grupo familiar', 'Han respondido a tu petición.', 'gente');
-    case 50: return A('Grabación detenida', 'Steam no pudo seguir grabando.', 'video', {son:'close'});
-    case 53: return A('Juego añadido', `${j} ya está en tu biblioteca`, 'regalo', {imagen:arte});
-    case 54: case 58: return A('Clip guardado', 'Está en las grabaciones de Steam.', 'video');
-    case 55: return A('Grabando', j==='El juego' ? '' : j, 'video'); case 56: return A('Grabación terminada', 'Está en las grabaciones de Steam.', 'video'); case 57: return A('Marca añadida', 'En la grabación de Steam.', 'video');
+    case 1: return g ? null : A(tx('Descarga completada'), `${tx('{0} está listo para jugar.', j)}`, 'disco');
+    case 3: return A(quien, `${tx('Está jugando a {0}', d.nombre || j)}`, 'gente', {imagen:cara});
+    case 4: return A(quien, tx('Se ha conectado'), 'gente', {imagen:cara});
+    case 5: return d.hecho && !(d.de>0 && d.van<d.de) ? A(tx('Logro desbloqueado'), d.nombre || d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), son:'done', ms:6000, anim:{tipo:esRaro(((LOG[d.id] || []).find(x => x.n===d.nombre) || {}).p) ? 'raro' : 'logro', nombre:d.nombre || d.texto, imagen:d.imagen || imgLogro(d.id, d.nombre) || 'logro/0/0/1'}}) : A(d.nombre || tx('Progreso de un logro'), d.de>0 ? `${tx('{0} de {1}', d.van, d.de)}` : d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), barra:d.de>0 ? Math.round(d.van*100/d.de) : -1});
+    case 6: return A(tx('Batería del PC baja'), d.pc>=0 ? `${tx('Queda un {0} %. Conéctalo pronto.', Math.round(d.pc*(d.pc<=1 ? 100 : 1)))}` : tx('Conéctalo pronto.'), 'reloj', {son:'close', ms:7000});
+    case 7: return A(tx('Actualización de Steam'), tx('Se instalará la próxima vez que Steam se reinicie.'), 'campana');
+    case 8: if (d.inv && st(d.inv).status==='installed') return A(quien, `${tx('Te invita a jugar a {0}', j)}`, 'gente', {imagen:cara, ms:15000, pie:tx('para aceptar'), man:() => aceptarInvitacion(d.quien, d.invT, d.inv)}); if (d.inv) return A(quien, `${tx('Te invita a jugar a {0}, que no tienes instalado', j)}`, 'gente', {imagen:cara, ms:8000});
+    case 9: return A(quien, d.texto || tx('Te ha enviado un mensaje'), 'gente', {imagen:cara, ms:6000});
+    case 2: case 10: return A(tx('Solicitud de amistad'), txp(d.n||1,'Tienes {0} solicitud nueva','Tienes {0} solicitudes nuevas'), 'gente');
+    case 12: return A(tx('Grupo familiar'), txp(min(d.n),'Alguien de tu familia quiere jugar. {1} se cerrará en {0} minuto.','Alguien de tu familia quiere jugar. {1} se cerrará en {0} minutos.',j), 'reloj', {ms:9000, son:'close'});
+    case 14: return A(tx('Captura guardada'), j===tx('El juego') ? '' : j, 'foto');
+    case 15: return A(tx('No se pudo subir la partida'), `${tx('{0}: Steam lo volverá a intentar cuando tenga conexión.', j)}`, 'nube', {ms:7000, son:'close'});
+    case 16: return A(tx('Las partidas no coinciden'), `${tx('{0}: la de este PC y la de la nube son distintas. Lo elegirás al abrirlo.', j)}`, 'nube', {ms:7000, son:'close'});
+    case 17: return A(quien, tx('Te está llamando por Steam'), 'gente', {imagen:cara, ms:8000});
+    case 19: return A(tx('Regalo'), d.nombre ? `${tx('{0} te ha enviado un regalo', d.nombre)}` : tx('Has recibido un regalo'), 'regalo');
+    case 20: return A(tx('Objetos nuevos'), txp(d.n,'Tienes {0} objeto nuevo en tu inventario','Tienes {0} objetos nuevos en tu inventario'), 'regalo');
+    case 21: return A(tx('Encuesta de Steam'), tx('Steam te invita a su encuesta de hardware.'), 'campana');
+    case 22: return A(tx('Queda poco espacio'), tx('La unidad de tus juegos está casi llena.'), 'disco', {son:'close'});
+    case 23: return A(tx('Temperatura del PC'), d.texto || tx('El equipo puede ir más lento hasta que vuelva a la normalidad.'), 'reloj', {son:'close'});
+    case 27: case 39: return A(d.titulo || tx('Comentario nuevo'), d.texto || tx('Tienes un comentario nuevo en Steam'), 'gente');
+    case 28: return A(tx('Lista de deseos'), `${tx('{0} está de oferta o ya se puede comprar', j)}`, 'etiqueta', {imagen:arte});
+    case 29: case 60: return A(tx('Intercambio'), tx('Tienes una oferta de intercambio en Steam'), 'regalo');
+    case 30: return A(tx('Te toca'), tx('{0}: es tu turno', j), 'campana', {imagen:arte});
+    case 35: return A(tx('Prueba del juego'), `${tx('{0}: la prueba está a punto de terminar', j)}`, 'reloj');
+    case 36: case 66: return A(tx('Steam perdió la conexión'), tx('Volverá a intentarlo solo.'), 'nube', {son:'close'});
+    case 37: return A(d.titulo || tx('Ofertas en Steam'), d.texto || tx('Hay ofertas nuevas en la tienda'), 'etiqueta');
+    case 38: return A(tx('Temporizador'), tx('Se acabó el tiempo.'), 'reloj', {son:'done'});
+    case 40: return A(tx('Controles'), d.texto || d.titulo || tx('Ha cambiado el conjunto de controles'), 'campana');
+    case 43: return A('Remote Play', d.si ? tx('Ha empezado la transmisión') : tx('Ha terminado la transmisión'), 'video');
+    case 44: return A(tx('Grupo familiar'), tx('Te han invitado a un grupo familiar.'), 'gente');
+    case 45: return A(tx('Tiempo de juego'), txp(d.n,'Te queda {0} minuto.','Te quedan {0} minutos.'), 'reloj', {ms:8000, son:'close'});
+    case 46: case 48: case 49: return A(tx('Grupo familiar'), tx('Tienes una petición pendiente en Steam.'), 'gente');
+    case 47: case 51: case 52: return A(tx('Grupo familiar'), tx('Han respondido a tu petición.'), 'gente');
+    case 50: return A(tx('Grabación detenida'), tx('Steam no pudo seguir grabando.'), 'video', {son:'close'});
+    case 53: return A(tx('Juego añadido'), `${tx('{0} ya está en tu biblioteca', j)}`, 'regalo', {imagen:arte});
+    case 54: case 58: return A(tx('Clip guardado'), tx('Está en las grabaciones de Steam.'), 'video');
+    case 55: return A(tx('Grabando'), j===tx('El juego') ? '' : j, 'video'); case 56: return A(tx('Grabación terminada'), tx('Está en las grabaciones de Steam.'), 'video'); case 57: return A(tx('Marca añadida'), tx('En la grabación de Steam.'), 'video');
     case 24: case 26: case 33: case 34: case 41: case 42: case 61: case 62: case 63: case 64: case 65: case 67: case 18: return null;
     default: return d.titulo || d.texto ? A(d.titulo || 'Steam', d.texto, 'campana') : null;
   }
@@ -83,9 +83,9 @@ window.launcher.alAviso(d => { const o = avisoSteam(d); if (o) avisoBajo(o); if 
 
 /* ===== Conexión con Steam: con ella, sus preguntas y avisos salen aquí ===== */
 let enlaceE = 'no', ajustesS = null;
-const ENL = {abriendo:'Abriendo Steam…', reiniciando:'Reiniciando Steam…', conectando:'Conectando con Steam…'};
+const ENL = {abriendo:tx('Abriendo Steam…'), reiniciando:tx('Reiniciando Steam…'), conectando:tx('Conectando con Steam…')};
 window.launcher.alEnlace(({estado}) => {
-  enlaceE = estado; if (abriendo && ENL[estado]) decirLanz(ENL[estado]); if (vent && vent.tipo==='prep' && vent.va) prepPaso(ENL[estado] || (estado==='listo' ? 'Aplicando tus opciones…' : ''));
+  enlaceE = estado; if (abriendo && ENL[estado]) decirLanz(ENL[estado]); if (vent && vent.tipo==='prep' && vent.va) prepPaso(ENL[estado] || (estado==='listo' ? tx('Aplicando tus opciones…') : ''));
   if (estado==='listo') leerAjustesS(); else ajustesS = null; if (S.view==='settings' && S.sec==='steam') renderPanel();
 });
 async function leerAjustesS(){
@@ -96,20 +96,20 @@ async function leerAjustesS(){
 /* Lo que se cambia sin conexión se aplica en cuanto la haya */
 async function ajustarSteam(o){ const r = enlaceE==='listo' ? await window.launcher.enlace('ajustar', o).catch(() => ({ok:false})) : {ok:false}; if (!r.ok){ S.ajP = {...S.ajP, ...o}; save(); } if (enlaceE==='listo') await leerAjustesS(); return r.ok; }
 async function ponerEnlace(on){ setCfg('enlace', on); if (!on){ await window.launcher.enlace('off'); return {ok:true}; } return window.launcher.enlace('on').catch(() => ({ok:false, error:'canal'})); }
-const NOENL = {jugando:'Hay un juego abierto. Ciérralo y vuelve a intentarlo.', steam:'Steam no se cerró o no se pudo abrir.', canal:'Steam se abrió, pero no respondió. Puede estar actualizándose: prueba otra vez en un minuto.'};
+const NOENL = {jugando:tx('Hay un juego abierto. Ciérralo y vuelve a intentarlo.'), steam:tx('Steam no se cerró o no se pudo abrir.'), canal:tx('Steam se abrió, pero no respondió. Puede estar actualizándose: prueba otra vez en un minuto.')};
 
 /* ===== Preparación, la primera vez ===== */
 const VUL = {enable_shader_precache:true, enable_shader_background_processing:true};
 function ofrecerPrep(){ if (S.prep || boot || S.cmodal || S.home || S.det || S.tro || S.view || lanz || enJuego || abriendo || !STEAM) return false; abrirVentana({tipo:'prep', op:{enlace:true, vulkan:true, sinmando:true, home:true}, volver:'#row .tile.sel', alSalir:prepNo}); return true; }
-function prepNo(){ if (S.prep) return; S.prep = 1; save(); vtoast('Disponible en cualquier momento en Ajustes › Steam.'); }
+function prepNo(){ if (S.prep) return; S.prep = 1; save(); vtoast(tx('Disponible en cualquier momento en Ajustes › Steam.')); }
 VENTANAS.prep = () => {
   const v = vent, it = (k, t, d) => `<button class="wsw" role="switch" aria-checked="${!!v.op[k] && (k==='enlace' || v.op.enlace)}" data-w="pp:${k}" ${k!=='enlace' && !v.op.enlace ? 'disabled' : ''}><span><b>${t}</b><em>${d}</em></span><i></i></button>`;
-  if (v.fin) return `<div class="wlisto" role="status"><svg aria-hidden="true" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg><h2>Integración completada</h2><p class="wp">Steam se ejecuta en segundo plano. Sus diálogos y notificaciones se mostrarán en el launcher.</p></div><div class="wb"><button class="btn primary" data-w="no">Empezar</button></div>`;
-  if (v.va) return `<div class="wlisto" role="status"><i class="wgira" aria-hidden="true"></i><h2>Configurando Steam</h2><p class="wp" id="ppaso">${v.paso || 'Un momento…'}</p></div>`;
-  return `<div class="wses"><h2>Integración con Steam</h2><p class="wp">Selecciona las opciones que deseas activar. Podrás modificarlas en Ajustes › Steam.</p></div>
-    <div class="wsws">${it('enlace','Integrar los diálogos y las notificaciones de Steam','El launcher los muestra con su propio diseño y desactiva las notificaciones de mando de Steam.')}${it('vulkan','Procesamiento en segundo plano de los sombreadores Vulkan','Reduce la espera al iniciar los juegos.')}${it('sinmando','Omitir la recomendación de mando','Los juegos se inician sin ese diálogo de Steam.')}${it('home','Botón Guía exclusivo del launcher','El botón central del mando no abre la interfaz superpuesta de Steam.')}</div>
-    <p class="wn ${v.error ? 'mal' : ''}">${v.error || (v.op.enlace ? 'Steam se reiniciará y habilitará una interfaz local de depuración. No es accesible desde internet, pero sí desde otros programas instalados en este equipo.' : 'Sin la integración, Steam mostrará sus propias ventanas y notificaciones, y el resto de las opciones no estará disponible.')}</p>
-    <div class="wb"><button class="btn primary" data-w="ppsi">${v.op.enlace ? 'Activar' : 'Continuar sin cambios'}</button><button class="btn" data-w="ppno">Ahora no</button></div>`;
+  if (v.fin) return `<div class="wlisto" role="status"><svg aria-hidden="true" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg><h2>${tx('Integración completada')}</h2><p class="wp">${tx('Steam se ejecuta en segundo plano. Sus diálogos y notificaciones se mostrarán en el launcher.')}</p></div><div class="wb"><button class="btn primary" data-w="no">${tx('Empezar')}</button></div>`;
+  if (v.va) return `<div class="wlisto" role="status"><i class="wgira" aria-hidden="true"></i><h2>${tx('Configurando Steam')}</h2><p class="wp" id="ppaso">${v.paso || tx('Un momento…')}</p></div>`;
+  return `<div class="wses"><h2>${tx('Integración con Steam')}</h2><p class="wp">${tx('Selecciona las opciones que deseas activar. Podrás modificarlas en Ajustes › Steam.')}</p></div>
+    <div class="wsws">${it('enlace',tx('Integrar los diálogos y las notificaciones de Steam'),tx('El launcher los muestra con su propio diseño y desactiva las notificaciones de mando de Steam.'))}${it('vulkan',tx('Procesamiento en segundo plano de los sombreadores Vulkan'),tx('Reduce la espera al iniciar los juegos.'))}${it('sinmando',tx('Omitir la recomendación de mando'),tx('Los juegos se inician sin ese diálogo de Steam.'))}${it('home',tx('Botón Guía exclusivo del launcher'),tx('El botón central del mando no abre la interfaz superpuesta de Steam.'))}</div>
+    <p class="wn ${v.error ? 'mal' : ''}">${v.error || (v.op.enlace ? tx('Steam se reiniciará y habilitará una interfaz local de depuración. No es accesible desde internet, pero sí desde otros programas instalados en este equipo.') : tx('Sin la integración, Steam mostrará sus propias ventanas y notificaciones, y el resto de las opciones no estará disponible.'))}</p>
+    <div class="wb"><button class="btn primary" data-w="ppsi">${v.op.enlace ? tx('Activar') : tx('Continuar sin cambios')}</button><button class="btn" data-w="ppno">${tx('Ahora no')}</button></div>`;
 };
 function prepPaso(t){ if (!t || !vent) return; vent.paso = t; const e = $('ppaso'); if (e) e.textContent = t; }
 async function preparar(){
@@ -124,50 +124,50 @@ document.addEventListener('click', e => {
 });
 
 /* ===== Steam pregunta algo antes de abrir un juego: se contesta aquí, con la misma información que daría su ventana ===== */
-const fechaS = t => t>0 ? new Date(t*1000).toLocaleString('es', {weekday:'long', day:'numeric', month:'long', hour:'numeric', minute:'2-digit'}) : 'fecha desconocida';
-const MODOS = {2:'Modo seguro', 3:'Multijugador', 4:'Configuración', 5:'Realidad virtual (SteamVR)', 6:'Servidor', 7:'Editor', 8:'Manual', 9:'Prueba de rendimiento', 13:'Realidad virtual (Oculus)', 16:'Realidad virtual (OpenXR)'};
-const modoTxt = m => m.texto || MODOS[m.tipo] || 'Jugar';
+const fechaS = t => t>0 ? new Date(t*1000).toLocaleString(LOC, {weekday:'long', day:'numeric', month:'long', hour:'numeric', minute:'2-digit'}) : tx('fecha desconocida');
+const MODOS = {2:tx('Modo seguro'), 3:tx('Multijugador'), 4:tx('Configuración'), 5:tx('Realidad virtual (SteamVR)'), 6:tx('Servidor'), 7:tx('Editor'), 8:tx('Manual'), 9:tx('Prueba de rendimiento'), 13:tx('Realidad virtual (Oculus)'), 16:tx('Realidad virtual (OpenXR)')};
+const modoTxt = m => m.texto || MODOS[m.tipo] || tx('Jugar');
 /* Por qué Steam no abrió el juego. El número es el suyo */
-const NOABRE = {5:'Tu cuenta no tiene licencia para este juego.', 6:'No hay conexión a internet.', 7:'Se agotó el tiempo de espera de la conexión.', 8:'El contenido todavía está cifrado: el juego aún no ha salido.', 10:'Hubo un error al leer el disco.', 11:'Hubo un error al escribir en el disco.', 12:'No hay espacio suficiente en el disco.', 13:'Hay archivos del juego dañados.', 16:'Steam cree que el juego sigue abierto. Suele arreglarse solo en unos segundos.', 17:'Falta contenido que este juego comparte con otro.', 18:'El juego no está instalado.', 19:'Hay que actualizar el juego antes de abrirlo.', 20:'Steam está ocupado con este juego.', 21:'No se puede acceder a los servidores de Steam.', 25:'El juego todavía no ha salido.', 26:'El juego no está disponible en tu región.', 28:'No se encuentra el ejecutable del juego.', 29:'El juego no es compatible con este sistema.', 33:'Alguien de tu familia está usando esta copia.', 34:'La compra todavía está pendiente.', 35:'Tu cuenta está jugando en otro equipo.', 38:'Faltan permisos sobre los archivos del juego.', 45:'El control parental no permite este juego.', 46:'El sistema no pudo iniciar el juego.', 47:'Steam necesita actualizarse antes de abrirlo.', 48:'Se ha agotado el tiempo de juego permitido.', 50:'Faltan archivos del juego.', 51:'Proton no se pudo iniciar.', 56:'Se ha agotado el tiempo de juego permitido.', 57:'Steam bloqueó las opciones de inicio de este juego.'};
-const falloDe = c => { const n = +(String(c).match(/^AppError_(\d+)/) || [])[1] || 0; return NOABRE[n] || `Steam no dio más detalles${n ? ` (error ${n})` : ''}.`; };
-const redS = r => r && r!=='si' ? ' Ahora mismo Steam no tiene conexión con sus servidores.' : '';
+const NOABRE = {5:tx('Tu cuenta no tiene licencia para este juego.'), 6:tx('No hay conexión a internet.'), 7:tx('Se agotó el tiempo de espera de la conexión.'), 8:tx('El contenido todavía está cifrado: el juego aún no ha salido.'), 10:tx('Hubo un error al leer el disco.'), 11:tx('Hubo un error al escribir en el disco.'), 12:tx('No hay espacio suficiente en el disco.'), 13:tx('Hay archivos del juego dañados.'), 16:tx('Steam cree que el juego sigue abierto. Suele arreglarse solo en unos segundos.'), 17:tx('Falta contenido que este juego comparte con otro.'), 18:tx('El juego no está instalado.'), 19:tx('Hay que actualizar el juego antes de abrirlo.'), 20:tx('Steam está ocupado con este juego.'), 21:tx('No se puede acceder a los servidores de Steam.'), 25:tx('El juego todavía no ha salido.'), 26:tx('El juego no está disponible en tu región.'), 28:tx('No se encuentra el ejecutable del juego.'), 29:tx('El juego no es compatible con este sistema.'), 33:tx('Alguien de tu familia está usando esta copia.'), 34:tx('La compra todavía está pendiente.'), 35:tx('Tu cuenta está jugando en otro equipo.'), 38:tx('Faltan permisos sobre los archivos del juego.'), 45:tx('El control parental no permite este juego.'), 46:tx('El sistema no pudo iniciar el juego.'), 47:tx('Steam necesita actualizarse antes de abrirlo.'), 48:tx('Se ha agotado el tiempo de juego permitido.'), 50:tx('Faltan archivos del juego.'), 51:tx('Proton no se pudo iniciar.'), 56:tx('Se ha agotado el tiempo de juego permitido.'), 57:tx('Steam bloqueó las opciones de inicio de este juego.')};
+const falloDe = c => { const n = +(String(c).match(/^AppError_(\d+)/) || [])[1] || 0; return NOABRE[n] || `${tx('Steam no dio más detalles{0}.', n ? ` (error ${n})` : '')}`; };
+const redS = r => r && r!=='si' ? (' ' + tx('Ahora mismo Steam no tiene conexión con sus servidores.')) : '';
 /* [título, texto, botones [acción, etiqueta]]. «si:X» contesta X a Steam */
 function preguntaDe(v){
-  const g = GAMES.find(x => x.id===v.id) || NULO, d = v.datos || {}, no = ['no','No abrir'];
+  const g = GAMES.find(x => x.id===v.id) || NULO, d = v.datos || {}, no = ['no',tx('No abrir')];
   switch (v.pide){
     case 'SynchronizingCloud': case 'SynchronizingControllerConfig': {
-      const q = v.pide==='SynchronizingCloud' ? `las partidas guardadas de ${g.title}` : 'la configuración del mando';
-      if (v.det==='cloudconflict') return ['Las partidas no coinciden', `Las de este PC y las de la nube son distintas. Las que elijas se usarán en los dos sitios y las otras se perderán.`, [['si:KeepRemote', `Usar las de la nube<em>${fechaS(d.nube)}</em>`], ['si:KeepLocal', `Usar las de este PC<em>${fechaS(d.local)}</em>`], ['no','No abrir']], 'col', 'no'];
-      if (v.det==='pendingcloudsessions') return ['La nube no está al día', `Jugaste a ${g.title} en otro equipo y esa partida todavía no se ha subido. Si juegas ahora, después tendrás que elegir con cuál te quedas.`, [['si:IgnorePendingCloudSessions','Jugar de todos modos'], no]];
-      if (v.det==='syncfailed') return ['No se puede sincronizar', `Steam no pudo sincronizar ${q} con la nube.${redS(d.red)} Si juegas ahora, puede que no veas tu progreso más reciente y podrías perderlo.`, [['reint','Reintentar'], ['si:IgnoreCloud','Jugar de todos modos'], no]];
+      const q = v.pide==='SynchronizingCloud' ? `${tx('las partidas guardadas de {0}', g.title)}` : tx('la configuración del mando');
+      if (v.det==='cloudconflict') return [tx('Las partidas no coinciden'), `${tx('Las de este PC y las de la nube son distintas. Las que elijas se usarán en los dos sitios y las otras se perderán.')}`, [['si:KeepRemote', `${tx('Usar las de la nube')}<em>${fechaS(d.nube)}</em>`], ['si:KeepLocal', `${tx('Usar las de este PC')}<em>${fechaS(d.local)}</em>`], ['no',tx('No abrir')]], 'col', 'no'];
+      if (v.det==='pendingcloudsessions') return [tx('La nube no está al día'), `${tx('Jugaste a {0} en otro equipo y esa partida todavía no se ha subido. Si juegas ahora, después tendrás que elegir con cuál te quedas.', g.title)}`, [['si:IgnorePendingCloudSessions',tx('Jugar de todos modos')], no]];
+      if (v.det==='syncfailed') return [tx('No se puede sincronizar'), `${tx('Steam no pudo sincronizar {0} con la nube.{1} Si juegas ahora, puede que no veas tu progreso más reciente y podrías perderlo.', q, redS(d.red))}`, [['reint',tx('Reintentar')], ['si:IgnoreCloud',tx('Jugar de todos modos')], no]];
       break; }
-    case 'ShowLaunchOption': return ['¿Cómo quieres abrirlo?', 'Este juego se puede abrir de varias maneras.', [...(d.modos || []).map(m => ['modo:'+m.i, escA(modoTxt(m))]), ['rec', 'Recordar mi elección'], no], 'col'];
-    case 'ShowEula': { const l = (d.licencias || [])[v.li || 0]; if (!l || !l.texto) break; return ['Condiciones de uso', `<span class="wlic">${escA(l.texto)}</span>`, [['acep','Aceptar'], ['no','Cancelar']]]; }
-    case 'RunningInstallScript': return ['Falló una parte de la instalación', 'No se pudieron instalar algunos componentes que pide el juego. Puedes abrirlo igualmente, aunque podría dar problemas.', [['si:IgnoreInstallError','Abrir igualmente'], no]];
-    case 'KickingOtherSession': return ['Ya estás jugando en otro equipo', `Tu cuenta tiene abierto ${escA(v.det || 'un juego')} en otro equipo. Si sigues, esa partida se desconectará de Steam.`, [['si:KickOtherSession','Jugar aquí'], no]];
-    case 'ShowGameArgs': return ['Opciones de inicio', `El juego se va a abrir con estas opciones:<code>${escA(v.det || '')}</code>Si no lo has pedido tú, no lo abras.`, [['si:ShowGameArgs','Abrir'], no]];
-    case 'ShowVROculusOnly': return ['Solo para Oculus', 'Este juego está hecho para unas gafas de Oculus y puede no funcionar con otras.', [['si:1','Abrir igualmente'], no]];
-    case 'ShowInterstitials': return d.vr ? ['Hacen falta gafas de realidad virtual', 'Este juego solo se puede jugar con unas gafas de realidad virtual, y Steam no detecta ninguna.', [['si:ShowInterstitials','Abrir igualmente'], no]]
-      : d.necesita ? ['Este juego necesita un mando', 'No detecto ninguno conectado. Conéctalo antes de abrirlo.', [['si:ShowInterstitials','Abrir igualmente'], ['nunca','No volver a avisar'], no]]
-      : ['Se juega mejor con mando', 'El desarrollador recomienda usar un mando con este juego.', [['si:ShowInterstitials','Abrir'], ['nunca','No volver a avisar'], no]];
-    case 'ProcessingShaderCache': return ['Preparando los gráficos', `Steam está procesando los sombreadores de Vulkan. Solo tarda la primera vez o tras una actualización. Si lo omites, el juego puede dar tirones al principio.<i class="wprog"><i style="width:${v.pc || 0}%"></i></i><b class="wpc">${v.pc || 0} %</b>`, [['esperar','Seguir esperando'], ['si:skip','Omitir'], no]];
-    case 'lento': return /Cloud/.test(v.det) ? ['Steam tarda en sincronizar', `Está comprobando tus partidas guardadas en la nube.${redS(d.red)}`, [['esperar','Seguir esperando'], ...(d.red && d.red!=='si' ? [['recon','Reconectar Steam']] : []), no]]
-      : ['Steam está tardando', `Todavía está preparando el juego.${redS(d.red)}`, [['esperar','Seguir esperando'], ...(d.red && d.red!=='si' ? [['recon','Reconectar Steam']] : []), no]];
-    case 'fallo2': return ['No se pudo abrir', falloDe(v.det), [['reint','Reintentar'], ['cerrar','Cerrar']]];
+    case 'ShowLaunchOption': return [tx('¿Cómo quieres abrirlo?'), tx('Este juego se puede abrir de varias maneras.'), [...(d.modos || []).map(m => ['modo:'+m.i, escA(modoTxt(m))]), ['rec', tx('Recordar mi elección')], no], 'col'];
+    case 'ShowEula': { const l = (d.licencias || [])[v.li || 0]; if (!l || !l.texto) break; return [tx('Condiciones de uso'), `<span class="wlic">${escA(l.texto)}</span>`, [['acep',tx('Aceptar')], ['no',tx('Cancelar')]]]; }
+    case 'RunningInstallScript': return [tx('Falló una parte de la instalación'), tx('No se pudieron instalar algunos componentes que pide el juego. Puedes abrirlo igualmente, aunque podría dar problemas.'), [['si:IgnoreInstallError',tx('Abrir igualmente')], no]];
+    case 'KickingOtherSession': return [tx('Ya estás jugando en otro equipo'), `${tx('Tu cuenta tiene abierto {0} en otro equipo. Si sigues, esa partida se desconectará de Steam.', escA(v.det || tx('un juego')))}`, [['si:KickOtherSession',tx('Jugar aquí')], no]];
+    case 'ShowGameArgs': return [tx('Opciones de inicio'), `${tx('El juego se va a abrir con estas opciones:')}<code>${escA(v.det || '')}</code>${tx('Si no lo has pedido tú, no lo abras.')}`, [['si:ShowGameArgs',tx('Abrir')], no]];
+    case 'ShowVROculusOnly': return [tx('Solo para Oculus'), tx('Este juego está hecho para unas gafas de Oculus y puede no funcionar con otras.'), [['si:1',tx('Abrir igualmente')], no]];
+    case 'ShowInterstitials': return d.vr ? [tx('Hacen falta gafas de realidad virtual'), tx('Este juego solo se puede jugar con unas gafas de realidad virtual, y Steam no detecta ninguna.'), [['si:ShowInterstitials',tx('Abrir igualmente')], no]]
+      : d.necesita ? [tx('Este juego necesita un mando'), tx('No detecto ninguno conectado. Conéctalo antes de abrirlo.'), [['si:ShowInterstitials',tx('Abrir igualmente')], ['nunca',tx('No volver a avisar')], no]]
+      : [tx('Se juega mejor con mando'), tx('El desarrollador recomienda usar un mando con este juego.'), [['si:ShowInterstitials',tx('Abrir')], ['nunca',tx('No volver a avisar')], no]];
+    case 'ProcessingShaderCache': return [tx('Preparando los gráficos'), `${tx('Steam está procesando los sombreadores de Vulkan. Solo tarda la primera vez o tras una actualización. Si lo omites, el juego puede dar tirones al principio.')}<i class="wprog"><i style="width:${v.pc || 0}%"></i></i><b class="wpc">${v.pc || 0} %</b>`, [['esperar',tx('Seguir esperando')], ['si:skip',tx('Omitir')], no]];
+    case 'lento': return /Cloud/.test(v.det) ? [tx('Steam tarda en sincronizar'), `${tx('Está comprobando tus partidas guardadas en la nube.{0}', redS(d.red))}`, [['esperar',tx('Seguir esperando')], ...(d.red && d.red!=='si' ? [['recon',tx('Reconectar Steam')]] : []), no]]
+      : [tx('Steam está tardando'), `${tx('Todavía está preparando el juego.{0}', redS(d.red))}`, [['esperar',tx('Seguir esperando')], ...(d.red && d.red!=='si' ? [['recon',tx('Reconectar Steam')]] : []), no]];
+    case 'fallo2': return [tx('No se pudo abrir'), falloDe(v.det), [['reint',tx('Reintentar')], ['cerrar',tx('Cerrar')]]];
   }
-  return ['Steam pregunta algo', 'Es una pregunta que el launcher todavía no conoce. Puedes verla en la ventana de Steam.', [['steam','Ver en Steam'], no]];
+  return [tx('Steam pregunta algo'), tx('Es una pregunta que el launcher todavía no conoce. Puedes verla en la ventana de Steam.'), [['steam',tx('Ver en Steam')], no]];
 }
 VENTANAS.steam = () => {
   const v = vent, g = GAMES.find(x => x.id===v.id) || NULO, [t, x, l, c, f] = preguntaDe(v), eula = v.pide==='ShowEula';
   return `<div class="whd"><img src="${cabDe(v.id)}" alt=""><div><h2>${t}</h2><b>${g.title}</b></div></div><div class="wp ${eula ? 'wpl' : ''}">${x}</div><div class="wb ws ${c || ''}">${l.map(([k, q], i) => k==='rec' ? `<button class="wck" role="checkbox" aria-checked="${!!v.rec}" data-w="st:rec"><i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg></i>${q}</button>` : `<button class="btn ${i===0 && c!=='col' ? 'primary' : ''}" data-w="st:${k}" ${k===f ? 'data-foco' : ''}>${q}</button>`).join('')}</div>`;
 };
 let pregT = 0;
-const CONTESTA = (v, q) => { decirLanz(`Iniciando ${(GAMES.find(x => x.id===v.id) || NULO).title}…`); window.launcher.responder('si', q); };
+const CONTESTA = (v, q) => { decirLanz(`${tx('Iniciando {0}…', (GAMES.find(x => x.id===v.id) || NULO).title)}`); window.launcher.responder('si', q); };
 /* Llega una pregunta. Las que el usuario ya dejó decididas se contestan solas */
 async function preguntaSteam(id, pide, det, datos){
   const d = datos || {}; if (pide==='ShowInterstitials'){
     const pads = mandosL.length || d.mandos, v = {pide, datos:{...d, necesita:d.necesita && !pads}}, visto = (S.vistoM || {})[id];
-    if (!d.vr && (cfg('sinmando') || (!v.datos.necesita && (!d.mejor || visto)))){ if (cfg('sinmando') && v.datos.necesita) avisoBajo({titulo:'Este juego necesita un mando', texto:'No detecto ninguno conectado.', icono:hic('mando')}); CONTESTA({id}, 'ShowInterstitials'); return; }
+    if (!d.vr && (cfg('sinmando') || (!v.datos.necesita && (!d.mejor || visto)))){ if (cfg('sinmando') && v.datos.necesita) avisoBajo({titulo:tx('Este juego necesita un mando'), texto:tx('No detecto ninguno conectado.'), icono:hic('mando')}); CONTESTA({id}, 'ShowInterstitials'); return; }
     datos = v.datos; (S.vistoM = S.vistoM || {})[id] = 1; save();
   }
   if (pide==='ShowLaunchOption'){ const l = d.modos || [], m = (S.modos || {})[id]; if (l.length===1 || l.some(x => x.i===m)){ CONTESTA({id}, l.length===1 ? l[0].i : m); return; } }
@@ -175,9 +175,9 @@ async function preguntaSteam(id, pide, det, datos){
   clearTimeout(pregT); const abre = () => { if (S.cmodal && !(vent && vent.tipo==='steam')){ closeCover(); } if (boot) return; clearTimeout(pasoT); decirLanz(''); abrirVentana({tipo:'steam', id, pide, det, datos, pc:avanceS, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel', alSalir:pide==='ProcessingShaderCache' || pide==='lento' ? () => {} : pide==='fallo2' ? null : () => responderNo(id)}); };
   if (pide==='ProcessingShaderCache') pregT = setTimeout(() => { if (abriendo===id) abre(); }, 900); else abre();
 }
-function responderNo(id){ if (abriendo===id) abriendo = ''; decirLanz(''); return window.launcher.responder('no').then(r => { if (r==='steam') vtoast('Cancélalo también en la ventana de Steam.'); return r; }); }
+function responderNo(id){ if (abriendo===id) abriendo = ''; decirLanz(''); return window.launcher.responder('no').then(r => { if (r==='steam') vtoast(tx('Cancélalo también en la ventana de Steam.')); return r; }); }
 let avanceS = 0;
-function avanceSteam(id, tipo, pc){ avanceS = pc; if (vent && vent.tipo==='steam' && vent.pide==='ProcessingShaderCache'){ vent.pc = pc; const m = $('cmodal'), i = m.querySelector('.wprog i'), t = m.querySelector('.wpc'); if (i) i.style.width = pc+'%'; if (t) t.textContent = pc+' %'; } else if (abriendo===id && $('lzmsg')) decirLanz(`${(GAMES.find(x => x.id===id) || NULO).title}: ${/Shader/.test(tipo) ? 'preparando los gráficos' : 'descargando'}, ${pc} %`); }
+function avanceSteam(id, tipo, pc){ avanceS = pc; if (vent && vent.tipo==='steam' && vent.pide==='ProcessingShaderCache'){ vent.pc = pc; const m = $('cmodal'), i = m.querySelector('.wprog i'), t = m.querySelector('.wpc'); if (i) i.style.width = pc+'%'; if (t) t.textContent = pc+' %'; } else if (abriendo===id && $('lzmsg')) decirLanz(`${(GAMES.find(x => x.id===id) || NULO).title}: ${/Shader/.test(tipo) ? tx('preparando los gráficos') : 'descargando'}, ${pc} %`); }
 document.addEventListener('click', e => {
   const b = vent && vent.tipo==='steam' && e.target.closest && e.target.closest('#cmodal [data-w^="st:"]'); if (!b) return; e.stopImmediatePropagation(); const v = vent, k = b.dataset.w.slice(3), i = k.indexOf(':'), a = i<0 ? k : k.slice(0,i), x = i<0 ? '' : k.slice(i+1);
   if (a==='rec'){ v.rec = !v.rec; pintarVentana(); return; }
@@ -186,24 +186,24 @@ document.addEventListener('click', e => {
   if (a==='si') CONTESTA(v, x); else if (a==='modo'){ if (v.rec){ (S.modos = S.modos || {})[v.id] = +x; save(); } CONTESTA(v, x); }
   else if (a==='nunca'){ setCfg('sinmando', true); CONTESTA(v, 'ShowInterstitials'); }
   else if (a==='no') responderNo(v.id); else if (a==='steam'){ decirLanz(''); window.launcher.responder('ver'); }
-  else if (a==='esperar') decirLanz(`Iniciando ${(GAMES.find(y => y.id===v.id) || NULO).title}…`);
-  else if (a==='recon'){ decirLanz('Reconectando Steam…'); window.launcher.enlace('reconectar'); }
+  else if (a==='esperar') decirLanz(`${tx('Iniciando {0}…', (GAMES.find(y => y.id===v.id) || NULO).title)}`);
+  else if (a==='recon'){ decirLanz(tx('Reconectando Steam…')); window.launcher.enlace('reconectar'); }
   else if (a==='reint') (v.pide==='fallo2' ? Promise.resolve() : responderNo(v.id)).then(() => setTimeout(() => { lanzT = -1e9; empezarJuego(v.id); }, 900));
 }, true);
 
 /* ===== Desinstalar y licencias, sin la ventana de Steam ===== */
-VENTANAS.desinst = () => { const g = GAMES.find(x => x.id===vent.id) || NULO; return `<div class="whd"><img src="${cabDe(vent.id)}" alt=""><div><h2>¿Desinstalar?</h2><b>${g.title}</b><span>${g.size}</span></div></div><p class="wp">Se borrará de este PC. Seguirá en tu biblioteca y podrás instalarlo cuando quieras. Las partidas que Steam no guarda en la nube podrían perderse.</p><div class="wb"><button class="btn primary" data-w="no">Cancelar</button><button class="btn" data-w="desinst">Desinstalar</button></div>`; };
+VENTANAS.desinst = () => { const g = GAMES.find(x => x.id===vent.id) || NULO; return `<div class="whd"><img src="${cabDe(vent.id)}" alt=""><div><h2>${tx('¿Desinstalar?')}</h2><b>${g.title}</b><span>${g.size}</span></div></div><p class="wp">${tx('Se borrará de este PC. Seguirá en tu biblioteca y podrás instalarlo cuando quieras. Las partidas que Steam no guarda en la nube podrían perderse.')}</p><div class="wb"><button class="btn primary" data-w="no">${tx('Cancelar')}</button><button class="btn" data-w="desinst">${tx('Desinstalar')}</button></div>`; };
 document.addEventListener('click', e => {
-  const b = vent && vent.tipo==='desinst' && e.target.closest && e.target.closest('#cmodal [data-w="desinst"]'); if (!b) return; const id = vent.id, g = GAMES.find(x => x.id===id) || NULO; cerrarVentana(); vtoast(`Desinstalando ${g.title}…`);
-  window.launcher.enlace('desinstalar', id).then(r => { if (!r.ok) pedirSteam('desinstalar', id, 'Steam te pedirá confirmación.'); });
+  const b = vent && vent.tipo==='desinst' && e.target.closest && e.target.closest('#cmodal [data-w="desinst"]'); if (!b) return; const id = vent.id, g = GAMES.find(x => x.id===id) || NULO; cerrarVentana(); vtoast(`${tx('Desinstalando {0}…', g.title)}`);
+  window.launcher.enlace('desinstalar', id).then(r => { if (!r.ok) pedirSteam('desinstalar', id, tx('Steam te pedirá confirmación.')); });
 });
-function pedirDesinstalar(id){ if (enlaceE==='listo') abrirVentana({tipo:'desinst', id, volver:S.det ? '#det [data-dn="gear"]' : '#row .tile.sel,.vcol .on'}); else pedirSteam('desinstalar', id, 'Steam te pedirá confirmación.'); }
-VENTANAS.licencia = () => { const v = vent, l = (v.l || [])[v.li || 0]; return `<div class="whd"><img src="${cabDe(v.id)}" alt=""><div><h2>Condiciones de uso</h2><b>${(GAMES.find(x => x.id===v.id) || NULO).title}</b></div></div><div class="wp wpl">${l ? `<span class="wlic">${escA(l.texto)}</span>` : 'Pidiendo las condiciones a Steam…'}</div><div class="wb"><button class="btn primary" data-w="liacep" ${l ? '' : 'disabled'}>Aceptar</button><button class="btn" data-w="no">Cancelar</button></div>`; };
+function pedirDesinstalar(id){ if (enlaceE==='listo') abrirVentana({tipo:'desinst', id, volver:S.det ? '#det [data-dn="gear"]' : '#row .tile.sel,.vcol .on'}); else pedirSteam('desinstalar', id, tx('Steam te pedirá confirmación.')); }
+VENTANAS.licencia = () => { const v = vent, l = (v.l || [])[v.li || 0]; return `<div class="whd"><img src="${cabDe(v.id)}" alt=""><div><h2>${tx('Condiciones de uso')}</h2><b>${(GAMES.find(x => x.id===v.id) || NULO).title}</b></div></div><div class="wp wpl">${l ? `<span class="wlic">${escA(l.texto)}</span>` : tx('Pidiendo las condiciones a Steam…')}</div><div class="wb"><button class="btn primary" data-w="liacep" ${l ? '' : 'disabled'}>${tx('Aceptar')}</button><button class="btn" data-w="no">${tx('Cancelar')}</button></div>`; };
 async function leerLicencia(v0){
   const v = {tipo:'licencia', id:v0.id, volver:v0.volver, antes:v0}; abrirVentana(v); const r = await window.launcher.enlace('licencia', v.id).catch(() => ({ok:false})); if (vent!==v) return;
-  if (!r.ok){ cerrarVentana(); pedirSteam('instalar', v.id, 'Abriendo la instalación en Steam…'); return; } v.l = r.l; pintarVentana(); $('cmodal').querySelector('.btn').focus({preventScroll:true});
+  if (!r.ok){ cerrarVentana(); pedirSteam('instalar', v.id, tx('Abriendo la instalación en Steam…')); return; } v.l = r.l; pintarVentana(); $('cmodal').querySelector('.btn').focus({preventScroll:true});
 }
 document.addEventListener('click', async e => {
   const b = vent && vent.tipo==='licencia' && e.target.closest && e.target.closest('#cmodal [data-w="liacep"]'); if (!b) return; const v = vent, n = (v.li || 0)+1; if (n<v.l.length){ v.li = n; pintarVentana(); return; }
-  const r = await window.launcher.enlace('aceptar', {id:v.id, l:v.l}); if (vent!==v) return; cerrarVentana(); if (!r.ok){ vtoast('Steam no registró la respuesta. Inténtalo otra vez.'); return; } abrirVentana({...v.antes, lic:true, p:{...v.antes.p, motivo:''}});
+  const r = await window.launcher.enlace('aceptar', {id:v.id, l:v.l}); if (vent!==v) return; cerrarVentana(); if (!r.ok){ vtoast(tx('Steam no registró la respuesta. Inténtalo otra vez.')); return; } abrirVentana({...v.antes, lic:true, p:{...v.antes.p, motivo:''}});
 });

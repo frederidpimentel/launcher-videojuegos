@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). **Beta 0.13.4**.
+Aplicación para Linux (Electron). **Beta 0.14.0**.
 
 ## Uso
 
@@ -72,7 +72,7 @@ La sesión de la tienda, si se inicia, se guarda en la misma carpeta como la gua
 
 ## Instalación de juegos
 
-Steam no ofrece una orden para instalar sin su ventana. El launcher escribe `steamapps/appmanifest_<id>.acf` con el estado «actualización pendiente», el mismo apunte que crea Steam al empezar una descarga, y Steam descarga el juego. Aparte de esto, en las carpetas de Steam solo escribe al cancelar una descarga y al cambiar el ajuste del botón central (más abajo), siempre con confirmación.
+Steam no ofrece una orden para instalar sin su ventana. El launcher escribe `steamapps/appmanifest_<id>.acf` con el estado «actualización pendiente», el mismo apunte que crea Steam al empezar una descarga, y Steam descarga el juego. Aparte de esto, en las carpetas de Steam solo escribe al cancelar una descarga al cambiar el ajuste del botón central y al aplicar el idioma y el mando (más abajo), siempre con confirmación.
 
 Los datos de cada juego salen de `appcache/appinfo/` (256 archivos, formato 42, desde finales de 2026) o de `appcache/appinfo.vdf` en versiones anteriores de Steam.
 
@@ -151,3 +151,19 @@ Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros c
 El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios: al completar un juego sale un aviso con su propia animación y sonido.
 
 Pendiente: mods, publicar las versiones en un servidor, animación al cerrar un juego, nombre definitivo del botón Home, icono definitivo de la rareza, más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).
+
+## Idioma y mando de los juegos
+
+El idioma se elige la primera vez que se abre el launcher y después en Ajustes › Idioma. Vale para el launcher, Steam y todos los juegos instalados; un solo juego se cambia en sus opciones, con «Idioma y mando». Lo hace `src/main/configurar.js`, con Steam cerrado y tras confirmarlo, y solo cambia:
+
+- `~/.steam/registry.vdf`: el idioma de Steam. Al volver a abrirlo se le pasa también `-language`.
+- `steamapps/appmanifest_<id>.acf`: el idioma de cada juego. Si ocupa archivos propios, se marca «actualización pendiente» para que Steam los descargue.
+- `userdata/<cuenta>/config/localconfig.vdf`: la opción «Steam Input» de cada juego (`UseSteamControllerConfig`), si se pide el mando listo para jugar. Se activa juego por juego y no para todo Steam, porque así Steam no mueve el ratón con el mando fuera de los juegos. Los que el usuario desactivó se respetan.
+
+Antes de escribir se guarda una copia de cada archivo en `copias-steam`, en la carpeta de configuración del launcher. Un juego nuevo recibe lo elegido la próxima vez que Steam esté cerrado al abrir el launcher o el juego.
+
+Si un juego no tiene el idioma, se usa su otra variante (español de España y de Latinoamérica, portugués de Portugal y de Brasil, chino simplificado y tradicional) y, si no, el inglés.
+
+### Traducciones
+
+El texto del código está en español y es la clave: `tx('Texto {0}', valor)` y, para los plurales, `txp(n, '{0} juego', '{0} juegos')`. Cada idioma es un archivo de `src/idiomas`. `node herramientas/idiomas.js` dice cuáles faltan y `node herramientas/idiomas.js claves` escribe todos los textos. Un idioma sin archivo se ve en inglés.

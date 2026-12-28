@@ -1,5 +1,6 @@
 'use strict';
 /* Lector del formato binario de Valve. Lo usan appcache/appinfo.vdf (datos de cada juego) y appcache/stats/UserGameStatsSchema_<id>.bin (logros). */
+const lengua = require('./idioma');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -77,10 +78,10 @@ function paraInstalar(info, windows){
   const so = String(c.oslist || 'windows').toLowerCase(), nativo = /linux/.test(so), usa = nativo && !windows ? 'linux' : 'windows';
   const deps = Object.entries(info.depots || {}).filter(([k, d]) => /^\d+$/.test(k) && esObj(d) && !d.dlcappid && !d.depotfromapp && !d.sharedinstall && !d.systemdefined);
   const cumple = (d, idioma) => { const q = d.config || {}; return (!q.oslist || q.oslist.toLowerCase().includes(usa)) && (!q.language || q.language === idioma) && !+(q.lowviolence || 0) && !(q.osarch && String(q.osarch) === '32' && deps.some(([, x]) => String((x.config || {}).osarch) === '64')); };
-  const idioma = deps.some(([, d]) => (d.config || {}).language === 'spanish') ? 'spanish' : 'english';
+  const lenguas = new Set([...Object.keys(esObj(c.languages) ? c.languages : {}), ...Object.keys(esObj(c.supported_languages) ? c.supported_languages : {}), ...deps.map(([, d]) => (d.config || {}).language)].filter(Boolean)), idioma = !lenguas.size || lenguas.has(lengua.id) ? lengua.id : lenguas.has(lengua.HERMANO[lengua.id]) ? lengua.HERMANO[lengua.id] : 'english';
   let tam = 0, bajada = 0;
   for (const [, d] of deps){ const m = esObj(d.manifests) && d.manifests.public; if (!m || !cumple(d, idioma)) continue; tam += +(m.size || d.maxsize || 0); bajada += +(m.download || 0); }
-  return { nombre: String(c.name || ''), dir: String(cfg.installdir), nativo, usa, licencia: esObj(c.eulas) && Object.keys(c.eulas).length > 0, tam, bajada };
+  return { nombre: String(c.name || ''), dir: String(cfg.installdir), nativo, usa, licencia: esObj(c.eulas) && Object.keys(c.eulas).length > 0, tam, bajada, idioma };
 }
 
 /* ===== Descripciones de los logros que Steam guarda en el disco, incluidas las de los ocultos ===== */
@@ -88,7 +89,7 @@ function logrosLocales(root, id){
   const out = new Map(); if (!root || !/^\d{1,10}$/.test(String(id))) return out;
   try {
     const o = leerKv(fs.readFileSync(path.join(root, `appcache/stats/UserGameStatsSchema_${id}.bin`))), raiz = o[id] || Object.values(o)[0] || {};
-    const el = t => esObj(t) ? String(t.spanish || t.latam || t.english || '') : String(t || '');
+    const el = t => esObj(t) ? String(t[lengua.id] || t[lengua.HERMANO[lengua.id]] || t.english || '') : String(t || '');
     for (const s of Object.values(raiz.stats || {})) for (const b of Object.values((esObj(s) && s.bits) || {})) if (esObj(b) && b.name) out.set(String(b.name).toLowerCase(), { n: el((b.display || {}).name), d: el((b.display || {}).desc) });
   } catch { /* Steam no lo ha guardado todavía */ }
   return out;

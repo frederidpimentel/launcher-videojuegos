@@ -29,6 +29,7 @@ const { crearAyudante } = require('./ayudante');
 const { crearMandos } = require('./mandos');
 const { crearVolumen } = require('./volumen');
 const { crearGuia } = require('./guia');
+const idioma = require('./idioma'), { tx } = idioma, { crearConfigurador } = require('./configurar');
 const { crearPin } = require('./pin');
 const { crearCliente } = require('./cliente');
 const { crearLienzo, PARTICION } = require('./lienzo');
@@ -130,7 +131,7 @@ async function primera(id, tipo, carpeta){
 /* Logotipo del juego: su dirección está en los datos que Steam guarda en este PC */
 function logos(id){
   const IMG = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/', c = ((lib.root && appinfo(lib.root, id)) || {}).common || {}, im = ((c.library_assets_full || {}).library_logo || {}).image || {};
-  return [...['spanish', 'latam', 'english'].map(k => im[k]).filter(f => /^[\w./-]+\.png$/.test(f || '') && !f.includes('..')).map(f => `${IMG}${id}/${f}`), `${IMG}${id}/logo.png`];
+  return [...[idioma.id, idioma.HERMANO[idioma.id], 'english'].map(k => im[k]).filter(f => /^[\w./-]+\.png$/.test(f || '') && !f.includes('..')).map(f => `${IMG}${id}/${f}`), `${IMG}${id}/logo.png`];
 }
 async function arte(id, tipo){
   if (!APPID.test(id) || !ARTE[tipo]) return new Response(null, { status: 404 });
@@ -179,6 +180,7 @@ function atender(req){
   if (ti) return arteTienda(ti[1], ti[2]);
   if (ca){ const u = tienda.captura(ca[1], +ca[2], !!ca[3]); return u ? copiada(`${ca[1]}_captura${ca[2]}${ca[3] ? 'g' : ''}.jpg`, u, TI).then(r => r || no()) : no(); }
   if (im){ const q = imagenes.ruta(+im[1]); if (!q) return no(); const m = im[2] && imagenes.mini(+im[1], nativeImage); return m ? new Response(m, { headers: { 'content-type': 'image/jpeg' } }) : archivo(q); }
+  if (p === '/js/idioma.js') return new Response(`window.IDIOMA_UI = ${JSON.stringify({ id: idioma.id, web: idioma.web, dic: idioma.textos(idioma.id) })};`, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   const f = path.normalize(path.join(UI, p === '/' ? 'index.html' : p));
   return f.startsWith(UI + path.sep) && fs.existsSync(f) ? archivo(f) : new Response(null, { status: 404 });
 }
@@ -236,7 +238,7 @@ const TIENDAS = {
   buscar: q => typeof q === 'string' && q.trim() ? tienda.texto(q.trim().slice(0, 80)) : [],
   recomendados: () => tienda.recomendados(jugados(), tuyos()),
   juego: id => APPID.test(String(id)) ? tienda.juego(String(id)) : null,
-  deseos: () => tienda.deseos(api.deseos(), api.deseosF()), generos: () => GENEROS,
+  deseos: () => tienda.deseos(api.deseos(), api.deseosF()), generos: () => GENEROS.map(([k, n]) => [k, tx(n)]),
   marcas: () => tienda.marcas([...tuyos()].filter(x => APPID.test(x)))
 };
 async function pedirTienda(q, v){ if (!Object.hasOwn(TIENDAS, q)) return { ok: false }; try { return { ok: true, v: await TIENDAS[q](v) }; } catch { return { ok: false }; } }
@@ -380,6 +382,7 @@ async function enlace(que, v){
   return { ok: false };
 }
 async function jugar(id, url){
+  alDiaJuegos();
   if (modo.enlace){
     const r = await Promise.race([cliente.asegurar(), new Promise(q => setTimeout(q, 60000, { ok: false, error: 'tarda' }))]);
     if (r.ok && await cliente.dentro(+id, 45000)){
@@ -405,7 +408,7 @@ const mandos = crearMandos({ anotar: registro.anotar, alPulsar: () => { apretar(
   alCambiar: (evento, mando, lista) => {
     alUi('mandos', { evento, mando, lista }); if (!lista.length) usa('teclado'); if (partida.id && evento !== 'bateria') puntero(true);
     /* Con el juego delante lo dibuja el launcher encima; con otro programa, el escritorio */
-    if (evento === 'nivel' && mando.bat.n < 2 && win && !win.isDestroyed() && !win.isFocused() && !partida.id && Notification.isSupported()) new Notification({ title: mando.nombre, body: mando.bat.n ? `Batería al ${mando.bat.pc ?? 10} % de su capacidad` : 'Está a punto de agotarse', urgency: 'critical', silent: true, icon: path.join(UI, 'img/icono.png') }).show();
+    if (evento === 'nivel' && mando.bat.n < 2 && win && !win.isDestroyed() && !win.isFocused() && !partida.id && Notification.isSupported()) new Notification({ title: mando.nombre, body: mando.bat.n ? tx('Batería al {0} % de su capacidad', mando.bat.pc ?? 10) : tx('Está a punto de agotarse'), urgency: 'critical', silent: true, icon: path.join(UI, 'img/icono.png') }).show();
   }, ...(prueba ? { dev: path.join(prueba, 'dev'), sys: path.join(prueba, 'sys'), cada: 500, repaso: 500 } : {}) });
 let foto = null, soltadoH = 0, homeVa = false, guardia = 0, pulsado = null, sinFoco = 0; const pausa = ms => new Promise(r => setTimeout(r, ms));
 /* En cuanto baja el botón se anota qué había delante, antes de que Steam reaccione, y se retira lo que Steam abra con esa pulsación */
@@ -465,6 +468,29 @@ async function conJuego(que){
 }
 const archivoLocal = () => path.join(lib.root || '/', 'userdata', lib.account ? lib.account.id32 : '0', 'config/localconfig.vdf');
 const guia = crearGuia({ archivo: archivoLocal, anotar: registro.anotar, sistema: { vivo, jugando, correr: correrSteam }, cmd: () => orden(lib.root) });
+/* ===== Idioma y mando de los juegos ===== */
+const configurador = crearConfigurador({ lib: () => lib, archivoLocal, copias: path.join(app.getPath('userData'), 'copias-steam'), anotar: registro.anotar, sistema: { vivo, jugando, orden, correr: correrSteam } });
+const archivoIdi = () => datos('idioma.json');
+/* Al arrancar: el que se eligió o, la primera vez, el de Steam o el del sistema */
+function leerIdioma(){ const g = leer(archivoIdi()); idioma.poner(g && idioma.existe(g.id) ? g.id : idioma.inicial(configurador.steam())); }
+/* Los juegos nuevos se abren ya con lo elegido. Solo cuando Steam está cerrado; si está abierto, vale lo que ya hubiera */
+function alDiaJuegos(){
+  const g = leer(archivoIdi()); if (!g || !lib.root || (!g.juegos && !g.mando) || vivo()) return; const juegos = {};
+  for (const { id } of lib.games){ const j = configurador.juego(id), o = {}; if (!j) continue; if (g.juegos && !j.idioma) o.idioma = configurador.mejorDe(id, idioma.id); if (g.mando && j.mando === '1' && !(g.propios || {})[id]) o.mando = '2'; if (Object.keys(o).length) juegos[id] = o; }
+  if (Object.keys(juegos).length) configurador.aplicar({ juegos });
+}
+async function conIdioma(que, v){
+  const g = leer(archivoIdi()) || {}, anota = o => { try { guardar(archivoIdi(), JSON.stringify({ ...leer(archivoIdi()), ...o })); } catch { /* se volverá a preguntar */ } };
+  if (que === 'estado') return { id: idioma.id, lista: idioma.LISTA.map(({ id, nombre }) => [id, nombre, idioma.traducido(id)]), steam: configurador.steam(), elegido: !!g.id, mando: !!g.mando };
+  if (que === 'recargar'){ win.webContents.reload(); return true; }
+  if (que === 'juego') return APPID.test(String(v)) ? configurador.juego(String(v)) : null;
+  if (que === 'ponerJuego'){ const id = String(v && v.id), o = {}; if (!APPID.test(id)) return { ok: false, error: 'datos' }; if (idioma.existe(v.idioma)) o.idioma = v.idioma; if (/^[012]$/.test(v.mando || '')) o.mando = v.mando; const r = await configurador.poner({ juegos: { [id]: o } }); if (r.ok && o.mando) anota({ propios: { ...g.propios, [id]: o.mando } }); return r; }
+  if (que !== 'poner' || !v || !idioma.existe(v.id)) return { ok: false, error: 'datos' };
+  /* Primero Steam y los juegos: si no se puede, el launcher tampoco cambia */
+  let r = { ok: true, juegos: 0 }; if (v.steam && lib.root) r = await configurador.poner({ idioma: v.id, mando: !!v.mando }); if (!r.ok) return r;
+  anota({ id: v.id, ...(v.steam ? { juegos: true } : {}), ...(v.mando === undefined ? {} : { mando: !!v.mando }) }); const otro = v.id !== idioma.id; idioma.poner(v.id);
+  if (otro){ api.otroIdioma(); tienda.otroIdioma(); avisos.cerrar(); menu.cerrar(); cliente.pide('idioma', v.id); if (api.conectada) setTimeout(() => sincronizar(false), 1500); } revisar(); return { ...r, otro };
+}
 /* Antes de apagar se cierran el juego y Steam, para que las partidas guardadas lleguen a la nube y nada quede a medias */
 async function apagar(){
   if (partida.id) await partida.cerrar({ amable: 8000, firme: 2000 });
@@ -547,7 +573,7 @@ async function informe(){
   let so = ''; try { so = (fs.readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME="?([^"\n]+)/m) || [])[1]; } catch { /* sin datos */ }
   const t = [`Launcher ${app.getVersion()} · Electron ${process.versions.electron}`, `Sistema: ${so} · ${process.env.XDG_CURRENT_DESKTOP || '?'} · ${process.env.XDG_SESSION_TYPE || '?'}`,
     `Steam: ${lib.found ? /flatpak|\.var\/app/.test(lib.root) ? 'flatpak' : /snap/.test(lib.root) ? 'snap' : 'nativo' : 'no encontrado'} · bibliotecas: ${lib.dirs.length} · appinfo: ${n ? n + ' archivos' : hay('appinfo.vdf') ? 'un archivo' : 'no hay'}`,
-    `API: ${api.conectada ? 'conectada' : 'sin conectar'}${api.datos().error ? ' (' + api.datos().error + ')' : ''} · familia: ${familiaE || '-'}`, '', `Conexión con Steam: ${modo.enlace ? cliente.estado : 'desactivada'}`, '', registro.ultimas(80), await diagnostico(lib.root).catch(() => '')].join('\n').replaceAll(os.homedir(), '~');
+    `API: ${api.conectada ? 'conectada' : 'sin conectar'}${api.datos().error ? ' (' + api.datos().error + ')' : ''} · familia: ${familiaE || '-'}`, `Idioma: launcher ${idioma.id} · Steam ${configurador.steam() || '-'} · sistema ${process.env.LANG || '-'}`, `Juegos (idioma, Steam Input): ${lib.games.map(g => { const j = configurador.juego(g.id) || {}; return `${g.id} ${j.idioma || '-'} ${j.mando || '-'}`; }).join(' · ')}`, '', `Conexión con Steam: ${modo.enlace ? cliente.estado : 'desactivada'}`, '', registro.ultimas(80), await diagnostico(lib.root).catch(() => '')].join('\n').replaceAll(os.homedir(), '~');
   clipboard.writeText(t); return true;
 }
 
@@ -602,7 +628,7 @@ app.on('before-quit', e => {
 app.whenReady().then(() => {
   /* Solo para las pruebas: un servidor local en lugar de Steam */
   if (!app.isPackaged && process.env.LAUNCHER_API){ const f = net.fetch.bind(net), base = process.env.LAUNCHER_API; net.fetch = (u, o) => f(/^https:/.test(u) ? base + '/' + u.slice(8) : u, o); }
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(null); lib = steam.scan(); leerIdioma();
   protocol.handle('app', atender); session.fromPartition(PARTICION).protocol.handle('app', atender);
   tienda = crearTienda({ dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(12000) }), espera: !app.isPackaged && process.env.LAUNCHER_API ? 0 : 1700 });
   fs.rmSync(datos('estado-ejemplo.json'), { force: true });      /* resto de la versión de prueba */
@@ -610,6 +636,7 @@ app.whenReady().then(() => {
   copia = crearCopia({ propia: path.join(app.getPath('documents'), 'Launcher de videojuegos'), archivo: datos('copia.json') });
   setInterval(() => { if (copia.mal) api.copiar(); }, 10 * 6e4);
   api = crearApi({ copia, dir: app.getPath('userData'), pedir: u => net.fetch(u, { signal: AbortSignal.timeout(15000) }), avisar: enviar, locales: id => logrosLocales(lib.root, id) });
+  canal('idioma', conIdioma);
   registro.abrir(app.getPath('userData')); registro.anotar(`abre ${app.getVersion()}`);
   tamanos = crearTamanos({ dir: app.getPath('userData'), avisar: enviar }); fondos = crearFondos({ dir: app.getPath('userData') });
   let b = null; energia = crearEnergia({ descargas: () => lib.games.filter(g => !g.installed), bloqueo: { poner: () => { b = powerSaveBlocker.start('prevent-app-suspension'); }, quitar: () => { if (b !== null) powerSaveBlocker.stop(b); b = null; } }, anotar: registro.anotar,
@@ -623,10 +650,10 @@ app.whenReady().then(() => {
   canal('conectar', conectar); canal('desconectar', desconectar);
   canal('sincronizar', () => { sincronizar(true); return true; });
   canal('amigos', () => { api.amigos(); return true; });
-  canal('inicio', () => {
-    escanear(); vigilar(); reconectar(); listo = true; if (memo().enlace && !modo.enlace) enlace('on').catch(() => {});      /* antes incluso de entrar en el perfil */
+  canal('inicio', async () => {
+    escanear(); vigilar(); reconectar(); listo = true; alDiaJuegos(); if (memo().enlace && !modo.enlace) enlace('on').catch(() => {});      /* antes incluso de entrar en el perfil */
     const p = paquete(); ultimo = JSON.stringify({ ...p, disco: null }); if (lib.games.some(g => !g.installed)) reloj = setTimeout(revisar, 4000);
-    return { ...p, estado: leer(archivoEstado()), autoinicio: autoinicio() };
+    return { ...p, idioma: await conIdioma('estado'), estado: leer(archivoEstado()), autoinicio: autoinicio() };
   });
   canal('tienda', pedirTienda);
   canal('imagenes', () => imagenes.buscar([app.getPath('pictures'), app.getPath('downloads')]));
@@ -636,7 +663,7 @@ app.whenReady().then(() => {
   const pin = crearPin({ archivo: datos('pin.json') }); canal('pin', (que, a, b) => que === 'hay' ? pin.hay() : que === 'probar' ? pin.probar(a) : que === 'poner' ? pin.poner(a, b) : { ok: false });
   canal('mandos', async () => { await mandos.medir(); return mandos.lista(); });
   canal('copia', async que => {
-    if (que === 'elegir'){ const r = await dialog.showOpenDialog(win, { title: 'Elegir dónde guardar la copia de tus trofeos', defaultPath: copia.estado().carpeta, properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return copia.estado(); copia.elegir(r.filePaths[0]); }
+    if (que === 'elegir'){ const r = await dialog.showOpenDialog(win, { title: tx('Elegir dónde guardar la copia de tus trofeos'), defaultPath: copia.estado().carpeta, properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return copia.estado(); copia.elegir(r.filePaths[0]); }
     if (que) { api.copiar(); if (que === 'elegir') enviar(); } return copia.estado();
   });
   canal('steam', accion); canal('responder', responder); canal('enlace', enlace); canal('pintarAviso', pintarAviso); canal('logro', (id, n) => APPID.test(String(id)) && typeof n === 'string' && api.conectada ? api.conseguido(String(id), n) : false);
@@ -650,7 +677,7 @@ app.whenReady().then(() => {
   canal('fondoVideo', async q => {
     if (q === null) return fondos.ponerVideo(null);
     if (Number.isInteger(q)){ const w = fondos.deWe(q); return !!w && fondos.ponerVideo(w.v); }
-    const r = await dialog.showOpenDialog(win, { title: 'Elegir un vídeo de fondo', properties: ['openFile'], filters: [{ name: 'Vídeos', extensions: ['mp4', 'webm', 'm4v'] }] }); return !r.canceled && fondos.ponerVideo(r.filePaths[0]);
+    const r = await dialog.showOpenDialog(win, { title: tx('Elegir un vídeo de fondo'), properties: ['openFile'], filters: [{ name: tx('Vídeos'), extensions: ['mp4', 'webm', 'm4v'] }] }); return !r.canceled && fondos.ponerVideo(r.filePaths[0]);
   });
   /* Aviso del sistema, solo si el launcher no está a la vista */
   canal('notificar', (titulo, texto) => { if (win && !win.isDestroyed() && !win.isFocused() && Notification.isSupported()){ const n = new Notification({ title: String(titulo).slice(0, 80), body: String(texto).slice(0, 200), silent: true, icon: path.join(UI, 'img/icono.png') }); n.on('click', () => { if (win.isMinimized()) win.restore(); win.focus(); }); n.show(); } return true; });

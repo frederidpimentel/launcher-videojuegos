@@ -23,12 +23,12 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
   function entrar(esperado){
     if (ventana){ ventana.focus(); return Promise.resolve({ ok: false, error: 'abierta' }); }
     return new Promise(fin => {
-      const w = ventana = new BrowserWindow({ parent: padre() || undefined, modal: false, width: 960, height: 760, title: 'Iniciar sesión en Steam', backgroundColor: '#171a21', autoHideMenuBar: true, webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      const w = ventana = new BrowserWindow({ parent: padre() || undefined, modal: false, width: 960, height: 760, title: tx('Iniciar sesión en Steam'), backgroundColor: '#171a21', autoHideMenuBar: true, webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false } });
       let hecho = false; const cerrar = r => { if (hecho) return; hecho = true; clearInterval(reloj); ventana = null; if (!w.isDestroyed()) w.destroy(); fin(r); };
       const mirar = async () => { const s = await leer().catch(() => null); if (hecho || !s || !s.vigente) return; if (esperado && s.id !== esperado){ await salir(); return cerrar({ ok: false, error: 'otra' }); } cerrar({ ok: true }); };
       const reloj = setInterval(mirar, 700);
       /* El título muestra siempre en qué sitio se está escribiendo */
-      w.on('page-title-updated', e => { e.preventDefault(); let h = ''; try { h = new URL(w.webContents.getURL()).host; } catch { /* página en blanco */ } w.setTitle(`Iniciar sesión en Steam · ${h}`); });
+      w.on('page-title-updated', e => { e.preventDefault(); let h = ''; try { h = new URL(w.webContents.getURL()).host; } catch { /* página en blanco */ } w.setTitle(`${tx('Iniciar sesión en Steam')} · ${h}`); });
       const guardia = (e, u) => { if (!permitida(u)){ e.preventDefault(); externo(u); } };
       w.webContents.on('will-navigate', guardia); w.webContents.on('will-redirect', guardia);
       w.webContents.setWindowOpenHandler(({ url }) => { if (permitida(url)) w.loadURL(url); else externo(url); return { action: 'deny' }; });
@@ -62,7 +62,7 @@ function crearSesion({ ses, BrowserWindow, externo = () => {}, padre = () => nul
       };
       try {
         const g = await pedir('GetFamilyGroupForUser', { steamid: yo }); if (!g.family_groupid || g.family_groupid === '0' || g.is_not_member_of_any_group) return { ok: true, grupo: false, l: [] };
-        const l = (await pedir('GetSharedLibraryApps', { family_groupid: g.family_groupid, include_own: 'true', include_excluded: 'false', include_free: 'false', language: 'spanish' })).apps || [];
+        const l = (await pedir('GetSharedLibraryApps', { family_groupid: g.family_groupid, include_own: 'true', include_excluded: 'false', include_free: 'false', language: idioma.id })).apps || [];
         return { ok: true, grupo: true, l: l.filter(a => /^\d{1,10}$/.test(String(a.appid)) && a.name && !(a.owner_steamids || []).map(String).includes(yo) && !a.exclude_reason && (!a.app_type || a.app_type === 1))
           .map(a => ({ id: String(a.appid), name: String(a.name).replace(/[<>]/g, '').trim(), minutes: +a.rt_playtime || 0, last: +a.rt_last_played > 86400 ? +a.rt_last_played : 0, added: (+a.rt_time_acquired || 0) * 1000 })) };
       } catch (e){ const c = /^\d{3}$/.test(e.message) ? e.message : e.name === 'TimeoutError' ? 'sin respuesta' : e instanceof SyntaxError ? 'respuesta no válida' : 'sin conexión'; anotar(`credencial ${n + 1}: ${donde}: ${c}`); fallo = /^40[13]$/.test(c) ? 'permiso' : 'red'; }

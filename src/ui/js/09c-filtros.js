@@ -1,13 +1,13 @@
 /* ===== Filtrar y ordenar: un solo botón para las dos cosas. Biblioteca 1 (S.b1) y Biblioteca 2 (S.b2) llevan cada una lo suyo, y se guarda =====
    v.fil: qué juegos (todos, míos, de la familia, favoritos, colecciones) · v.f: casillas por grupo · v.col: colección · v.sort y v.rev: orden */
-const FIL = [['all','Todos los juegos'],['mine','Mis juegos'],['fam','Grupo familiar'],['fav','Favoritos']], FIL1 = FIL.concat([['col','Colecciones']]);
+const FIL = [['all',tx('Todos los juegos')],['mine',tx('Mis juegos')],['fam',tx('Grupo familiar')],['fav',tx('Favoritos')]], FIL1 = FIL.concat([['col',tx('Colecciones')]]);
 /* Grupos de casillas. Dentro de un grupo vale cualquiera de las marcadas, salvo en las características, donde el juego debe tenerlas todas */
 const CASI = {
-  inst:[['si','Instalados'],['no','No instalados']], jug:[['si','Jugados'],['no','Sin jugar']],
-  modo:[['2','Un jugador'],['1,36,49,20,37','Multijugador'],['9,38','Cooperativo'],['24,37,39','Multijugador local']],
-  car:[['22','Logros'],['23','Partidas en la nube'],['62','Préstamo familiar'],['44','Remote Play Together'],['29','Cromos'],['30','Workshop']],
-  eq:[['28','Mando: total'],['18','Mando: parcial'],['linux','Nativo de Linux'],['deck','Steam Deck'],['31,53,54','Realidad virtual']],
-  idi:[['1','Textos en español'],['2','Voces en español']]
+  inst:[['si',tx('Instalados')],['no',tx('No instalados')]], jug:[['si',tx('Jugados')],['no',tx('Sin jugar')]],
+  modo:[['2',tx('Un jugador')],['1,36,49,20,37',tx('Multijugador')],['9,38',tx('Cooperativo')],['24,37,39',tx('Multijugador local')]],
+  car:[['22',tx('Logros')],['23',tx('Partidas en la nube')],['62',tx('Préstamo familiar')],['44','Remote Play Together'],['29',tx('Cromos')],['30',tx('Workshop')]],
+  eq:[['28',tx('Mando: total')],['18',tx('Mando: parcial')],['linux',tx('Nativo de Linux')],['deck','Steam Deck'],['31,53,54',tx('Realidad virtual')]],
+  idi:[['1',tx('Textos en mi idioma')],['2',tx('Voces en mi idioma')]]
 };
 const CATID = {}, GENS = {}, IDIOMA = {}, LINUX = new Set();      /* de la ficha de la tienda: qué ofrece cada juego, géneros, español (1 textos, 2 voces) y si es nativo */
 let MARCAS = null, marcasT = 0;      /* etiquetas de la tienda y Steam Deck: se piden la primera vez que se abre el panel */
@@ -31,14 +31,14 @@ function ordenar(l, v){
   const num = x => parseFloat(String(x).replace(',','.')) || 0, m = v.sort || 'bought';
   if (m==='custom') return l.sort(ordenMio());
   if (m==='recent') l.sort((a,b) => (AGO[a.id]??1e9)-(AGO[b.id]??1e9));
-  else if (m==='az') l.sort((a,b) => a.title.localeCompare(b.title,'es'));
+  else if (m==='az') l.sort((a,b) => a.title.localeCompare(b.title,LOC));
   else if (m==='size') l.sort((a,b) => num(b.size)-num(a.size));
   else if (m==='hours') l.sort((a,b) => num(b.hours)-num(a.hours));
   else l.sort((a,b) => BOUGHT.indexOf(a.id)-BOUGHT.indexOf(b.id));
   if ((v.rev||{})[m]) l.reverse(); return l;
 }
-const SORTS = [['custom','Personalizado'],['recent','Recién jugados'],['bought','Recién agregados'],['az','Nombre (A–Z)'],['size','Tamaño (mayor)'],['hours','Horas jugadas (mayor)']];
-const REVL = {recent:'Jugados hace más tiempo', bought:'Agregados hace más tiempo', az:'Nombre (Z–A)', size:'Tamaño (menor)', hours:'Horas jugadas (menor)'};
+const SORTS = [['custom',tx('Personalizado')],['recent',tx('Recién jugados')],['bought',tx('Recién agregados')],['az',tx('Nombre (A–Z)')],['size',tx('Tamaño (mayor)')],['hours',tx('Horas jugadas (mayor)')]];
+const REVL = {recent:tx('Jugados hace más tiempo'), bought:tx('Agregados hace más tiempo'), az:tx('Nombre (Z–A)'), size:tx('Tamaño (menor)'), hours:tx('Horas jugadas (menor)')};
 const RVSVG = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
 const FOSVG = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
 const FOCHK = '<i aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.600 4.600L19 7.600"/></svg></i>';
@@ -46,22 +46,22 @@ const FOCHK = '<i aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24
 function foPanel(v, det){
   const dn = k => det ? ` data-dn="fo-${escA(k)}"` : '', uno = (k, t, on) => `<button class="foo ${on ? 'on' : ''}" role="menuitemradio" aria-checked="${on}" data-fo="${escA(k)}"${dn(k)}>${t}</button>`, sk = v.sort || 'bought';
   const chk = (g, l) => l.map(([k,t]) => { const on = marcadas(v, g).includes(k); return `<button class="foc2" role="menuitemcheckbox" aria-checked="${on}" data-fo="c:${g}:${escA(k)}"${dn('c:'+g+':'+k)}>${FOCHK}<span>${t}</span></button>`; }).join('');
-  const orden = SORTS.map(([k,l]) => { const rv = !!(v.rev||{})[k], b = uno('s:'+k, rv && REVL[k] ? REVL[k] : l, sk===k); return REVL[k] ? `<div class="srow">${b}<button class="rv ${rv ? 'flip' : ''}" data-fo="r:${k}"${dn('r:'+k)} aria-label="Invertir orden: ${rv ? l : REVL[k]}" title="Invertir orden">${RVSVG}</button></div>` : b; }).join('');
+  const orden = SORTS.map(([k,l]) => { const rv = !!(v.rev||{})[k], b = uno('s:'+k, rv && REVL[k] ? REVL[k] : l, sk===k); return REVL[k] ? `<div class="srow">${b}<button class="rv ${rv ? 'flip' : ''}" data-fo="r:${k}"${dn('r:'+k)} aria-label="${tx('Invertir orden: {0}', rv ? l : REVL[k])}" title="${tx('Invertir orden')}">${RVSVG}</button></div>` : b; }).join('');
   pedirMarcas(); /* los más repetidos en la biblioteca, por orden alfabético */
-  const masDe = (de, grupo, no = []) => { const c = {}; GAMES.forEach(g => de(g.id).forEach(k => { if (!no.includes(k)) c[k] = (c[k] || 0)+1; })); marcadas(v, grupo).forEach(k => { c[k] = c[k] || 0; }); return Object.keys(c).sort((a,b) => c[b]-c[a] || a.localeCompare(b,'es')).slice(0, 11).sort((a,b) => a.localeCompare(b,'es')); };
+  const masDe = (de, grupo, no = []) => { const c = {}; GAMES.forEach(g => de(g.id).forEach(k => { if (!no.includes(k)) c[k] = (c[k] || 0)+1; })); marcadas(v, grupo).forEach(k => { c[k] = c[k] || 0; }); return Object.keys(c).sort((a,b) => c[b]-c[a] || a.localeCompare(b,LOC)).slice(0, 11).sort((a,b) => a.localeCompare(b,LOC)); };
   const gl = masDe(id => GENS[id] || [], 'gen'), gen = gl.map(k => [k, escA(k)]), eti = masDe(etiqDe, 'et', gl).map(k => [k, escA(k)]);
-  const cn = det ? Object.keys(S.cols || {}).sort((a,b) => a.localeCompare(b,'es')) : [], h = t => `<h3>${t}</h3>`, n = det ? lista2().length : visible().length - (enCols() ? 1 : 0);
-  return `<div class="foh"><b>Filtrar y ordenar</b><span>${enCols() && !det ? `${n} ${n===1 ? 'colección' : 'colecciones'}` : `${n} ${n===1 ? 'juego' : 'juegos'}`}</span><button class="dchip" data-fo="x"${dn('x')} ${hayFiltro(v) ? '' : 'disabled'}>Quitar filtros</button></div><div class="fog">`
-    + `<section>${h('Ordenar por')}${orden}</section>`
-    + `<section>${h('Mostrar')}${(det ? FIL : FIL1).map(([k,t]) => uno('f:'+k, t, v.fil===k && !(det && v.col))).join('')}${cn.length ? h('Colección') + cn.map(c => uno('k:'+c, escA(c), v.col===c)).join('') : ''}${h('Idioma')}${chk('idi', CASI.idi)}</section>`
-    + `<section>${h('Estado del juego')}${chk('inst', CASI.inst)}${chk('jug', CASI.jug)}${h('Jugadores')}${chk('modo', CASI.modo)}</section>`
-    + `<section>${h('Características')}${chk('car', CASI.car)}${h('Equipo')}${chk('eq', CASI.eq)}</section>`
-    + `<section>${h('Género')}${gen.length ? chk('gen', gen) : '<p>Se están leyendo de la tienda.</p>'}</section>`
-    + `<section>${h('Etiquetas')}${eti.length ? chk('et', eti) : `<p>${MARCAS ? 'No hay etiquetas.' : 'Se están leyendo de la tienda.'}</p>`}</section></div>`;
+  const cn = det ? Object.keys(S.cols || {}).sort((a,b) => a.localeCompare(b,LOC)) : [], h = t => `<h3>${t}</h3>`, n = det ? lista2().length : visible().length - (enCols() ? 1 : 0);
+  return `<div class="foh"><b>${tx('Filtrar y ordenar')}</b><span>${enCols() && !det ? txp(n,'{0} colección','{0} colecciones') : txp(n,'{0} juego','{0} juegos')}</span><button class="dchip" data-fo="x"${dn('x')} ${hayFiltro(v) ? '' : 'disabled'}>${tx('Quitar filtros')}</button></div><div class="fog">`
+    + `<section>${h(tx('Ordenar por'))}${orden}</section>`
+    + `<section>${h(tx('Mostrar'))}${(det ? FIL : FIL1).map(([k,t]) => uno('f:'+k, t, v.fil===k && !(det && v.col))).join('')}${cn.length ? h(tx('Colección')) + cn.map(c => uno('k:'+c, escA(c), v.col===c)).join('') : ''}${h(tx('Idioma'))}${chk('idi', CASI.idi)}</section>`
+    + `<section>${h(tx('Estado del juego'))}${chk('inst', CASI.inst)}${chk('jug', CASI.jug)}${h(tx('Jugadores'))}${chk('modo', CASI.modo)}</section>`
+    + `<section>${h(tx('Características'))}${chk('car', CASI.car)}${h(tx('Equipo'))}${chk('eq', CASI.eq)}</section>`
+    + `<section>${h(tx('Género'))}${gen.length ? chk('gen', gen) : `<p>${tx('Se están leyendo de la tienda.')}</p>`}</section>`
+    + `<section>${h(tx('Etiquetas'))}${eti.length ? chk('et', eti) : `<p>${MARCAS ? tx('No hay etiquetas.') : tx('Se están leyendo de la tienda.')}</p>`}</section></div>`;
 }
 function elegirFo(x){
   const v = vista(), det = S.det, i = x.indexOf(':'), k = i<0 ? x : x.slice(0,i), q = i<0 ? '' : x.slice(i+1), antes = visible().map(g => g.id); v.f = v.f || {};
-  if (k==='s'){ if (q==='custom' && !(S.orden || []).length) S.orden = ordenar([...GAMES], {...v}).map(g => g.id); v.sort = q; if (q==='custom') vtoast('Elige un juego y pulsa Opciones para moverlo.'); }
+  if (k==='s'){ if (q==='custom' && !(S.orden || []).length) S.orden = ordenar([...GAMES], {...v}).map(g => g.id); v.sort = q; if (q==='custom') vtoast(tx('Elige un juego y pulsa Opciones para moverlo.')); }
   else if (k==='r'){ v.rev = v.rev || {}; v.rev[q] = !v.rev[q]; v.sort = q; }
   else if (k==='f'){ v.fil = q; v.col = ''; }
   else if (k==='k') v.col = v.col===q ? '' : q;

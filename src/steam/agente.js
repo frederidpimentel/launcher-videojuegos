@@ -74,7 +74,7 @@
     }
     if (que === 'ShowEula'){
       const l = await espera(A.LoadEula(id), 8000) || [], o = [];
-      for (const e of l){ let texto = ''; try { const u = new URL(String(e.url).replace('http://', 'https://')); u.searchParams.append('eulaLang', 'spanish'); u.searchParams.append('json', '1'); const j = await (await fetch(u.toString(), { credentials: 'include', signal: AbortSignal.timeout(12000) })).json(); texto = plano(String(j.content || '')); } catch { /* se verá en Steam */ } o.push({ id: String(e.id), version: +e.version || 0, texto }); }
+      for (const e of l){ let texto = ''; try { const u = new URL(String(e.url).replace('http://', 'https://')); u.searchParams.append('eulaLang', window.__launcherIdioma || 'english'); u.searchParams.append('json', '1'); const j = await (await fetch(u.toString(), { credentials: 'include', signal: AbortSignal.timeout(12000) })).json(); texto = plano(String(j.content || '')); } catch { /* se verá en Steam */ } o.push({ id: String(e.id), version: +e.version || 0, texto }); }
       return { licencias: o };
     }
     return {};
@@ -115,6 +115,7 @@
   function conInvitacion(a){ try { const l = llano(a.texto), i = invitacionesDe(cuenta(a.quien)).map(inviteA).filter(q => q.vale && Date.now() / 1000 - q.t < 120).sort((p, q) => q.t - p.t)[0]; a.texto = l.x; if (i){ a.inv = i.app; a.invT = i.t; a.id = i.app; a.juego = i.juego || a.juego; } } catch { /* aviso normal */ } return a; }
   /* ===== Lo que puede pedir el launcher ===== */
   const P = {
+    idioma: v => { window.__launcherIdioma = String(v); return true; },
     partes, vivo: () => { visto = Date.now(); return true; }, conexion,
     listo: id => { try { return !!window.App.BHasCurrentUser() && (!id || !!ficha(id)); } catch { return !id || !!ficha(id); } },
     reconectar: () => { try { C.User.Reconnect(); return true; } catch { return false; } },

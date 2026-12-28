@@ -1,7 +1,7 @@
 /* Pantalla de detalle de un juego de la Biblioteca, al estilo de Steam */
 function dachv(id){ return achOf(id); }
 const escA = t => String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-const DTABS = [['tienda','Página de la tienda'],['dlc','DLC'],['mods','Mods'],['comunidad','Centro de la comunidad'],['puntos','Tienda de puntos'],['discusiones','Discusiones'],['guias','Guías'],['soporte','Soporte']];
+const DTABS = [['tienda',tx('Página de la tienda')],['dlc','DLC'],['mods',tx('Mods')],['comunidad',tx('Centro de la comunidad')],['puntos',tx('Tienda de puntos')],['discusiones',tx('Discusiones')],['guias',tx('Guías')],['soporte',tx('Soporte')]];
 function renderDet(){
   try{ renderDet0(); }catch(err){ console.error(err); S.det = false; S.dmenu = false; const d = $('det'); if (d) d.hidden = true; document.documentElement.classList.remove('det-on'); }
 }
@@ -53,39 +53,39 @@ function renderDet0(){
   const [u, t] = dachv(g.id), pct = pctOf(u, t), hrs = Math.floor(parseFloat(String(g.hours).replace(',', '.')) || 0);
   const rec = (S.rec||{})[g.id], fav = !!(S.favs||{})[g.id], inst = x.status==='installed';
   const play = inst ? `<button class="btn primary" data-dn="play" data-a="play">${txtJugar(g.id)}</button>`
-    : x.status==='available' ? `<button class="btn primary" data-dn="play" data-a="install">Instalar</button>`
+    : x.status==='available' ? `<button class="btn primary" data-dn="play" data-a="install">${tx('Instalar')}</button>`
     : `${dlFicha(g.id, x)}<button class="btn" data-dn="play" data-a="cancel">${txtCancelar(g.id)}</button>`;
   const rb = (k, l) => `<button class="dchip ${rec===k ? 'on' : ''}" data-dn="${k}" data-a="${k}">${l}</button>`;
-  const menuUn = inst ? `<button role="menuitem" data-dn="m2" data-a="uninstall" class="danger">${ICON.trash}Desinstalar</button>` : '';
+  const menuUn = inst ? `<button role="menuitem" data-dn="m2" data-a="uninstall" class="danger">${ICON.trash}${tx('Desinstalar')}</button>` : '';
   const cols = S.cols || {}, cn = Object.keys(cols);
   const menu = !S.dmenu ? '' : !S.dcolv
-    ? `<div class="optm" role="menu">${movible() ? '<button role="menuitem" data-dn="m0" data-a="orden">Mover en la lista</button>' : ''}<button role="menuitem" data-dn="m1" data-a="cover">Cambiar portada</button><button role="menuitem" data-dn="m4" data-a="banner">Cambiar banner</button><button role="menuitem" data-dn="m5" data-a="cabecera">Cambiar imagen de logros</button><button role="menuitem" data-dn="m3" data-a="dcolv">Añadir a una colección</button>${menuUn}</div>`
-    : `<div class="optm" role="menu"><button role="menuitem" data-dn="mb" data-a="dcolb">‹ Volver</button><p class="og">Añadir a una colección</p>`
+    ? `<div class="optm" role="menu">${movible() ? `<button role="menuitem" data-dn="m0" data-a="orden">${tx('Mover en la lista')}</button>` : ''}<button role="menuitem" data-dn="m1" data-a="cover">${tx('Cambiar portada')}</button><button role="menuitem" data-dn="m4" data-a="banner">${tx('Cambiar banner')}</button><button role="menuitem" data-dn="m5" data-a="cabecera">${tx('Cambiar imagen de logros')}</button><button role="menuitem" data-dn="m3" data-a="dcolv">${tx('Añadir a una colección')}</button>${menuUn}</div>`
+    : `<div class="optm" role="menu"><button role="menuitem" data-dn="mb" data-a="dcolb">‹ ${tx('Volver')}</button><p class="og">${tx('Añadir a una colección')}</p>`
       + cn.map((n,i) => { const on = (cols[n]||[]).includes(g.id); return `<button role="menuitemcheckbox" aria-checked="${on}" data-dn="c${i}" data-c="${escA(n)}"><span class="ck">${on ? '✓' : ''}</span>${escA(n)}</button>`; }).join('')
-      + `<div class="dnew"><input id="dcn" data-dn="dcn" type="text" maxlength="30" placeholder="Nueva colección" aria-label="Nombre de la nueva colección" autocomplete="off" value="${escA(dcv)}"><button data-dn="dcc" data-a="dcolnew">Crear</button></div></div>`;
-  const recCard = hrs>=1 ? `<div class="dcard drec"><div><h3 style="margin-bottom:6px">Has jugado ${hrs} ${hrs===1 ? 'hora' : 'horas'}</h3><p>¿Recomendarías este juego a otros jugadores?</p></div><div class="drb">${rb('drec1','Sí')}${rb('drec2','No')}${rb('drec3','Quizás más tarde')}</div></div>` : '';
+      + `<div class="dnew"><input id="dcn" data-dn="dcn" type="text" maxlength="30" placeholder="${tx('Nueva colección')}" aria-label="${tx('Nombre de la nueva colección')}" autocomplete="off" value="${escA(dcv)}"><button data-dn="dcc" data-a="dcolnew">${tx('Crear')}</button></div></div>`;
+  const recCard = hrs>=1 ? `<div class="dcard drec"><div><h3 style="margin-bottom:6px">${txp(hrs,'Has jugado {0} hora','Has jugado {0} horas')}</h3><p>${tx('¿Recomendarías este juego a otros jugadores?')}</p></div><div class="drb">${rb('drec1',tx('Sí'))}${rb('drec2',tx('No'))}${rb('drec3',tx('Quizás más tarde'))}</div></div>` : '';
   const heart = `<svg width="22" height="22" viewBox="0 0 24 24" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg>`;
   const fk = S.b2.fil, cf = S.b2.col || '', sk = S.b2.sort || 'bought', list = lista2(), tag = cf, fp = d.querySelector('.fop'), fY = fp ? fp.scrollTop : 0;
-  const side = list.length ? list.map(q => { const y = st(q.id), on = q.id===g.id, fm = FAM.has(q.id) ? 'Grupo familiar' : '', state = y.status==='installed' ? (fm ? `<span>${fm}</span>` : '') : y.status==='installing' ? dlLinea(q.id, y) : (fm ? `<span>${fm}</span>` : '');
-    return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${cuadroDe(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : sinFamilia() ? `<p class="dnone">${sinFamilia().d}</p>${sinFamilia().b ? `<button class="dchip" data-dn="famb" data-v0="${sinFamilia().x}">${sinFamilia().b}</button>` : ''}` : '<p class="dnone">Ningún juego coincide.</p>';
+  const side = list.length ? list.map(q => { const y = st(q.id), on = q.id===g.id, fm = FAM.has(q.id) ? tx('Grupo familiar') : '', state = y.status==='installed' ? (fm ? `<span>${fm}</span>` : '') : y.status==='installing' ? dlLinea(q.id, y) : (fm ? `<span>${fm}</span>` : '');
+    return `<button class="dgi ${on ? 'on' : ''} ${keep==='g-'+q.id ? 'hv' : ''} ${y.status==='installed' ? '' : 'off'}" data-dn="g-${q.id}" data-g="${q.id}" aria-current="${on}"><img src="${cuadroDe(q.id)}" alt="" decoding="async"><div><b>${q.title}</b>${state}</div></button>`; }).join('') : sinFamilia() ? `<p class="dnone">${sinFamilia().d}</p>${sinFamilia().b ? `<button class="dchip" data-dn="famb" data-v0="${sinFamilia().x}">${sinFamilia().b}</button>` : ''}` : `<p class="dnone">${tx('Ningún juego coincide.')}</p>`;
   const qv = escA(String(S.q2 || ''));
   const art = BANNERS[g.id], bsrc = art || COVERS[g.id] || ''; prep(bsrc); const pi = SM.get(bsrc), banner = (pi && pi.url) || bsrc;
-  const orgBtn = `<div class="optw dsortw"><button class="btn round dsortb ${hayFiltro(S.b2) ? 'on' : ''}" data-dn="dorg" data-a="dorg" aria-label="Filtrar y ordenar" title="Filtrar y ordenar" aria-haspopup="menu" aria-expanded="${!!S.dorg}">${FOSVG}</button>${S.dorg ? `<div class="optm dorgm fop" role="menu">${foPanel(S.b2, true)}</div>` : ''}</div>`;
+  const orgBtn = `<div class="optw dsortw"><button class="btn round dsortb ${hayFiltro(S.b2) ? 'on' : ''}" data-dn="dorg" data-a="dorg" aria-label="${tx('Filtrar y ordenar')}" title="${tx('Filtrar y ordenar')}" aria-haspopup="menu" aria-expanded="${!!S.dorg}">${FOSVG}</button>${S.dorg ? `<div class="optm dorgm fop" role="menu">${foPanel(S.b2, true)}</div>` : ''}</div>`;
   const cambia = !same && !!d.dataset.gid; if (cambia) detT = performance.now();
   d.innerHTML = `<div class="dbg" aria-hidden="true"></div>`
-  + `<aside class="dside"><div class="dsr"><label class="srch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" data-dn="dq" type="text" placeholder="Buscar juegos" aria-label="Buscar juegos" autocomplete="off" value="${qv}"></label>${orgBtn}</div>`
+  + `<aside class="dside"><div class="dsr"><label class="srch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" data-dn="dq" type="text" placeholder="${tx('Buscar juegos')}" aria-label="${tx('Buscar juegos')}" autocomplete="off" value="${qv}"></label>${orgBtn}</div>`
   + `<div class="dsc">${filNom(fk)} (${list.length})${tag ? ' · ' + escA(tag) : ''}</div><div class="dsl">${side}</div></aside>`
   + `<div class="dmainc"><div class="dhero"></div>`
-  + `<div class="dinfo2"><div class="meta"><span>Tienda: <b>${srcOf(g)}</b></span><span>Tamaño: <b>${g.size}</b></span><span>Última sesión: <b>${g.last}</b></span><span>Tiempo de juego: <b>${g.hours}</b></span></div>`
-  + `<div class="actions">${play}<button class="btn" data-dn="logrosb" data-a="trophies">Logros</button>`
-  + `<button class="btn round dfav ${fav ? 'on' : ''}" data-dn="fav" data-a="dfav" aria-pressed="${fav}" aria-label="Favorito">${heart}</button>`
-  + `<button class="btn round" data-dn="about" data-a="dabout" aria-pressed="${S.dabout==='info' && !abCierra}" aria-controls="dabout" aria-label="Detalles del juego" title="Detalles del juego">${INFOSVG}</button>`
-  + `<div class="optw"><button class="btn round" data-dn="gear" data-a="dmenu" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="${!!S.dmenu}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>${menu}</div></div></div>`
+  + `<div class="dinfo2"><div class="meta"><span>${tx('Tienda:')} <b>${srcOf(g)}</b></span><span>${tx('Tamaño:')} <b>${g.size}</b></span><span>${tx('Última sesión:')} <b>${g.last}</b></span><span>${tx('Tiempo de juego:')} <b>${g.hours}</b></span></div>`
+  + `<div class="actions">${play}<button class="btn" data-dn="logrosb" data-a="trophies">${tx('Logros')}</button>`
+  + `<button class="btn round dfav ${fav ? 'on' : ''}" data-dn="fav" data-a="dfav" aria-pressed="${fav}" aria-label="${tx('Favorito')}">${heart}</button>`
+  + `<button class="btn round" data-dn="about" data-a="dabout" aria-pressed="${S.dabout==='info' && !abCierra}" aria-controls="dabout" aria-label="${tx('Detalles del juego')}" title="${tx('Detalles del juego')}">${INFOSVG}</button>`
+  + `<div class="optw"><button class="btn round" data-dn="gear" data-a="dmenu" aria-label="${tx('Más opciones')}" aria-haspopup="menu" aria-expanded="${!!S.dmenu}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>${menu}</div></div></div>`
   + (S.dabout==='info' ? aboutCard(g) : '')
   + `<div class="dchips">${DTABS.map(([k,l]) => `<button class="dchip" data-dn="tab-${k}" data-p="${k}" data-a="dtab-${k}" ${k==='dlc' ? `aria-pressed="${S.dabout==='dlc' && !abCierra}" aria-controls="dabout"` : ''}>${l}</button>`).join('')}</div>`
   + (S.dabout==='dlc' ? dlcCard(g) : '')
   + `<div class="dnote" role="status">${S.dtoast || S.toast || ''}</div>`
-  + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard" tabindex="0" data-dn="act"><h3>Actividad reciente</h3><div class="dact"><div><p class="dsub">Tu partida</p><div class="dsi"><i></i><div><b>Sesión de juego</b><span>Última sesión: ${g.last}</span></div></div><div class="dsi"><i></i><div><b>Tiempo total</b><span>${g.hours} en tu cuenta</span></div></div></div>${ultimosLogros(g.id)}</div></div></div>`
+  + `<div class="dcols"><div class="dcol">${recCard}<div class="dcard" tabindex="0" data-dn="act"><h3>${tx('Actividad reciente')}</h3><div class="dact"><div><p class="dsub">${tx('Tu partida')}</p><div class="dsi"><i></i><div><b>${tx('Sesión de juego')}</b><span>${tx('Última sesión: {0}', g.last)}</span></div></div><div class="dsi"><i></i><div><b>${tx('Tiempo total')}</b><span>${tx('{0} en tu cuenta', g.hours)}</span></div></div></div>${ultimosLogros(g.id)}</div></div></div>`
   + columnaReal(g, u, t, pct) + '</div></div>';
   ponerArte(d, g, banner, pi && pi.bg, !d.dataset.gid); d.dataset.gid = g.id; entrarDet(d); cuadrar(d.querySelector('.dinfo2 .optm'));
   const nl = d.querySelector('.dsl'), nm = d.querySelector('.dmainc');
@@ -218,7 +218,7 @@ document.addEventListener('click', e => {
   if (S.fmenu && !e.target.closest('.notifw')){ S.fmenu = false; renderFriends(); }
   if (S.pmenu && !e.target.closest('.pfw')){ S.pmenu = false; renderPerfil(); }
   const fr = e.target.closest('[data-fr]');
-  if (fr){ pedirSteam('chat', fr.dataset.fr, 'Abriendo el chat en Steam…'); return; }
+  if (fr){ pedirSteam('chat', fr.dataset.fr, tx('Abriendo el chat en Steam…')); return; }
   if (S.lmenu && !e.target.closest('#lmenu')){ S.lmenu = false; renderLm(); }
   if (S.omenu && !e.target.closest('.optw')){ S.omenu = false; renderOpt(); }
   const vx = e.target.closest('#view [data-x]'); if (vx){ viewAct(vx.dataset.x, vx); return; }

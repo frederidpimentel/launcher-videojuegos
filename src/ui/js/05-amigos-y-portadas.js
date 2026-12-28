@@ -3,8 +3,8 @@ function renderFriends(){
   const m = $('friendm'), b = $('fbtn'), fi = [...m.querySelectorAll('button')].indexOf(document.activeElement);
   m.hidden = !S.fmenu; b.setAttribute('aria-expanded', !!S.fmenu);
   if (!S.fmenu){ if (fi>=0) b.focus({preventScroll:true}); return; }
-  const grp = (k, t) => { const l = FRIENDS.filter(f => f.s===k); return l.length ? `<div class="fgr">${t} (${l.length})</div>` + l.map(f => `<button class="ni ${k==='off' ? 'foff' : k==='p' ? 'fplay' : ''}" data-fr="${f.id}"><span class="fa" style="background:${f.c};--fs:${k==='off' ? '#6d7a96' : k==='p' ? '#4ade80' : '#66c0f4'}">${f.img ? `<img src="${f.img}" alt="">` : f.n[0]}</span><div><b>${f.n}</b><span>${k==='p' ? 'Jugando a ' + f.gn : k==='on' ? 'En línea' : (f.w ? 'Última conexión: ' + f.w : 'Desconectado')}</span></div></button>`).join('') : ''; };
-  m.innerHTML = `<div class="nh">Amigos</div>` + grp('p','Jugando') + grp('on','En línea') + grp('off','Desconectados') + `<div class="nnote" role="status">${notaAmigos()}</div>`;
+  const grp = (k, t) => { const l = FRIENDS.filter(f => f.s===k); return l.length ? `<div class="fgr">${t} (${l.length})</div>` + l.map(f => `<button class="ni ${k==='off' ? 'foff' : k==='p' ? 'fplay' : ''}" data-fr="${f.id}"><span class="fa" style="background:${f.c};--fs:${k==='off' ? '#6d7a96' : k==='p' ? '#4ade80' : '#66c0f4'}">${f.img ? `<img src="${f.img}" alt="">` : f.n[0]}</span><div><b>${f.n}</b><span>${k==='p' ? `${tx('Jugando a {0}', f.gn)}` : k==='on' ? tx('En línea') : (f.w ? `${tx('Última conexión: {0}', f.w)}` : tx('Desconectado'))}</span></div></button>`).join('') : ''; };
+  m.innerHTML = `<div class="nh">${tx('Amigos')}</div>` + grp('p',tx('Jugando')) + grp('on',tx('En línea')) + grp('off',tx('Desconectados')) + `<div class="nnote" role="status">${notaAmigos()}</div>`;
   if (fi>=0){ const x = m.querySelectorAll('button')[fi]; if (x) x.focus({preventScroll:true}); }
 }
 function renderNotif(){
@@ -14,10 +14,10 @@ function renderNotif(){
   m.hidden = !S.nmenu; b.setAttribute('aria-expanded', !!S.nmenu);
   if (!S.nmenu) return;
   const baja = GAMES.filter(g => st(g.id).status==='installing'), fi = m.contains(document.activeElement) ? document.activeElement.dataset.nk : null;
-  m.innerHTML = `<div class="nh">Notificaciones<span><button data-a="nreadall" ${un ? '' : 'disabled'}>Marcar todo como leído</button><button data-a="nvaciar" ${NOTIFS.length ? '' : 'disabled'}>Vaciar</button></span></div>` +
-    baja.map(g => { const x = st(g.id); return `<div class="ndl"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b>${dlLinea(g.id, x)}<i class="dlb" data-dl="${g.id}" data-fase="${x.fase||'preparando'}" style="--p:${x.progress||0}%"><b></b></i></div><button data-nc="${g.id}" data-nk="c${g.id}" ${enCancelacion(g.id) ? 'disabled' : ''}>${enCancelacion(g.id) ? 'Cancelando…' : 'Cancelar'}</button></div>`; }).join('') +
+  m.innerHTML = `<div class="nh">${tx('Notificaciones')}<span><button data-a="nreadall" ${un ? '' : 'disabled'}>${tx('Marcar todo como leído')}</button><button data-a="nvaciar" ${NOTIFS.length ? '' : 'disabled'}>${tx('Vaciar')}</button></span></div>` +
+    baja.map(g => { const x = st(g.id); return `<div class="ndl"><img src="${COVERS[g.id]}" alt=""><div><b>${g.title}</b>${dlLinea(g.id, x)}<i class="dlb" data-dl="${g.id}" data-fase="${x.fase||'preparando'}" style="--p:${x.progress||0}%"><b></b></i></div><button data-nc="${g.id}" data-nk="c${g.id}" ${enCancelacion(g.id) ? 'disabled' : ''}>${enCancelacion(g.id) ? tx('Cancelando…') : tx('Cancelar')}</button></div>`; }).join('') +
     NOTIFS.map(x => `<button class="ni ${rd.includes(x.id) ? 'rd' : ''}" data-n="${x.id}" data-nk="${x.id}"><img src="${COVERS[x.g]}" alt=""><div><b>${x.t}</b><span>${x.m} · ${x.w}</span></div><i></i></button>`).join('') +
-    `<div class="nnote">${NOTIFS.length || baja.length ? '' : 'No hay notificaciones.'}</div>`;
+    `<div class="nnote">${NOTIFS.length || baja.length ? '' : tx('No hay notificaciones.')}</div>`;
   if (fi){ const b = m.querySelector(`[data-nk="${fi}"]`) || m.querySelector('button'); if (b) b.focus({preventScroll:true}); }
 }
 
@@ -28,8 +28,8 @@ function vaciarAvisos(){ S.avisos = []; S.nread = []; NOTIFS.length = 0; renderN
 let covId = null, covTipo = 'portada', covNota = '';
 /* Tamaño que encaja exacto en cada sitio y tamaño al que se guarda */
 const IMGS = {
-  portada:{t:'Portada', w:600, h:900, W:600, H:900, f:'vertical'}, banner:{t:'Banner', w:1920, h:490, W:2560, H:653, f:'muy apaisada'},
-  avatar:{t:'Foto de perfil', w:184, h:184, W:512, H:512, f:'cuadrada'}, cabecera:{t:'Imagen de logros', w:920, h:430, W:920, H:430, f:'apaisada'}, fondo:{t:'Fondo de pantalla', f:'apaisada'}
+  portada:{t:tx('Portada'), w:600, h:900, W:600, H:900, f:'vertical'}, banner:{t:tx('Banner'), w:1920, h:490, W:2560, H:653, f:'muy apaisada'},
+  avatar:{t:tx('Foto de perfil'), w:184, h:184, W:512, H:512, f:'cuadrada'}, cabecera:{t:tx('Imagen de logros'), w:920, h:430, W:920, H:430, f:'apaisada'}, fondo:{t:tx('Fondo de pantalla'), f:'apaisada'}
 };
 const medidas = k => { if (k!=='fondo') return IMGS[k]; const d = devicePixelRatio || 1, w = Math.round(screen.width*d), h = Math.round(screen.height*d); return {...IMGS.fondo, w, h}; };
 const imgPropia = (id, k) => k==='portada' ? !!(S.covers||{})[id] : k==='fondo' ? !!S.fondo : !!((S.imgs||{})[id]||{})[k];
@@ -48,16 +48,16 @@ function renderCover(msg){
   if (!S.cmodal){ m.innerHTML = ''; covImgs = null; covNota = ''; avNueva = ''; avSes = false; return; }
   const k = covTipo, q = medidas(k), g = GAMES.find(x => x.id===covId) || NULO, propia = imgPropia(covId, k), ae = m.contains(document.activeElement) ? document.activeElement.dataset.cv : null, act = imgActual(covId, k), esF = k==='fondo';
   if (msg!==undefined) covNota = msg;
-  const mias = covImgs===null ? '' : `<div class="cgal ${k}"><h3>Tus imágenes recientes</h3>${covImgs.length ? `<div class="cgr">${covImgs.map(x => `<button data-cv="i${x.i}" data-img="${x.i}" title="${escA(x.n)}" aria-label="Usar ${escA(x.n)}"><img src="propia/${x.i}/mini" alt="" loading="lazy"></button>`).join('')}</div>` : '<p class="chint">No hay imágenes en tus carpetas Imágenes y Descargas.</p>'}</div>`;
-  const we = esF && covWe.length ? `<div class="cgal fondo"><h3>Vídeos de Wallpaper Engine</h3><div class="cgr">${covWe.map(x => `<button data-cv="w${x.i}" data-we="${x.i}" title="${escA(x.n)}" aria-label="Usar ${escA(x.n)}"><img src="we/${x.i}" alt="" loading="lazy"><span>${escA(x.n)}</span></button>`).join('')}</div></div>` : '';
+  const mias = covImgs===null ? '' : `<div class="cgal ${k}"><h3>${tx('Tus imágenes recientes')}</h3>${covImgs.length ? `<div class="cgr">${covImgs.map(x => `<button data-cv="i${x.i}" data-img="${x.i}" title="${escA(x.n)}" aria-label="${tx('Usar {0}', escA(x.n))}"><img src="propia/${x.i}/mini" alt="" loading="lazy"></button>`).join('')}</div>` : `<p class="chint">${tx('No hay imágenes en tus carpetas Imágenes y Descargas.')}</p>`}</div>`;
+  const we = esF && covWe.length ? `<div class="cgal fondo"><h3>${tx('Vídeos de Wallpaper Engine')}</h3><div class="cgr">${covWe.map(x => `<button data-cv="w${x.i}" data-we="${x.i}" title="${escA(x.n)}" aria-label="${tx('Usar {0}', escA(x.n))}"><img src="we/${x.i}" alt="" loading="lazy"><span>${escA(x.n)}</span></button>`).join('')}</div></div>` : '';
   if (k==='avatar'){
-    m.innerHTML = `<div class="cback" data-a="coverclose"></div><div class="cdlg k-avatar${covImgs ? ' gal' : ''}" role="dialog" aria-modal="true" aria-labelledby="ctitle"><div class="cprev" style="aspect-ratio:1">${act ? `<img src="${act}" alt="${avNueva ? 'Foto nueva' : 'Foto actual'}">` : ''}</div><div class="cbody"><h2 id="ctitle">Foto de perfil</h2><p>${avNueva ? 'Al confirmar, se cambiará también en tu cuenta de Steam y la verán tus amigos.' : 'Elige una imagen. Antes de aplicarla verás cómo queda.'}</p>
-      <div class="cbtns">${avSes ? '<button class="btn primary" data-cv="avs" data-a="avsesion">Iniciar sesión en Steam</button>' : avNueva ? `<button class="btn primary" data-cv="avsi" data-a="avponer" ${avVa ? 'disabled' : ''}>${avVa ? 'Enviando a Steam…' : 'Cambiar la foto'}</button>` : ''}<button class="btn ${avNueva || avSes ? '' : 'primary'}" data-cv="mias" data-a="covermias">${avNueva ? 'Elegir otra' : 'Elegir de mis imágenes'}</button><button class="btn" data-cv="pc" data-a="coverpick">Buscar en el PC…</button><button class="btn" data-cv="x" data-a="coverclose">Cancelar</button></div><div class="cmsg" id="cmsg" role="status">${covNota}</div></div>${mias}</div><input type="file" id="cfile" accept="image/*" hidden>`;
+    m.innerHTML = `<div class="cback" data-a="coverclose"></div><div class="cdlg k-avatar${covImgs ? ' gal' : ''}" role="dialog" aria-modal="true" aria-labelledby="ctitle"><div class="cprev" style="aspect-ratio:1">${act ? `<img src="${act}" alt="${avNueva ? tx('Foto nueva') : tx('Foto actual')}">` : ''}</div><div class="cbody"><h2 id="ctitle">${tx('Foto de perfil')}</h2><p>${avNueva ? tx('Al confirmar, se cambiará también en tu cuenta de Steam y la verán tus amigos.') : tx('Elige una imagen. Antes de aplicarla verás cómo queda.')}</p>
+      <div class="cbtns">${avSes ? `<button class="btn primary" data-cv="avs" data-a="avsesion">${tx('Iniciar sesión en Steam')}</button>` : avNueva ? `<button class="btn primary" data-cv="avsi" data-a="avponer" ${avVa ? 'disabled' : ''}>${avVa ? tx('Enviando a Steam…') : tx('Cambiar la foto')}</button>` : ''}<button class="btn ${avNueva || avSes ? '' : 'primary'}" data-cv="mias" data-a="covermias">${avNueva ? tx('Elegir otra') : tx('Elegir de mis imágenes')}</button><button class="btn" data-cv="pc" data-a="coverpick">${tx('Buscar en el PC…')}</button><button class="btn" data-cv="x" data-a="coverclose">${tx('Cancelar')}</button></div><div class="cmsg" id="cmsg" role="status">${covNota}</div></div>${mias}</div><input type="file" id="cfile" accept="image/*" hidden>`;
     const f = (msg===undefined && ae && m.querySelector(`[data-cv="${ae}"]:not(:disabled)`)) || m.querySelector('.primary:not(:disabled)') || m.querySelector('.btn:not(:disabled)'); if (f) f.focus({preventScroll:true}); return;
   }
-  m.innerHTML = `<div class="cback" data-a="coverclose"></div><div class="cdlg k-${k}${covImgs || we ? ' gal' : ''}" role="dialog" aria-modal="true" aria-labelledby="ctitle"><div class="cprev" style="aspect-ratio:${q.w}/${q.h}">${act ? `<img src="${act}" alt="Imagen actual">` : '<span>Sin fondo</span>'}</div><div class="cbody"><h2 id="ctitle">${q.t}</h2><p>${esF ? (propia ? 'Estás usando un fondo tuyo.' : 'Ahora no hay ninguno.') : `${g.title}. ${propia ? 'Imagen tuya.' : 'Imagen de Steam.'}`}</p>
-    <div class="cmed"><b>${q.w} × ${q.h} píxeles</b><span>${esF ? 'Es el tamaño de tu pantalla.' : `Imagen ${q.f}. Con ese tamaño, o uno mayor de la misma proporción, encaja perfecta; si no, se recorta por el centro.`}</span></div>
-    <div class="cbtns"><button class="btn primary" data-cv="mias" data-a="covermias">Elegir de mis imágenes</button><button class="btn" data-cv="pc" data-a="coverpick">Buscar en el PC…</button>${esF ? '<button class="btn" data-cv="vid" data-a="fondovid">Elegir un vídeo…</button>' : ''}<button class="btn" data-cv="st" data-a="coverreset" ${propia ? '' : 'disabled'}>${esF ? 'Quitar el fondo' : 'Usar la de Steam'}</button><button class="btn" data-cv="x" data-a="coverclose">Cerrar</button></div><div class="cmsg" id="cmsg" role="status">${covNota}</div></div>${mias}${we}</div><input type="file" id="cfile" accept="image/*" hidden>`;
+  m.innerHTML = `<div class="cback" data-a="coverclose"></div><div class="cdlg k-${k}${covImgs || we ? ' gal' : ''}" role="dialog" aria-modal="true" aria-labelledby="ctitle"><div class="cprev" style="aspect-ratio:${q.w}/${q.h}">${act ? `<img src="${act}" alt="${tx('Imagen actual')}">` : `<span>${tx('Sin fondo')}</span>`}</div><div class="cbody"><h2 id="ctitle">${q.t}</h2><p>${esF ? (propia ? tx('Estás usando un fondo tuyo.') : tx('Ahora no hay ninguno.')) : `${g.title}. ${propia ? tx('Imagen tuya.') : tx('Imagen de Steam.')}`}</p>
+    <div class="cmed"><b>${tx('{0} × {1} píxeles', q.w, q.h)}</b><span>${esF ? tx('Es el tamaño de tu pantalla.') : `${tx('Imagen {0}. Con ese tamaño, o uno mayor de la misma proporción, encaja perfecta; si no, se recorta por el centro.', q.f)}`}</span></div>
+    <div class="cbtns"><button class="btn primary" data-cv="mias" data-a="covermias">${tx('Elegir de mis imágenes')}</button><button class="btn" data-cv="pc" data-a="coverpick">${tx('Buscar en el PC…')}</button>${esF ? `<button class="btn" data-cv="vid" data-a="fondovid">${tx('Elegir un vídeo…')}</button>` : ''}<button class="btn" data-cv="st" data-a="coverreset" ${propia ? '' : 'disabled'}>${esF ? tx('Quitar el fondo') : tx('Usar la de Steam')}</button><button class="btn" data-cv="x" data-a="coverclose">${tx('Cerrar')}</button></div><div class="cmsg" id="cmsg" role="status">${covNota}</div></div>${mias}${we}</div><input type="file" id="cfile" accept="image/*" hidden>`;
   const f = (ae && m.querySelector(`[data-cv="${ae}"]:not(:disabled)`)) || m.querySelector('.primary'); if (f) f.focus({preventScroll:true});
 }
 async function misImagenes(){ covImgs = await window.launcher.imagenes().catch(() => []); if (!S.cmodal) return; renderCover(); const f = document.querySelector('.cgr button'); if (f){ f.focus({preventScroll:true}); f.scrollIntoView({block:'nearest'}); } }
@@ -75,32 +75,32 @@ function tras(id, k){   /* la imagen nueva se ve en todas partes */
 }
 /* Envía la foto a Steam con la sesión de la cuenta. Nada se cambia hasta que el usuario lo confirma aquí */
 async function ponerAvatar(){
-  if (!avNueva || avVa) return; avVa = true; renderCover(''); const r = await window.launcher.avatar(avNueva).catch(() => ({ok:false, error:'red'})); avVa = false; if (!S.cmodal || covTipo!=='avatar'){ vtoast(r.ok ? 'Foto de perfil actualizada.' : 'No se pudo cambiar la foto.'); return; }
-  if (r.ok){ SND.play('done'); closeCover(); vtoast('Foto de perfil actualizada, también en Steam.'); return; }
-  avSes = r.error==='sesion'; renderCover({sesion:'Para cambiarla, Steam pide que inicies sesión en su página.', red:'No hay conexión con Steam. Inténtalo de nuevo.', formato:'Steam no admite esa imagen.', cuenta:'Primero conecta tu cuenta en Ajustes › Cuenta.'}[r.error] || (r.texto ? `Steam no aceptó la imagen: ${escA(r.texto)}` : 'Steam no aceptó la imagen.'));
+  if (!avNueva || avVa) return; avVa = true; renderCover(''); const r = await window.launcher.avatar(avNueva).catch(() => ({ok:false, error:'red'})); avVa = false; if (!S.cmodal || covTipo!=='avatar'){ vtoast(r.ok ? tx('Foto de perfil actualizada.') : tx('No se pudo cambiar la foto.')); return; }
+  if (r.ok){ SND.play('done'); closeCover(); vtoast(tx('Foto de perfil actualizada, también en Steam.')); return; }
+  avSes = r.error==='sesion'; renderCover({sesion:tx('Para cambiarla, Steam pide que inicies sesión en su página.'), red:tx('No hay conexión con Steam. Inténtalo de nuevo.'), formato:tx('Steam no admite esa imagen.'), cuenta:tx('Primero conecta tu cuenta en Ajustes › Cuenta.')}[r.error] || (r.texto ? `${tx('Steam no aceptó la imagen: {0}', escA(r.texto))}` : tx('Steam no aceptó la imagen.')));
 }
-async function sesionAvatar(){ const r = await window.launcher.entrar().catch(() => ({ok:false})); if (r.ok){ sesionT = true; if (!FAM.size) reintentarFamilia(); } if (!S.cmodal || covTipo!=='avatar') return; if (r.ok){ avSes = false; if (avNueva) ponerAvatar(); else renderCover(''); } else renderCover(r.error==='otra' ? 'Esa no es la cuenta de este perfil.' : 'No se inició la sesión.'); }
+async function sesionAvatar(){ const r = await window.launcher.entrar().catch(() => ({ok:false})); if (r.ok){ sesionT = true; if (!FAM.size) reintentarFamilia(); } if (!S.cmodal || covTipo!=='avatar') return; if (r.ok){ avSes = false; if (avNueva) ponerAvatar(); else renderCover(''); } else renderCover(r.error==='otra' ? tx('Esa no es la cuenta de este perfil.') : tx('No se inició la sesión.')); }
 function resetCover(){
   const k = covTipo;
-  if (k==='fondo'){ quitarFondo(); renderCover('Fondo quitado.'); return; }
+  if (k==='fondo'){ quitarFondo(); renderCover(tx('Fondo quitado.')); return; }
   if (k==='portada'){ if (S.covers) delete S.covers[covId]; COVERS[covId] = STEAMCOV[covId]; }
   else { window.launcher.imagenPropia(covId, k, null); if ((S.imgs||{})[covId]) delete S.imgs[covId][k]; }
-  tras(covId, k); renderCover('Vuelves a tener la de Steam.');
+  tras(covId, k); renderCover(tx('Vuelves a tener la de Steam.'));
 }
 function setCover(file){
-  if (!file || !/^image\//.test(file.type)){ const m = $('cmsg'); if (m) m.textContent = 'Ese archivo no es una imagen.'; return; }
+  if (!file || !/^image\//.test(file.type)){ const m = $('cmsg'); if (m) m.textContent = tx('Ese archivo no es una imagen.'); return; }
   const u = URL.createObjectURL(file); ponerImagen(u).finally(() => URL.revokeObjectURL(u));
 }
 /* Qué se ha recortado, para que se sepa cómo prepararla mejor */
 function encaje(im, q){
-  const a = im.naturalWidth/im.naturalHeight, b = q.w/q.h, d = a/b, m = `Tu imagen mide ${im.naturalWidth} × ${im.naturalHeight}: `;
-  return m + (Math.abs(d-1) < .015 ? 'encaja perfecta' : d>1 ? `se han recortado los lados (se ve el ${Math.round(100/d)} %)` : `se ha recortado arriba y abajo (se ve el ${Math.round(100*d)} %)`) + (im.naturalWidth < q.w*.6 ? '. Es pequeña y puede verse borrosa.' : '.');
+  const a = im.naturalWidth/im.naturalHeight, b = q.w/q.h, d = a/b, m = `${tx('Tu imagen mide {0} × {1}:', im.naturalWidth, im.naturalHeight)} `;
+  return m + ' ' + (Math.abs(d-1) < .015 ? tx('encaja perfecta') : d>1 ? tx('se han recortado los lados (se ve el {0} %)', Math.round(100/d)) : tx('se ha recortado arriba y abajo (se ve el {0} %)', Math.round(100*d))) + (im.naturalWidth < q.w*.6 ? tx('. Es pequeña y puede verse borrosa.') : '.');
 }
 function ponerImagen(src){
   const k = covTipo, id = covId, q = medidas(k);
   return new Promise(fin => {
     const im = new Image();
-    im.onerror = () => { const m = $('cmsg'); if (m) m.textContent = 'No se pudo abrir esa imagen.'; fin(); };
+    im.onerror = () => { const m = $('cmsg'); if (m) m.textContent = tx('No se pudo abrir esa imagen.'); fin(); };
     im.onload = async () => {
       const esc = k==='fondo' ? Math.min(1, 2560/Math.max(im.width, im.height)) : 0, W = esc ? Math.round(im.width*esc) : q.W, H = esc ? Math.round(im.height*esc) : q.H, c = document.createElement('canvas'); c.width = W; c.height = H;
       const z = Math.max(W/im.width, H/im.height), w = im.width*z, h = im.height*z, x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
@@ -109,7 +109,7 @@ function ponerImagen(src){
       while (d.length > max && j > .5){ j -= .1; d = c.toDataURL('image/jpeg', j); }
       if (k==='avatar'){ avNueva = d; covImgs = null; renderCover(''); fin(); return; }
       if (k==='portada'){ (S.covers = S.covers || {})[id] = d; COVERS[id] = d; }
-      else if (!await window.launcher.imagenPropia(id, k, d).catch(() => false)){ renderCover('No se pudo guardar la imagen en el disco.'); fin(); return; }
+      else if (!await window.launcher.imagenPropia(id, k, d).catch(() => false)){ renderCover(tx('No se pudo guardar la imagen en el disco.')); fin(); return; }
       if (k==='fondo'){ await fondoNuevo({t:'img', v:Date.now()}, c); renderCover(encaje(im, q)); fin(); return; }
       if (k!=='portada'){ S.imgs = S.imgs || {}; (S.imgs[id] = S.imgs[id] || {})[k] = Date.now(); }
       tras(id, k); renderCover(encaje(im, q)); fin();

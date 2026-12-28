@@ -2,7 +2,7 @@
    pin: los fijados de Juegos · rejilla: orden personalizado en Biblioteca 1 · lado: el mismo orden en la lista de Biblioteca 2.
    Se mueve con las flechas, con las que salen a los lados o arrastrándolo con el ratón. */
 let pinMv = null, arr = null, soltadoT = -1e9;
-const PINF = {l:['Mover a la izquierda','M15 5l-7 7 7 7'], r:['Mover a la derecha','M9 5l7 7-7 7'], u:['Subir','M5 15l7-7 7 7'], d:['Bajar','M5 9l7 7 7-7']};
+const PINF = {l:[tx('Mover a la izquierda'),'M15 5l-7 7 7 7'], r:[tx('Mover a la derecha'),'M9 5l7 7-7 7'], u:[tx('Subir'),'M5 15l7-7 7 7'], d:[tx('Bajar'),'M5 9l7 7 7-7']};
 const pinFl = k => `<span role="button" class="pa ${k}" aria-label="${PINF[k][0]}"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${PINF[k][1]}"/></svg></span>`;
 const pinShown = () => visible().map(g => g.id).filter(id => S.pins.includes(id));
 const pinLista = () => pinMv.tipo==='pin' ? pinShown() : pinMv.tipo==='lado' ? lista2().map(g => g.id) : visible().map(g => g.id);
@@ -23,7 +23,7 @@ function pinFrame(){
 function pinStart(id, tipo = 'pin'){
   if (pinMv) pinEnd(false); const lado = tipo==='lado', fl = lado ? ['↑','↓'] : tipo==='pin' ? ['←','→'] : ['←','→','↑','↓'];
   const box = document.createElement('div'); box.id = 'pinmv'; box.className = tipo;
-  box.innerHTML = `<p role="status">${pista(fl, lado ? ['dv'] : tipo==='pin' ? ['dh'] : ['dh','dv'],'Mover')}${pista(['Enter'],['a'],'Confirmar')}${pista(['Esc'],['b'],'Cancelar')}</p>`;
+  box.innerHTML = `<p role="status">${pista(fl, lado ? ['dv'] : tipo==='pin' ? ['dh'] : ['dh','dv'],tx('Mover'))}${pista(['Enter'],['a'],tx('Confirmar'))}${pista(['Esc'],['b'],tx('Cancelar'))}</p>`;
   document.body.appendChild(box);
   pinMv = {id, tipo, box, prev:(tipo==='pin' ? S.pins : S.orden || []).slice()};
   S.omenu = S.lmenu = false; renderOpt(); renderLm(); if (tipo!=='lado' && S.sel!==id) select(id); void pinCaja().offsetWidth; pinCaja().classList.add('pinmv'); const t = pinEl(); if (!t){ pinEnd(false); return; }

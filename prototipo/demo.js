@@ -184,7 +184,7 @@ const TIENDAS = {
   marcas:() => Object.fromEntries(JUEGOS.map((j, i) => [j.id, {et:[...j.gens, 'Un jugador'], deck:i%3 ? 3 : 2}]))
 };
 window.launcher = {
-  inicio:async () => ({...paquete(), estado:memo.lee('estado'), autoinicio}), lista:() => manda('mandos', {evento:'inicio', lista:mandos()}), guardar:t => memo.pon('estado', t),
+  inicio:async () => ({...paquete(), idioma:await window.launcher.idioma('estado'), estado:memo.lee('estado'), autoinicio}), lista:() => manda('mandos', {evento:'inicio', lista:mandos()}), guardar:t => memo.pon('estado', t),
   steam:async (a, id) => { if (a==='jugar') return jugar(String(id)); if (a==='instalar'){ instalar(id); return true; } if (a==='desinstalar') return desinstalar(id); return aqui('en la app, aquí se abre Steam.'); },
   cuadro:async (id, t) => { if (t===undefined) return CUADROS[id] ? 'p' : ''; CUADROS[id] = t; return true; }, cuadroClave:async k => k===undefined ? false : k==='' ? true : 'red',
   actualizar:async que => que==='buscar' ? (await espera(900), {ok:true, hay:null}) : {ok:false, error:'desarrollo'},
@@ -197,6 +197,13 @@ window.launcher = {
   energia:async () => { aqui('en la app, el equipo se apaga.'); return {ok:true}; }, imagenPropia:async (id, tipo, t) => { if (t===null) delete PROPIAS[id+tipo]; else PROPIAS[id+tipo] = t; return true; }, imagenes:async () => [], fondos:async () => [],
   fondoVideo:q => q===null ? Promise.resolve(!(video = '')) : new Promise(f => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'video/mp4,video/webm'; i.onchange = () => { if (!i.files[0]) return f(false); video = URL.createObjectURL(i.files[0]); f(true); }; i.oncancel = () => f(false); i.click(); }),
   notificar:async () => true, informe:async () => { const t = `Prototipo del launcher ${window.VERSION_APP}: datos de ejemplo, sin registros.`; try { await navigator.clipboard.writeText(t); } catch { /* el navegador no deja */ } return t; },
+  /* Los idiomas funcionan igual que en la app; Steam y los juegos son de ejemplo */
+  idioma:async (que, v) => {
+    if (que==='estado') return {id:IDI.id, lista:window.IDIOMAS_LISTA.map(x => [x.id, x.nombre, x.trad]), steam:memo.lee('steamIdi') || IDI.id, elegido:true, mando:!!memo.lee('mandoIdi')};
+    if (que==='recargar'){ location.reload(); return true; } if (que==='juego'){ const d = memo.lee('idj'+v) || {}; return {idioma:d.idioma || IDI.id, mando:d.mando || '1', hay:['english','spanish','latam','french','german','italian','brazilian','japanese','russian','schinese']}; }
+    await espera(900); if (que==='ponerJuego'){ memo.pon('idj'+v.id, JSON.stringify({...(memo.lee('idj'+v.id) || {}), ...v})); return {ok:true}; }
+    const otro = v.id!==IDI.id; memo.pon('idioma', JSON.stringify(v.id)); memo.pon('steamIdi', JSON.stringify(v.id)); if (v.mando!==undefined) memo.pon('mandoIdi', JSON.stringify(v.mando)); return {ok:true, otro, juegos:otro ? JUEGOS.filter(g => g.on).length : 0};
+  },
   sesion:async () => sesion, entrar:async () => { await espera(1200); sesion = true; setTimeout(cambio, 200); return {ok:true}; }, salir:async () => { sesion = false; return true; }, familia:async () => { await espera(700); cambio(); return sesion ? 'ok' : 'sesion'; },
   ficha:async id => { await espera(40); const g = juego(id); return g && {dev:g.dev, editor:g.editor, fecha:g.fecha, generos:g.gens.slice(0,2), gens:g.gens, resumen:g.resumen, cats:[2, 22, 23, 28, ...(g.family ? [62] : []), ...(id==='1007' ? [1, 9] : [])], tam:Math.round(g.tam/1e9)+' GB', esp:+id%3 ? 1 : 2, lin:id==='1005'}; },
   conectar:async () => { await espera(900); conectada = true; setTimeout(cambio, 100); return {ok:true, cuenta:{nombre:'Frederid', foto:''}}; }, desconectar:async () => { conectada = false; cambio(); return true; }, sincronizar:async () => { trabajando = true; cambio(); setTimeout(() => { trabajando = false; cambio(); }, 1800); return true; }, amigos:async () => true,

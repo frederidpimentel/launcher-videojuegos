@@ -114,17 +114,17 @@ const sumaJuego = id => sumaTro(plata(id), azul(id), dlcDe(id).length ? morados(
 /* Juegos con logros de DLC aparte: primero se elige qué logros ver */
 function renderElige(){
   const el = $('tro'), g = GAMES.find(x => x.id===S.sel) || NULO, [n, tot] = achOf(g.id), pct = pctOf(n, tot);
-  const rows = filasConj(g.id).map((c,i) => { const [a, b] = achOf(g.id, c), p = pctOf(a, b), base = typeof c==='string', t = TROF[g.id] || {m:{}}; return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${nombreConj(g.id, c)}</b><span>${a} de ${b} logros desbloqueados</span></span><span class="trr"><i class="${a>=b ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${p} % completado</span>${filaTro(null, base ? azulDe(g.id, c) : null, base ? null : t.m[c] ? 1 : 0, a)}</div>`; }).join('');
-  el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}: elegir juego base o DLC">
+  const rows = filasConj(g.id).map((c,i) => { const [a, b] = achOf(g.id, c), p = pctOf(a, b), base = typeof c==='string', t = TROF[g.id] || {m:{}}; return `<div class="trow gm" data-t="${i}" role="option"><span class="ti"><img class="cap" src="${cabDe(g.id)}" alt=""></span><span class="tn"><b>${nombreConj(g.id, c)}</b><span>${tx('{0} de {1} logros desbloqueados', a, b)}</span></span><span class="trr"><i class="${a>=b ? 'full' : ''}"><b style="width:${Math.max(p,3)}%"></b></i>${tx('{0} % completado', p)}</span>${filaTro(null, base ? azulDe(g.id, c) : null, base ? null : t.m[c] ? 1 : 0, a)}</div>`; }).join('');
+  el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="${tx('Logros de {0}: elegir juego base o DLC', g.title)}">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
     <div class="tin">
       
       <div class="thero">
         <img class="tcov" src="${cabDe(g.id)}" alt="">
-        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i></div><small>${n} de ${tot} logros desbloqueados · elige cuáles quieres ver</small></div>
+        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id) ? 'full' : ''}"><b style="width:${pct}%"></b></i></div><small>${tx('{0} de {1} logros desbloqueados · elige cuáles quieres ver', n, tot)}</small></div>
         <div class="tsum">${sumaJuego(g.id)}</div>
       </div>
-      <div class="tl" id="tl" role="listbox" aria-label="Juego base y DLC">${rows}</div>
+      <div class="tl" id="tl" role="listbox" aria-label="${tx('Juego base y DLC')}">${rows}</div>
       <div class="tf"></div>
     </div></div>`;
   troListo();
@@ -148,20 +148,20 @@ function renderTro0(){
   const pct = pctOf(n, tot);
   const ordered = orderedTro(g.id, cj);
   const rows = ordered.map(([t],i) => {
-    const [nm, ds, , pc, un, idx, oc, fe] = t, est = un ? 'Desbloqueado' : 'Bloqueado';
+    const [nm, ds, , pc, un, idx, oc, fe] = t, est = un ? tx('Desbloqueado') : tx('Bloqueado');
     const img = `<span class="tim${esRaro(pc) ? ' oro' : ''}"><img class="tph tpi" src="logro/${g.id}/${idx}/${un?1:0}" alt="" loading="lazy"></span>`;
     return `<div class="trow ${un?'':'lock'}" data-t="${i}" role="option"><span class="ti">${img}</span><span class="tn"><b>${nm}</b>${oc && !un ? descOculta(g.id, idx) : `<span>${ds || SIN_D}</span>`}</span><span class="trr">${rareza(pc)}</span><span class="tk"><b>${est}</b>${fe ? `<em>${fechaN(fe)}</em>` : ''}</span></div>`;
   }).join('');
-  el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="Logros de ${g.title}${que ? ': ' + que : ''}">
+  el.innerHTML = `<div class="tscr" id="tscr" tabindex="-1" role="dialog" aria-modal="true" aria-label="${tx('Logros de {0}', g.title)}${que ? ': ' + que : ''}">
     <div class="tbg" style="background-image:url('${COVERS[g.id]}')"></div><div class="tbeam"></div>
     <div class="tin">
       
       <div class="thero">
         <img class="tcov" src="${cabDe(g.id)}" alt="">
-        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id, cj) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${que ? que + ' · ' : ''}${n} de ${tot} logros desbloqueados</small></div>
+        <div class="tgame"><h2>${g.title}</h2><div class="tprog"><span class="tpct">${pct} %</span><i class="tbar ${full(g.id, cj) ? 'full' : ''}"><b style="width:${pct}%"></b></i>${tsortW(TSG, S.tsortG||'un', 'G')}</div><small>${que ? que + ' · ' : ''}${tx('{0} de {1} logros desbloqueados', n, tot)}</small></div>
         <div class="tsum">${sumaJuego(g.id)}</div>
       </div>
-      <div class="tl" id="tl" role="listbox" aria-label="Lista de logros">${rows}</div>
+      <div class="tl" id="tl" role="listbox" aria-label="${tx('Lista de logros')}">${rows}</div>
       <div class="tf"></div>
     </div></div>`;
   troListo();

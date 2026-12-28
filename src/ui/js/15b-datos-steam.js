@@ -1,12 +1,12 @@
 /* Llena la biblioteca con lo que hay en Steam: lo instalado (disco) y lo comprado (API) */
 const limpio = t => String(t || '').replace(/[<>]/g, '').replace(/"/g, '”');
-const gbTxt = b => b > 0 ? (b/1e9).toFixed(1).replace('.', ',') + ' GB' : '—';
-const horasTxt = m => !m ? '—' : m >= 60 ? Math.floor(m/60) + ' h' : (m/60).toFixed(1).replace('.', ',') + ' h';
+const gbTxt = b => b > 0 ? dec((b/1e9).toFixed(1)) + ' GB' : '—';
+const horasTxt = m => !m ? '—' : m >= 60 ? Math.floor(m/60) + ' h' : dec((m/60).toFixed(1)) + ' h';
 const diasDesde = seg => { const a = new Date(), b = new Date(seg*1000); a.setHours(0,0,0,0); b.setHours(0,0,0,0); return Math.max(0, Math.round((a-b)/864e5)); };
 function haceTxt(seg){
-  if (!seg) return 'nunca';
-  const d = diasDesde(seg), p = (n, u, us) => `hace ${n} ${n===1 ? u : us}`;
-  return d===0 ? 'hoy' : d===1 ? 'ayer' : d<7 ? p(d,'día','días') : d<30 ? p(Math.floor(d/7),'semana','semanas') : d<365 ? p(Math.floor(d/30),'mes','meses') : p(Math.floor(d/365),'año','años');
+  if (!seg) return tx('nunca');
+  const d = diasDesde(seg);
+  return d===0 ? tx('hoy') : d===1 ? tx('ayer') : d<7 ? txp(d,'hace {0} día','hace {0} días') : d<30 ? txp(Math.floor(d/7),'hace {0} semana','hace {0} semanas') : d<365 ? txp(Math.floor(d/30),'hace {0} mes','hace {0} meses') : txp(Math.floor(d/365),'hace {0} año','hace {0} años');
 }
 const vaciar = o => { for (const k of Object.keys(o)) delete o[k]; };
 const FICHA_DEV = {}, TAMF = {}, GLOWS = {}, PEDIDAS = new Set();
@@ -29,17 +29,17 @@ function colorDe(id){
   colorImg(STEAMCOV[id]).then(c => { if (!c) return; GLOWS[id] = c; const q = GAMES.find(z => z.id===id); if (q){ q.glow = c; luzK = ''; } });
 }
 /* Lo que Steam indica en la tienda: 2 un jugador, 1 multijugador, 9 cooperativo, 22 logros, 23 nube, 62 préstamo familiar, 18 y 28 mando */
-const CATS = [[[2],'M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z','Un jugador'],
-  [[1,9],'M8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 19c0-3.3 2.7-6 6-6s6 2.7 6 6zM15.5 19c0-2.2-.8-4.2-2.2-5.6A6 6 0 0 1 22 19z','Multijugador'],
-  [[22],'logros','Logros'], [[23],'M7 19a5 5 0 0 1-.6-9.96 6 6 0 0 1 11.5 1.5A4.25 4.25 0 0 1 17.5 19z','Partidas guardadas en la nube'],
-  [[62],'M8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 19c0-3.3 2.7-6 6-6s6 2.7 6 6zM15.5 19c0-2.2-.8-4.2-2.2-5.6A6 6 0 0 1 22 19z','Préstamo familiar'], [[18,28],DPAD,'Compatibilidad con mando']];
+const CATS = [[[2],'M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z',tx('Un jugador')],
+  [[1,9],'M8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 19c0-3.3 2.7-6 6-6s6 2.7 6 6zM15.5 19c0-2.2-.8-4.2-2.2-5.6A6 6 0 0 1 22 19z',tx('Multijugador')],
+  [[22],'logros',tx('Logros')], [[23],'M7 19a5 5 0 0 1-.6-9.96 6 6 0 0 1 11.5 1.5A4.25 4.25 0 0 1 17.5 19z',tx('Partidas guardadas en la nube')],
+  [[62],'M8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 19c0-3.3 2.7-6 6-6s6 2.7 6 6zM15.5 19c0-2.2-.8-4.2-2.2-5.6A6 6 0 0 1 22 19z',tx('Préstamo familiar')], [[18,28],DPAD,tx('Compatibilidad con mando')]];
 function ponerFicha(id, f){
   if (!f) return;
   const g = GAMES.find(x => x.id===id), anio = (String(f.fecha).match(/\d{4}/) || ['—'])[0];
   INFO[id] = [f.generos.join(' y ') || '—', anio, f.resumen]; FICHA[id] = [f.editor || '—', f.fecha || '—'];
   IDIOMA[id] = f.esp || 0; if (f.lin) LINUX.add(id); CATID[id] = f.cats; GENS[id] = (f.gens || f.generos).filter(Boolean);
   FEATS[id] = CATS.filter(c => c[0].some(k => f.cats.includes(k))).map(c => [c[1], c[2]]);
-  FICHA_DEV[id] = limpio(f.dev).toUpperCase(); if (f.tam) TAMF[id] = 'Unos ' + f.tam; if (g){ g.dev = FICHA_DEV[id]; if (g.size==='—' && f.tam) g.size = TAMF[id]; }
+  FICHA_DEV[id] = limpio(f.dev).toUpperCase(); if (f.tam) TAMF[id] = `${tx('Unos {0}', f.tam)}`; if (g){ g.dev = FICHA_DEV[id]; if (g.size==='—' && f.tam) g.size = TAMF[id]; }
 }
 /* Las fichas llegan de una en una: primero la del juego elegido, luego los instalados y después el resto */
 let fichando = false;
@@ -81,7 +81,7 @@ function accionReal(a, g, x){
   }
   else if (a==='install' && x.status==='available') abrirInstalar(g);
   else if (a==='cancel') pedirCancelar(g.id, S.det ? '#det [data-dn="play"]' : S.filter==='library' ? '#row .tile.sel' : '#actions [data-a="cancel"],#actions .btn');
-  else if (a==='uninstall' && x.status==='installed') if (enJuego===g.id) vtoast('Cierra el juego antes de desinstalarlo.'); else pedirDesinstalar(g.id);
+  else if (a==='uninstall' && x.status==='installed') if (enJuego===g.id) vtoast(tx('Cierra el juego antes de desinstalarlo.')); else pedirDesinstalar(g.id);
 }
 /* Cambios en las carpetas de Steam mientras el launcher está abierto */
 let pendiente = null, previa = '', ultimoP = null;
@@ -114,7 +114,7 @@ function alCambiar(p){
 }
 setInterval(() => { if (pendiente) alCambiar(pendiente); }, 1000);
 async function abrir(){
-  const p = await window.launcher.inicio(); conPin = await window.launcher.pin('hay').catch(() => false); const d = {...(p.estado || {}), v:2, sel:'', toast:''}; VERSION = p.version;
+  const p = await window.launcher.inicio(); IDIE = p.idioma || null; conPin = await window.launcher.pin('hay').catch(() => false); const d = {...(p.estado || {}), v:2, sel:'', toast:''}; VERSION = p.version;
   d.avisos = (d.avisos || []).filter(x => !/^Trofeo conseguido/.test(x.m)); d.pins = d.pins || []; delete d.pack; avisosDescarga(p.juegos, d, true); ponerBiblioteca(p, d);
   d.set = {...d.set, autostart:p.autoinicio};
   start(d); abierto = true;

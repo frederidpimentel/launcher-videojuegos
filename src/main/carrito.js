@@ -10,7 +10,7 @@ function crearCarrito({ sesion, tienda, anotar = () => {} }){
     const l = (c.line_items || []).filter(x => NUM.test(String(x.line_item_id))).slice(0, 100), p = l.map(x => ({ packageid: +x.packageid || 0, bundleid: +x.bundleid || 0 }));
     const m = p.length ? await tienda.paquetes(p, await sesion.pais()) : new Map();
     const items = l.map((x, i) => { const d = m.get(p[i].bundleid ? 'b' + p[i].bundleid : 'p' + p[i].packageid) || {}, precio = dinero(x.price_when_added) || d.p || '';
-      return { linea: String(x.line_item_id), id: d.id || '', juegos: d.juegos || [], lote: !!p[i].bundleid, t: d.t || 'Artículo de Steam', p: precio, p0: d.off && d.p === precio ? d.p0 : '', off: d.off && d.p === precio ? d.off : 0, regalo: !!(x.flags || {}).is_gift, vale: x.is_valid !== false }; });
+      return { linea: String(x.line_item_id), id: d.id || '', juegos: d.juegos || [], lote: !!p[i].bundleid, t: d.t || tx('Artículo de Steam'), p: precio, p0: d.off && d.p === precio ? d.p0 : '', off: d.off && d.p === precio ? d.off : 0, regalo: !!(x.flags || {}).is_gift, vale: x.is_valid !== false }; });
     return { items, total: dinero(c.subtotal) };
   }
   async function ver(){ const r = await pide('GetCart', {}); return r.ok ? { ok: true, v: await presentar(r.v.cart) } : r; }

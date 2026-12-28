@@ -10,7 +10,7 @@ const http = require('node:http');
 const net = require('node:net');
 const { soltar } = require('./proceso');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
-const AGENTE = () => fs.readFileSync(path.join(__dirname, '../steam/agente.js'), 'utf8');
+const AGENTE = () => `window.__launcherIdioma = ${JSON.stringify(require('./idioma').id)};\n` + fs.readFileSync(path.join(__dirname, '../steam/agente.js'), 'utf8');
 
 /* Puerto con el que se abrió Steam, según sus propios procesos. 0: abierto sin canal · -1: cerrado */
 function puertoDe(root, l = null){

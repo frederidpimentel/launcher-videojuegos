@@ -4,8 +4,8 @@ const busca = (l, q) => { q = (q||'').trim().toLowerCase(); return q ? l.filter(
 const esCol = id => String(id||'').startsWith('col:');
 const enCols = () => S.filter==='library' && S.b1.fil==='col' && !S.b1.col;
 function casillas(){
-  const n = Object.keys(S.cols||{}).sort((a,b) => a.localeCompare(b,'es')).map(c => ({...NULO, id:'col:'+c, title:c, col:c, ids:S.cols[c].filter(id => GAMES.some(g => g.id===id))}));
-  return [{...NULO, id:'col:', title:'Crear nueva colección', nueva:true}].concat(busca(n, S.q));
+  const n = Object.keys(S.cols||{}).sort((a,b) => a.localeCompare(b,LOC)).map(c => ({...NULO, id:'col:'+c, title:c, col:c, ids:S.cols[c].filter(id => GAMES.some(g => g.id===id))}));
+  return [{...NULO, id:'col:', title:tx('Crear nueva colección'), nueva:true}].concat(busca(n, S.q));
 }
 function visible(){
   if (S.filter==='library'){
@@ -27,8 +27,8 @@ function renderSort(){
   const cols = enCols(), den = m.contains(document.activeElement), fo = den ? document.activeElement.dataset.fo : '', y = m.scrollTop;
   $('sortb').parentElement.hidden = !lib; m.hidden = !S.menu; $('sortb').setAttribute('aria-expanded', !!S.menu); $('sortb').classList.toggle('on', hayFiltro(v));
   m.innerHTML = S.menu ? foPanel(v, false) : ''; m.scrollTop = y;
-  const n = lib ? visible().length - (cols ? 1 : 0) : 0, un = (k, a, b) => `${k} ${k===1 ? a : b}`;
-  $('filt').textContent = !lib ? '' : cols ? un(n, 'colección', 'colecciones') : (v.fil==='col' ? v.col+' · ' : v.fil==='all' ? '' : filNom(v.fil)+' · ')+un(n, 'juego', 'juegos');
+  const n = lib ? visible().length - (cols ? 1 : 0) : 0;
+  $('filt').textContent = !lib ? '' : cols ? txp(n,'{0} colección','{0} colecciones') : (v.fil==='col' ? v.col+' · ' : v.fil==='all' ? '' : filNom(v.fil)+' · ')+txp(n,'{0} juego','{0} juegos');
   if (den){ const b = S.menu ? [...m.querySelectorAll('[data-fo]')].find(x => x.dataset.fo===fo) : null; (b || $('sortb')).focus({preventScroll:true}); }
 }
 /* Abrir una colección y volver a la lista de todas */
@@ -54,15 +54,15 @@ const DPAD = 'M7 6h10a6 6 0 0 1 6 6v3a3.5 3.5 0 0 1-6.2 2.2L15.5 16h-7l-1.3 1.2A
 function aboutCard(g){
   const x = INFO[g.id] || ['—','—',''], f = FICHA[g.id] || ['—', x[1]];
   const feats = (FEATS[g.id]||[]).map(([d,t]) => [d==='logros' ? MD('currentColor',22) : DI(d), t]);
-  return `<section class="dcard dabout" id="dabout" aria-label="Detalles de ${escA(g.title)}"><span class="dab-c"><img src="${COVERS[g.id]}" alt=""></span><p class="dab-t">${x[2]}</p><dl><dt>Desarrollador:</dt><dd class="dv">${g.dev.toLowerCase()}</dd><dt>Editor:</dt><dd>${f[0]}</dd><dt>Fecha de lanzamiento:</dt><dd>${f[1]}</dd><dt>Género:</dt><dd>${x[0]}</dd></dl><ul>${feats.map(([i,t]) => `<li>${i}<span>${t}</span></li>`).join('')}</ul></section>`;
+  return `<section class="dcard dabout" id="dabout" aria-label="${tx('Detalles de {0}', escA(g.title))}"><span class="dab-c"><img src="${COVERS[g.id]}" alt=""></span><p class="dab-t">${x[2]}</p><dl><dt>${tx('Desarrollador:')}</dt><dd class="dv">${g.dev.toLowerCase()}</dd><dt>${tx('Editor:')}</dt><dd>${f[0]}</dd><dt>${tx('Fecha de lanzamiento:')}</dt><dd>${f[1]}</dd><dt>${tx('Género:')}</dt><dd>${x[0]}</dd></dl><ul>${feats.map(([i,t]) => `<li>${i}<span>${t}</span></li>`).join('')}</ul></section>`;
 }
 const INFOSVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM12 5.6a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM10.4 10.6v7.4h3.2v-7.4z"/></svg>';
 function infoCards(g){
   const box = $('ginfo'); if (!box || cardId===g.id) return; cardId = g.id; cardI = 0;
   const x = INFO[g.id] || ['—','—',''], [n, tot] = dachv(g.id), p = pctOf(n, tot);
-  const c = [['Sobre el juego', `<p>${x[2] || 'Sin descripción todavía.'}</p>`],
-    ['Logros', `<p class="big">${n} de ${tot}</p><div class="bar ${n>=tot ? 'full' : ''}"><i style="width:${p}%"></i></div>`],
-    ['Ficha', `<dl><dt>Género</dt><dd>${x[0]}</dd><dt>Lanzamiento</dt><dd>${x[1]}</dd><dt>Desarrollador</dt><dd class="dv">${g.dev.toLowerCase()}</dd></dl>`]];
+  const c = [[tx('Sobre el juego'), `<p>${x[2] || tx('Sin descripción todavía.')}</p>`],
+    [tx('Logros'), `<p class="big">${tx('{0} de {1}', n, tot)}</p><div class="bar ${n>=tot ? 'full' : ''}"><i style="width:${p}%"></i></div>`],
+    [tx('Ficha'), `<dl><dt>${tx('Género')}</dt><dd>${x[0]}</dd><dt>${tx('Lanzamiento')}</dt><dd>${x[1]}</dd><dt>${tx('Desarrollador')}</dt><dd class="dv">${g.dev.toLowerCase()}</dd></dl>`]];
   if (!tot) c.splice(1, 1);   /* sin logros o sin conectar */
   box.innerHTML = `<div class="gstack">${c.map((q,i) => `<div class="gcard ${i ? '' : 'on'}"><h2>${q[0]}</h2>${q[1]}</div>`).join('')}</div><div class="gdots" aria-hidden="true">${c.map((q,i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>`;
 }
@@ -86,13 +86,13 @@ function render(){
   const html = list.map(g => {
     if (esCol(g.id)) return casilla(g, g.id===sel.id);
     const x = st(g.id);
-    const label = g.title + (x.status==='installed' ? ', instalado' : x.status==='installing' ? ', instalando' : ', por instalar');
+    const label = g.title + (x.status==='installed' ? ', '+tx('Instalado') : x.status==='installing' ? ', '+tx('Instalando') : ', '+tx('Por instalar'));
     let badge = '';
     if (x.status!=='installing' && S.filter==='library') badge = '';   /* el estado solo se indica en el botón Instalar de la ficha */
     
     const isNew = S.filter==='library' && g.last==='nunca' && g.hours==='—' && !(S.played||{})[g.id] && x.status!=='installing';
     if (isNew && badge) badge = badge.replace('class="badge"','class="badge stk"');
-    if (isNew) badge = '<span class="newb">Recién agregado</span>' + badge;
+    if (isNew) badge = `<span class="newb">${tx('Recién agregado')}</span>` + badge;
     if (x.status==='installing') badge = dlPortada(g, x);
     return `<button class="tile ${g.id===sel.id?'sel':''} ${x.status==='available'?'avail':x.status==='installing'?'dl':''}" data-id="${g.id}" role="option" aria-selected="${g.id===sel.id}" aria-label="${label}"><img src="${COVERS[g.id]}" alt="" draggable="false" loading="lazy"><span class="scrim"></span><span class="tname">${g.title}</span>${badge}</button>`;
   });
@@ -135,22 +135,23 @@ function render(){
   $('hours').textContent = sel.hours;
   $('last').textContent = sel.last;
   const pins = S.pins||[], pi = pins.indexOf(sel.id);
-  const pinBtns = S.filter==='library' ? '' : `<button class="btn" data-a="pin">${pi>=0?'Desfijar':'Fijar'}</button>` + (pi>=0 ? `<button class="btn" data-a="pinl" aria-label="Mover fijado a la izquierda" ${pi===0?'disabled':''}>←</button><button class="btn" data-a="pinr" aria-label="Mover fijado a la derecha" ${pi===pins.length-1?'disabled':''}>→</button>` : '');
+  const pinBtns = S.filter==='library' ? '' : `<button class="btn" data-a="pin">${pi>=0?tx('Desfijar'):tx('Fijar')}</button>` + (pi>=0 ? `<button class="btn" data-a="pinl" aria-label="${tx('Mover fijado a la izquierda')}" ${pi===0?'disabled':''}>←</button><button class="btn" data-a="pinr" aria-label="${tx('Mover fijado a la derecha')}" ${pi===pins.length-1?'disabled':''}>→</button>` : '');
   const lib = S.filter==='library', opt = (a, label, o = {}) => `<button role="menuitem" data-a="${a}" ${o.off ? 'disabled' : ''} ${o.cls ? `class="${o.cls}"` : ''}>${label}</button>`, items = [];
   if (!lib && s.status==='installed'){
-    items.push(opt('pin', pi>=0 ? 'Desfijar' : 'Fijar'));
-    if (pi>=0 && pins.length>1) items.push(opt('pinmv', 'Mover'));
+    items.push(opt('pin', pi>=0 ? tx('Desfijar') : tx('Fijar')));
+    if (pi>=0 && pins.length>1) items.push(opt('pinmv', tx('Mover')));
   }
-  items.push(opt('cover', 'Cambiar portada'));
-  if ((S.modos||{})[sel.id]!==undefined && s.status==='installed') items.push(opt('modos', 'Elegir modo de inicio'));
-  if (s.status==='installed') items.push(opt('uninstall', `${ICON.trash}Desinstalar`, {cls:'danger'}));
-  const MORE = `<div class="optw"><button class="btn round" data-a="optmenu" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="${!!S.omenu}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button><div class="optm" id="optm" role="menu" ${S.omenu ? '' : 'hidden'}>${items.join('')}</div></div>`;
+  items.push(opt('cover', tx('Cambiar portada')));
+  if (STEAM && s.status==='installed') items.push(opt('idj', tx('Idioma y mando')));
+  if ((S.modos||{})[sel.id]!==undefined && s.status==='installed') items.push(opt('modos', tx('Elegir modo de inicio')));
+  if (s.status==='installed') items.push(opt('uninstall', `${ICON.trash}${tx('Desinstalar')}`, {cls:'danger'}));
+  const MORE = `<div class="optw"><button class="btn round" data-a="optmenu" aria-label="${tx('Más opciones')}" aria-haspopup="menu" aria-expanded="${!!S.omenu}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button><div class="optm" id="optm" role="menu" ${S.omenu ? '' : 'hidden'}>${items.join('')}</div></div>`;
   const af = $('actions').contains(document.activeElement) ? (document.activeElement.dataset.a || '') : null;
   $('actions').innerHTML = s.status==='installed'
-    ? `<button class="btn primary" data-a="play">${txtJugar(sel.id)}</button><button class="btn" data-a="trophies">Logros</button>${MORE}`
+    ? `<button class="btn primary" data-a="play">${txtJugar(sel.id)}</button><button class="btn" data-a="trophies">${tx('Logros')}</button>${MORE}`
     : s.status==='available'
-    ? `<button class="btn primary" data-a="install">Instalar</button><button class="btn" data-a="trophies">Logros</button>${MORE}`
-    : `${dlFicha(sel.id, s)}<button class="btn" data-a="cancel">${txtCancelar(sel.id)}</button><button class="btn" data-a="trophies">Logros</button>${MORE}`;
+    ? `<button class="btn primary" data-a="install">${tx('Instalar')}</button><button class="btn" data-a="trophies">${tx('Logros')}</button>${MORE}`
+    : `${dlFicha(sel.id, s)}<button class="btn" data-a="cancel">${txtCancelar(sel.id)}</button><button class="btn" data-a="trophies">${tx('Logros')}</button>${MORE}`;
   if (af!==null){ const inm = $('optm') && $('optm').querySelector(`[data-a="${af}"]`), b = (inm && S.omenu ? inm : null) || [...$('actions').querySelectorAll('button')].find(x => x.dataset.a===af && !x.closest('.optm')) || (af==='play' || af==='install' || af==='cancel' ? $('actions').querySelector('button') : $('actions').querySelector('[data-a="optmenu"]')); if (b) b.focus({preventScroll:true}); }
   $('toast').textContent = S.toast;
 
@@ -169,20 +170,20 @@ function render(){
 }
 
 /* «Volver al juego» solo aparece cuando se sale al menú con el juego abierto, nunca mientras se abre */
-const txtJugar = id => enJuego && enJuego===id && verVolver===id ? 'Volver al juego' : 'Jugar';
+const txtJugar = id => enJuego && enJuego===id && verVolver===id ? tx('Volver al juego') : tx('Jugar');
 const MAS = '<svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.6"/><path d="M12 7.6v8.8M7.6 12h8.8"/></svg>';
 function casilla(c, sel){
-  if (c.nueva) return `<button class="tile colt nueva ${sel ? 'sel' : ''}" data-id="col:" role="option" aria-selected="${sel}">${MAS}<b>Crear nueva colección</b></button>`;
-  const q = c.ids.slice(0,4); return `<button class="tile colt ${sel ? 'sel' : ''}" data-id="${escA(c.id)}" role="option" aria-selected="${sel}" aria-label="Colección ${escA(c.col)}, ${c.ids.length} juegos"><span class="cq n${q.length}">${q.map(id => `<img src="${COVERS[id]}" alt="" loading="lazy">`).join('')}</span><span class="cqn"><b>${escA(c.col)}</b><em>${c.ids.length} ${c.ids.length===1 ? 'juego' : 'juegos'}</em></span></button>`;
+  if (c.nueva) return `<button class="tile colt nueva ${sel ? 'sel' : ''}" data-id="col:" role="option" aria-selected="${sel}">${MAS}<b>${tx('Crear nueva colección')}</b></button>`;
+  const q = c.ids.slice(0,4); return `<button class="tile colt ${sel ? 'sel' : ''}" data-id="${escA(c.id)}" role="option" aria-selected="${sel}" aria-label="${tx('Colección {0}, {1} juegos', escA(c.col), c.ids.length)}"><span class="cq n${q.length}">${q.map(id => `<img src="${COVERS[id]}" alt="" loading="lazy">`).join('')}</span><span class="cqn"><b>${escA(c.col)}</b><em>${c.ids.length} ${c.ids.length===1 ? 'juego' : 'juegos'}</em></span></button>`;
 }
 /* Mensaje de la fila cuando no hay juegos que mostrar */
 function filaVacia(){
   const v = (t, d, x, b) => `<div class="vacio"><h2>${t}</h2><p>${d}</p>${b ? `<button class="btn primary" data-v0="${x}">${b}</button>` : ''}</div>`;
-  if (S.filter==='library' && S.b1.fil==='col' && S.b1.col && !(S.q||'').trim()) return v(escA(S.b1.col), 'Esta colección todavía no tiene juegos.', 'coladd', 'Añadir juegos');
-  if (S.filter==='library' && GAMES.length){ const f = sinFamilia(); return f ? v(f.t, f.d, f.x, f.b) : `<p class="empty">${(S.q||'').trim() ? 'Ningún juego coincide con la búsqueda.' : S.b1.fil==='fav' && !cuantas(S.b1) ? 'Todavía no has marcado ningún juego como favorito.' : 'No hay juegos con estos filtros.'}</p>`; }
-  if (GAMES.length) return v('No hay juegos instalados', 'Elige uno en tu Biblioteca para instalarlo.', 'library', 'Ir a Biblioteca');
-  if (APIS.conectada) return v(APIS.trabajando ? 'Leyendo tu biblioteca…' : 'Tu biblioteca está vacía', APIS.trabajando ? 'Tus juegos de Steam aparecerán aquí en un momento.' : APIS.error ? ERR[APIS.error] : 'Los juegos que consigas en Steam aparecerán aquí.', 'store', APIS.trabajando ? '' : 'Ir a la Tienda');
-  return v('Todavía no hay juegos', STEAM ? 'Conecta tu cuenta de Steam para ver tu biblioteca, o instala un juego.' : 'No encuentro Steam en este PC. Instálalo e inicia sesión para ver aquí tus juegos.', 'cuenta', 'Conectar con Steam');
+  if (S.filter==='library' && S.b1.fil==='col' && S.b1.col && !(S.q||'').trim()) return v(escA(S.b1.col), tx('Esta colección todavía no tiene juegos.'), 'coladd', tx('Añadir juegos'));
+  if (S.filter==='library' && GAMES.length){ const f = sinFamilia(); return f ? v(f.t, f.d, f.x, f.b) : `<p class="empty">${(S.q||'').trim() ? tx('Ningún juego coincide con la búsqueda.') : S.b1.fil==='fav' && !cuantas(S.b1) ? tx('Todavía no has marcado ningún juego como favorito.') : tx('No hay juegos con estos filtros.')}</p>`; }
+  if (GAMES.length) return v(tx('No hay juegos instalados'), tx('Elige uno en tu Biblioteca para instalarlo.'), 'library', tx('Ir a Biblioteca'));
+  if (APIS.conectada) return v(APIS.trabajando ? tx('Leyendo tu biblioteca…') : tx('Tu biblioteca está vacía'), APIS.trabajando ? tx('Tus juegos de Steam aparecerán aquí en un momento.') : APIS.error ? ERR[APIS.error] : tx('Los juegos que consigas en Steam aparecerán aquí.'), 'store', APIS.trabajando ? '' : tx('Ir a la Tienda'));
+  return v(tx('Todavía no hay juegos'), STEAM ? tx('Conecta tu cuenta de Steam para ver tu biblioteca, o instala un juego.') : tx('No encuentro Steam en este PC. Instálalo e inicia sesión para ver aquí tus juegos.'), 'cuenta', tx('Conectar con Steam'));
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-v0]'); if (!b) return; const k = b.dataset.v0; if (k==='library'){ setFilter('library'); const t = $('row').querySelector('.tile.sel'); if (t) t.focus({preventScroll:true}); } else if (k==='coladd') elegirJuegos(S.b1.col); else if (k==='store') setView('store'); else if (k==='famre') reintentarFamilia(); else if (k==='famses') window.launcher.salir().then(() => { sesionT = false; abrirVentana({tipo:'sesion', motivo:'familia', volver:'#row .vacio button,#det [data-dn="famb"]'}); }); else if (k==='familia') abrirVentana({tipo:'sesion', motivo:'familia', volver:'#row .vacio button,#det [data-dn="famb"]'}); else { S.sec = 'user'; setView('settings'); const i = $('skey'); if (i) i.focus({preventScroll:true}); } });
 /* Primer elemento con el marco al entrar: el juego elegido o, si no hay, el botón del mensaje */
@@ -233,9 +234,9 @@ function renderLm(){
   let m = $('lmenu'); const t = $('row').querySelector('.tile.sel');
   if (!S.lmenu || !t){ S.lmenu = false; if (m){ const f = m.contains(document.activeElement); m.remove(); if (f && t) t.focus({preventScroll:true}); } return; }
   if (!m){ m = document.createElement('div'); m.id = 'lmenu'; m.className = 'optm'; m.setAttribute('role','menu'); $('app').appendChild(m); }
-  if (esCol(current().id)){ m.innerHTML = '<button role="menuitem" data-a="coljuegos">Elegir juegos</button><button role="menuitem" data-a="colnom">Cambiar nombre</button><button role="menuitem" data-a="colborrar" class="danger">'+ICON.trash+'Eliminar colección</button>'; ponerLm(m, t); return; }
+  if (esCol(current().id)){ m.innerHTML = `<button role="menuitem" data-a="coljuegos">${tx('Elegir juegos')}</button><button role="menuitem" data-a="colnom">${tx('Cambiar nombre')}</button><button role="menuitem" data-a="colborrar" class="danger">`+ICON.trash+tx('Eliminar colección')+'</button>'; ponerLm(m, t); return; }
   const g = current(), x = st(g.id), o = (a, l, c) => `<button role="menuitem" data-a="${a}"${c ? ` class="${c}"` : ''}>${l}</button>`;
-  m.innerHTML = (movible() && visible().length>1 ? o('orden','Mover') : '') + o('cover','Cambiar portada') + o('dfav', (S.favs||{})[g.id] ? 'Quitar de favoritos' : 'Añadir a favoritos') + (S.b1.fil==='col' && S.b1.col ? o('colquitar', 'Quitar de la colección') : '') + (x.status==='available' ? o('install','Instalar') : x.status==='installed' ? o('play', txtJugar(g.id)) + ((S.modos||{})[g.id]!==undefined ? o('modos', 'Elegir modo de inicio') : '') + o('uninstall', ICON.trash+'Desinstalar', 'danger') : x.status==='installing' ? o('cancel', txtCancelar(g.id), 'danger') : '');
+  m.innerHTML = (movible() && visible().length>1 ? o('orden',tx('Mover')) : '') + o('cover',tx('Cambiar portada')) + o('dfav', (S.favs||{})[g.id] ? tx('Quitar de favoritos') : tx('Añadir a favoritos')) + (S.b1.fil==='col' && S.b1.col ? o('colquitar', tx('Quitar de la colección')) : '') + (x.status==='available' ? o('install',tx('Instalar')) : x.status==='installed' ? o('play', txtJugar(g.id)) + (STEAM ? o('idj', tx('Idioma y mando')) : '') + ((S.modos||{})[g.id]!==undefined ? o('modos', tx('Elegir modo de inicio')) : '') + o('uninstall', ICON.trash+tx('Desinstalar'), 'danger') : x.status==='installing' ? o('cancel', txtCancelar(g.id), 'danger') : '');
   ponerLm(m, t);
 }
 function ponerLm(m, t){
@@ -247,7 +248,7 @@ document.addEventListener('contextmenu', e => { const t = e.target.closest && e.
 function toggleCol(n){
   const g = current(), arr = ((S.cols = S.cols || {})[n] = S.cols[n] || []), i = arr.indexOf(g.id);
   if (i>=0) arr.splice(i, 1); else arr.push(g.id);
-  S.dtoast = i>=0 ? `${g.title} quitado de «${n}».` : `${g.title} añadido a «${n}».`;
+  S.dtoast = i>=0 ? `${tx('{0} quitado de «{1}».', g.title, n)}` : `${tx('{0} añadido a «{1}».', g.title, n)}`;
   renderDet(); save();
 }
 /* Acceso directo a Steam, con el logotipo facilitado por el usuario */
@@ -273,20 +274,20 @@ $('stb').innerHTML = `<img src="${STEAM_LOGO}" alt="">`;
 /* Pide algo a Steam; si no responde, se avisa */
 const PAGWEB = new Set(['perfil','carrito','compra','tienda','dlc','comunidad','puntos','discusiones','guias','soporte','chat']);      /* lo que también se puede abrir en el navegador */
 async function pedirSteam(accion, id, msg){
-  const web = cfg('steamEn')==='web' && PAGWEB.has(accion), ok = await window.launcher.steam(accion, id, web); vtoast(!ok ? web ? 'No se pudo abrir el navegador.' : 'No se pudo abrir Steam. Comprueba que esté instalado.' : web ? 'Abriendo en el navegador…' : msg); return ok;
+  const web = cfg('steamEn')==='web' && PAGWEB.has(accion), ok = await window.launcher.steam(accion, id, web); vtoast(!ok ? web ? tx('No se pudo abrir el navegador.') : tx('No se pudo abrir Steam. Comprueba que esté instalado.') : web ? tx('Abriendo en el navegador…') : msg); return ok;
 }
 /* Filtro «Grupo familiar» sin juegos: se explica por qué y se puede arreglar ahí mismo */
 let famVa = false;
 function sinFamilia(){
   if (vista().fil!=='fam' || cuantas(vista()) || (S.det ? S.q2 : S.q || '') || FAM.size) return null;
-  if (!APIS.conectada) return {t:'Tu grupo familiar', d:'Conecta tu cuenta de Steam para ver los juegos que comparte tu familia.', x:'cuenta', b:'Conectar con Steam'};
-  if (famVa) return {t:'Leyendo los juegos de tu familia…', d:'Aparecerán aquí en un momento.', x:'', b:''};
-  const re = (t, d) => ({t, d, x:'famre', b:'Reintentar'});
-  if (FAMILIA==='sesion' || !FAMILIA) return {t:'Falta un paso para ver los juegos de tu familia', d:'Steam solo entrega los juegos del grupo familiar con la sesión de tu cuenta: la clave de la API no basta. Inicia sesión una vez en su página oficial y aparecerán aquí.', x:'familia', b:'Iniciar sesión en Steam'};
-  if (FAMILIA==='permiso') return {t:'Steam no aceptó la sesión guardada', d:'Hay que iniciar sesión otra vez en la página oficial de Steam para leer los juegos de tu grupo familiar.', x:'famses', b:'Iniciar sesión en Steam'};
-  if (FAMILIA==='nogrupo') return re('No estás en un grupo familiar', 'Steam dice que esta cuenta no pertenece a ninguno. Si acabas de unirte, vuelve a intentarlo.');
-  if (FAMILIA==='red') return re('No se pudieron leer los juegos de tu familia', 'Steam no respondió como se esperaba. Si sigue igual, copia el informe de problemas en Ajustes › Sistema: ahí queda el motivo.');
-  return re('Tu familia no comparte otros juegos', 'Todos los juegos que se pueden compartir ya están en tu propia biblioteca.');
+  if (!APIS.conectada) return {t:tx('Tu grupo familiar'), d:tx('Conecta tu cuenta de Steam para ver los juegos que comparte tu familia.'), x:'cuenta', b:tx('Conectar con Steam')};
+  if (famVa) return {t:tx('Leyendo los juegos de tu familia…'), d:tx('Aparecerán aquí en un momento.'), x:'', b:''};
+  const re = (t, d) => ({t, d, x:'famre', b:tx('Reintentar')});
+  if (FAMILIA==='sesion' || !FAMILIA) return {t:tx('Falta un paso para ver los juegos de tu familia'), d:tx('Steam solo entrega los juegos del grupo familiar con la sesión de tu cuenta: la clave de la API no basta. Inicia sesión una vez en su página oficial y aparecerán aquí.'), x:'familia', b:tx('Iniciar sesión en Steam')};
+  if (FAMILIA==='permiso') return {t:tx('Steam no aceptó la sesión guardada'), d:tx('Hay que iniciar sesión otra vez en la página oficial de Steam para leer los juegos de tu grupo familiar.'), x:'famses', b:tx('Iniciar sesión en Steam')};
+  if (FAMILIA==='nogrupo') return re(tx('No estás en un grupo familiar'), tx('Steam dice que esta cuenta no pertenece a ninguno. Si acabas de unirte, vuelve a intentarlo.'));
+  if (FAMILIA==='red') return re(tx('No se pudieron leer los juegos de tu familia'), tx('Steam no respondió como se esperaba. Si sigue igual, copia el informe de problemas en Ajustes › Sistema: ahí queda el motivo.'));
+  return re(tx('Tu familia no comparte otros juegos'), tx('Todos los juegos que se pueden compartir ya están en tu propia biblioteca.'));
 }
 /* Vuelve a pedir los juegos de la familia sin salir de la pantalla */
 async function reintentarFamilia(){
@@ -294,14 +295,14 @@ async function reintentarFamilia(){
   const r = await window.launcher.familia().catch(() => 'red'); famVa = false; FAMILIA = r || FAMILIA; if (S.view) return; pinta();
   const b = document.querySelector(donde ? '#det [data-dn="famb"],#det .dgi.on' : '#row .vacio button,#row .tile.sel'); if (b && !S.tro && (document.activeElement===document.body || donde)) b.focus({preventScroll:true});
 }
-function openSteam(){ pedirSteam('abrir', undefined, 'Abriendo Steam…'); }
+function openSteam(){ pedirSteam('abrir', undefined, tx('Abriendo Steam…')); }
 function act(a){
   if (S.lmenu){ S.lmenu = false; renderLm(); }
   if (a==='steam'){ openSteam(); return; }
   if (a==='detclose'){ closeDet(); return; }
   if (a==='dabout'){ if (abCierra) return; S.dmenu = false; S.dorg = false; if (S.dabout==='info'){ cerrarDetalles(); return; } S.dabout = 'info'; abT = performance.now(); renderDet(); const b = $('det').querySelector('[data-dn="about"]'); if (b) b.focus({preventScroll:true}); return; }
   if (a==='dmenu'){ S.dmenu = !S.dmenu; S.dcolv = false; S.dorg = false; renderDet(); if (S.dmenu) enMenu($('det').querySelector('.dinfo2 .optm')); return; }
-  if (a==='colquitar'){ const c = (S.cols||{})[S.b1.col] || [], i = c.indexOf(current().id), t = current().title; if (i>=0) c.splice(i, 1); S.keepY = true; render(); S.keepY = false; save(); vtoast(`${t} quitado de «${S.b1.col}».`); enfocarInicio(); return; }
+  if (a==='colquitar'){ const c = (S.cols||{})[S.b1.col] || [], i = c.indexOf(current().id), t = current().title; if (i>=0) c.splice(i, 1); S.keepY = true; render(); S.keepY = false; save(); vtoast(`${tx('{0} quitado de «{1}».', t, S.b1.col)}`); enfocarInicio(); return; }
   if (a==='coljuegos'){ elegirJuegos(S.sel.slice(4)); return; }
   if (a==='colnom'){ abrirVentana({tipo:'col', antes:S.sel.slice(4), volver:'#row .tile.sel'}); return; }
   if (a==='colborrar'){ abrirVentana({tipo:'colx', col:S.sel.slice(4), volver:'#row .tile.sel'}); return; }
@@ -316,13 +317,13 @@ function act(a){
     if (!nm) { if (inp) inp.focus(); return; }
     S.cols = S.cols || {}; const arr = S.cols[nm] = S.cols[nm] || [], id = current().id;
     if (!arr.includes(id)) arr.push(id);
-    S.dtoast = `${current().title} añadido a «${nm}».`; inp.value = ''; renderDet(); save();
+    S.dtoast = `${tx('{0} añadido a «{1}».', current().title, nm)}`; inp.value = ''; renderDet(); save();
     const f = $('det').querySelector('.optm [data-dn="dcn"]'); if (f) f.focus({preventScroll:true});
     return;
   }
   if (S.dmenu || S.dorg){ S.dmenu = false; S.dcolv = false; S.dorg = false; renderDet(); }
   if (a.startsWith('dtab-')){
-    const p = a.slice(5); if (p==='mods'){ vtoast('Los mods todavía no están disponibles.'); return; } if (p!=='dlc'){ pedirSteam(p, current().id, 'Abriendo en Steam…'); return; }
+    const p = a.slice(5); if (p==='mods'){ vtoast(tx('Los mods todavía no están disponibles.')); return; } if (p!=='dlc'){ pedirSteam(p, current().id, tx('Abriendo en Steam…')); return; }
     if (abCierra) return; if (S.dabout==='dlc'){ cerrarDetalles(); return; } S.dabout = 'dlc'; abT = performance.now(); pedirDlc(current().id); renderDet(); const b = $('det').querySelector('[data-p="dlc"]'); if (b) b.focus({preventScroll:true}); return;
   }
   if (a==='dfav'){ S.favs = S.favs || {}; const fid = current().id, on = S.favs[fid] = !S.favs[fid]; if (S.det){ SND.play(on ? 'open' : 'close'); sndChg = performance.now(); } renderDet(); save(); return; }
@@ -352,7 +353,8 @@ function act(a){
   if (a==='conjunto'){ const c = eligiendo() && filasConj(S.sel)[troI]; if (!c) return; S.tset = c; troI = 0; renderTro(); return; }
   if (a==='closetro'){ if (S.tro) troBack(); return; }
   if (/^pin/.test(a) && !current().id) return;
-  if (a==='modos'){ delete S.modos[current().id]; S.omenu = S.lmenu = false; save(); render(); vtoast('Te lo preguntaré la próxima vez que lo abras.'); return; }
+  if (a==='idj'){ S.omenu = S.lmenu = false; renderOpt(); render(); abrirIdj(current().id); return; }
+  if (a==='modos'){ delete S.modos[current().id]; S.omenu = S.lmenu = false; save(); render(); vtoast(tx('Te lo preguntaré la próxima vez que lo abras.')); return; }
   if (a==='orden'){ if (S.det){ S.dmenu = false; renderDet(); moverEnLado(current().id); } else pinStart(current().id, 'rejilla'); return; }
   if (a==='pinmv'){ render(); pinStart(current().id); return; }
   if (a==='pin' || a==='pinl' || a==='pinr'){

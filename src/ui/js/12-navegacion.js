@@ -127,7 +127,7 @@ document.addEventListener('keydown', e => {
   if ((e.key==='i' || e.key==='I') && !(e.target.matches && e.target.matches('input')) && !S.det && !S.tro && !S.cmodal){ S.q = ''; $('q').value = ''; setFilter('installed'); bootStart(); return; }
   if ((e.key==='s' || e.key==='S') && !(e.target.matches && e.target.matches('input'))){ if (S.det || S.tro || S.cmodal) return; S.sec = 'snd'; if (S.view==='settings') renderView(true); else setView('settings'); vgo(document.querySelector('.vcol .on')); return; }
   if ((e.key==='m' || e.key==='M') && !(e.target.matches && e.target.matches('input'))){
-    S.snd = S.snd === false; save(); vtoast(S.snd ? 'Sonidos activados.' : 'Sonidos silenciados. Pulsa M para activarlos.'); SND.init(); SND.play('tick'); if (S.view==='settings') renderPanel(); return;
+    S.snd = S.snd === false; save(); vtoast(S.snd ? tx('Sonidos activados.') : tx('Sonidos silenciados. Pulsa M para activarlos.')); SND.init(); SND.play('tick'); if (S.view==='settings') renderPanel(); return;
   }
   if (vent && vent.tipo==='pin' && (/^[0-9]$/.test(e.key) || e.key==='Backspace' || (e.key==='Enter' && vent.tecleo))){ e.preventDefault(); if (!e.repeat || e.key==='Backspace') teclaVent(e.key==='Backspace' ? '<' : e.key==='Enter' ? 'ok' : e.key, true); return; }
   if (e.target.matches && e.target.matches('input')){

@@ -1,6 +1,7 @@
 'use strict';
 /* Tienda de Steam. Todo sale de direcciones públicas de la tienda, sin clave: listas, precios de tu región, fichas e imágenes.
    Lo recibido se conserva un rato en memoria, y las fichas y la portada de la tienda también en disco. */
+const idioma = require('./idioma'), { tx } = idioma;
 const fs = require('node:fs');
 const path = require('node:path');
 const DIAS = 30 * 864e5, RATO = 20 * 6e4;
@@ -14,7 +15,7 @@ const esImagen = u => /^https:\/\/[\w.-]+\.(steamstatic\.com|akamaihd\.net|steam
 /* Espacio que pide el juego en sus requisitos, en texto («5 GB») */
 function espacio(d){ const m = JSON.stringify([d.pc_requirements, d.linux_requirements]).match(/(?:Almacenamiento|Storage|Disco duro|Hard (?:Drive|Disk)[^:]{0,12})[^\d]{0,40}(\d+(?:[.,]\d+)?)\s*(GB|MB)/i); return m ? `${m[1].replace('.', ',')} ${m[2].toUpperCase()}` : ''; }
 /* Idioma: 2 con voces en español, 1 solo textos. La tienda marca con un asterisco los que tienen voces */
-function espanol(t){ const l = String(t || '').split(/<br|\n/)[0].split(',').filter(x => /espa[nñ]ol|spanish/i.test(x)); return l.some(x => x.includes('*')) ? 2 : l.length ? 1 : 0; }
+function espanol(t){ const l = String(t || '').split(/<br|\n/)[0].split(',').filter(x => x.toLowerCase().includes(idioma.raiz)); return l.some(x => x.includes('*')) ? 2 : l.length ? 1 : 0; }
 /* ===== Ficha corta de los juegos de la biblioteca ===== */
 function reducir(d){
   return {
@@ -33,7 +34,7 @@ function leerResultados(html){
     const n = c('title', 'span'); if (!n) continue;
     const cent = +(t.match(/data-price-final="(\d+)"/) || [])[1], off = +(t.match(/data-discount="(\d+)"/) || [])[1] || 0, res = limpio(entidades((t.match(/data-tooltip-html="([^"]*)"/) || [])[1] || ''));
     const fin = c('discount_final_price', 'div') || c('search_price', 'div');
-    out.push({ id, t: n, off, p: cent === 0 && fin ? 'Gratis' : fin, p0: off ? c('discount_original_price', 'div') : '', date: c('search_released', 'div'), linux: /platform_img linux/.test(t),
+    out.push({ id, t: n, off, p: cent === 0 && fin ? tx('Gratis') : fin, p0: off ? c('discount_original_price', 'div') : '', date: c('search_released', 'div'), linux: /platform_img linux/.test(t),
       rate: +(res.match(/(\d{1,3})\s*%/) || [])[1] || 0, capsula: esImagen(entidades((t.match(/<img[^>]+src="([^"]+)"/) || [])[1] || '')) });
   }
   return [...new Map(out.map(g => [g.id, g])).values()];
@@ -49,10 +50,12 @@ const LISTAS = {
 };
 
 function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
-  const file = path.join(dir, 'fichas.json'), fInicio = path.join(dir, 'tienda.json');
+  const suf = () => idioma.id === 'spanish' ? '' : '-' + idioma.id; let file = path.join(dir, `fichas${suf()}.json`), fInicio = path.join(dir, `tienda${suf()}.json`);
   const leer = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch { return {}; } };
   const guardar = (f, o) => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o)); fs.renameSync(f + '.tmp', f); } catch { /* disco lleno: solo se pierde la copia */ } };
-  const cache = leer(file), mem = new Map(), assets = new Map(), capsulas = new Map(), detalles = new Map();
+  let cache = leer(file); const mem = new Map(), assets = new Map(), capsulas = new Map(), detalles = new Map();
+  /* Con otro idioma, fichas aparte y nada de lo que hubiera en memoria */
+  function otroIdioma(){ file = path.join(dir, `fichas${suf()}.json`); fInicio = path.join(dir, `tienda${suf()}.json`); cache = leer(file); for (const m of [mem, assets, capsulas, detalles]) m.clear(); }
   let cola = Promise.resolve();
   const json = async u => { const r = await pedir(u); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
   /* Una respuesta guardada durante un rato; si falla, no se guarda */
@@ -60,7 +63,7 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
 
   /* Datos completos de un juego. La tienda limita estas consultas, así que van en fila; las que pide la persona pasan delante */
   let urgente = Promise.resolve();
-  const consultar = id => json(`${TIENDA}api/appdetails?appids=${id}&l=spanish`).then(j => { const x = j && j[id]; return x && x.success && x.data ? x.data : null; });
+  const consultar = id => json(`${TIENDA}api/appdetails?appids=${id}&l=${idioma.id}`).then(j => { const x = j && j[id]; return x && x.success && x.data ? x.data : null; });
   const traer = async id => {
     const c = cache[id]; if (c && ahora() - c.t < DIAS && (!c.d || 'esp' in c.d)) return c.d;
     try {
@@ -75,20 +78,20 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
   /* Imágenes, descripción y etiquetas de varios juegos a la vez */
   async function enriquecer(ids, con = {}){
     const faltan = ids.filter(i => !assets.has(i)).slice(0, 100), out = new Map(); if (!faltan.length && !con.todo) return out;
-    const q = { ids: (con.todo ? ids.slice(0, 100) : faltan).map(i => ({ appid: +i })), context: { language: 'spanish', country_code: con.pais || 'US' }, data_request: { include_assets: true, include_basic_info: true, include_reviews: true, include_release: true, include_platforms: true, include_tag_count: 6 } };
+    const q = { ids: (con.todo ? ids.slice(0, 100) : faltan).map(i => ({ appid: +i })), context: { language: idioma.id, country_code: con.pais || 'US' }, data_request: { include_assets: true, include_basic_info: true, include_reviews: true, include_release: true, include_platforms: true, include_tag_count: 6 } };
     try {
       const j = await json('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify(q)));
       for (const it of (j.response || {}).store_items || []){ const id = String(it.appid || it.id || ''); if (!id) continue; assets.set(id, it.assets || {}); out.set(id, it); }
     } catch { /* sin estos datos se usan las direcciones clásicas */ }
     return out;
   }
-  const deItem = (id, it) => { const b = it.best_purchase_option || {}, r = (it.reviews || {}).summary_filtered || {}; return { id, t: limpio(it.name), off: +b.discount_pct || 0, p: it.is_free ? 'Gratis' : limpio(b.formatted_final_price), p0: b.discount_pct ? limpio(b.formatted_original_price) : '', date: '', linux: !!((it.platforms || {}).steamos_linux || (it.platforms || {}).steamos_native), rate: +r.percent_positive || 0, d: limpio((it.basic_info || {}).short_description) }; };
-  const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], fechaDe = s => { const f = new Date(s * 1000); return `${f.getDate()} ${MES[f.getMonth()]} ${f.getFullYear()}`; };
+  const deItem = (id, it) => { const b = it.best_purchase_option || {}, r = (it.reviews || {}).summary_filtered || {}; return { id, t: limpio(it.name), off: +b.discount_pct || 0, p: it.is_free ? tx('Gratis') : limpio(b.formatted_final_price), p0: b.discount_pct ? limpio(b.formatted_original_price) : '', date: '', linux: !!((it.platforms || {}).steamos_linux || (it.platforms || {}).steamos_native), rate: +r.percent_positive || 0, d: limpio((it.basic_info || {}).short_description) }; };
+  const fechaDe = s => new Date(s * 1000).toLocaleDateString(idioma.web, { day: 'numeric', month: 'short', year: 'numeric' });
   /* Nombres de las etiquetas de Steam en español */
-  const nombresEt = () => rato('etiquetas', async () => new Map((await json(TIENDA + 'tagdata/populartags/spanish')).map(t => [+t.tagid, limpio(t.name)])), 864e5).catch(() => new Map(GENEROS));
+  const nombresEt = () => rato('etiquetas', async () => new Map((await json(TIENDA + 'tagdata/populartags/' + idioma.id)).map(t => [+t.tagid, limpio(t.name)])), 864e5).catch(() => new Map(GENEROS.map(([k, n]) => [k, tx(n)])));
 
   async function buscar(params, n = 50){
-    const u = new URL(TIENDA + 'search/results/'); for (const [k, v] of Object.entries({ query: '', start: 0, count: Math.max(25, n), category1: 998, infinite: 1, l: 'spanish', ...params })) u.searchParams.set(k, v);
+    const u = new URL(TIENDA + 'search/results/'); for (const [k, v] of Object.entries({ query: '', start: 0, count: Math.max(25, n), category1: 998, infinite: 1, l: idioma.id, ...params })) u.searchParams.set(k, v);
     const j = await json(u.toString()), l = leerResultados(j.results_html).slice(0, n);
     l.forEach(g => { if (g.capsula) capsulas.set(g.id, g.capsula); });
     const m = await enriquecer(l.map(g => g.id)); l.forEach(g => { const it = m.get(g.id); if (it) g.d = limpio((it.basic_info || {}).short_description); });
@@ -134,10 +137,10 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
       if (!x) return null;
       const pr = x.price_overview || {}, rec = (x.recommendations || {}).total || 0;
       const g = { id, t: limpio(x.name), dev: limpio((x.developers || [])[0]), editor: limpio((x.publishers || [])[0]), d: limpio(x.short_description), tags: (x.genres || []).slice(0, 5).map(q => limpio(q.description)),
-        date: limpio((x.release_date || {}).date), proximo: !!(x.release_date || {}).coming_soon, linux: !!(x.platforms || {}).linux, gratis: !!x.is_free, off: +pr.discount_percent || 0, p: x.is_free ? 'Gratis' : limpio(pr.final_formatted), p0: pr.discount_percent ? limpio(pr.initial_formatted) : '',
+        date: limpio((x.release_date || {}).date), proximo: !!(x.release_date || {}).coming_soon, linux: !!(x.platforms || {}).linux, gratis: !!x.is_free, off: +pr.discount_percent || 0, p: x.is_free ? tx('Gratis') : limpio(pr.final_formatted), p0: pr.discount_percent ? limpio(pr.initial_formatted) : '',
         tam: espacio(x), resenas: rec, rate: 0, caps: Math.min(9, (x.screenshots || []).length), et: (x.genres || []).map(q => ETIQ[q.id]).filter(Boolean).slice(0, 2).join(',') };
       detalles.set(id, { cab: esImagen(x.header_image), caps: (x.screenshots || []).slice(0, 9).map(s => [esImagen(s.path_thumbnail), esImagen(s.path_full)]) });
-      try { const q = (await json(`${TIENDA}appreviews/${id}?json=1&language=all&purchase_type=all&num_per_page=0&l=spanish`)).query_summary || {}; if (q.total_reviews){ g.rate = Math.round(q.total_positive / q.total_reviews * 100); g.resenas = q.total_reviews; g.rateT = limpio(q.review_score_desc); } } catch { /* sin reseñas */ }
+      try { const q = (await json(`${TIENDA}appreviews/${id}?json=1&language=all&purchase_type=all&num_per_page=0&l=${idioma.id}`)).query_summary || {}; if (q.total_reviews){ g.rate = Math.round(q.total_positive / q.total_reviews * 100); g.resenas = q.total_reviews; g.rateT = limpio(q.review_score_desc); } } catch { /* sin reseñas */ }
       return g;
     });
   });
@@ -145,23 +148,23 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
   /* fechas: cuándo se añadió cada juego. Los datos de más son para la vista de lista */
   async function deseos(ids, fechas = {}){
     if (!ids.length) return [];
-    const nom = await nombresEt(), mas = (i, it) => { const r = (it.reviews || {}).summary_filtered || {}, l = it.release || {}, s = +l.steam_release_date || 0; return { ...deItem(i, it), date: l.is_coming_soon ? limpio(l.custom_release_date_message) || (s ? fechaDe(s) : 'Próximamente') : s ? fechaDe(s) : '', sale: s, res: limpio(r.review_score_label), resenas: +r.review_count || 0, cent: it.is_free ? 0 : +(it.best_purchase_option || {}).final_price_in_cents || null, et: (it.tags || []).slice().sort((a, b) => (b.weight || 0) - (a.weight || 0)).map(t => nom.get(+t.tagid)).filter(Boolean).slice(0, 5), anad: +fechas[i] || 0, anadT: fechas[i] ? fechaDe(fechas[i]) : '' }; };
+    const nom = await nombresEt(), mas = (i, it) => { const r = (it.reviews || {}).summary_filtered || {}, l = it.release || {}, s = +l.steam_release_date || 0; return { ...deItem(i, it), date: l.is_coming_soon ? limpio(l.custom_release_date_message) || (s ? fechaDe(s) : tx('Próximamente')) : s ? fechaDe(s) : '', sale: s, res: limpio(r.review_score_label), resenas: +r.review_count || 0, cent: it.is_free ? 0 : +(it.best_purchase_option || {}).final_price_in_cents || null, et: (it.tags || []).slice().sort((a, b) => (b.weight || 0) - (a.weight || 0)).map(t => nom.get(+t.tagid)).filter(Boolean).slice(0, 5), anad: +fechas[i] || 0, anadT: fechas[i] ? fechaDe(fechas[i]) : '' }; };
     const m = new Map(); for (let i = 0; i < Math.min(ids.length, 500); i += 100) for (const [k, v] of await enriquecer(ids.slice(i, i + 100), { todo: true })) m.set(k, v); if (m.size) return ids.filter(i => m.has(i)).map(i => mas(i, m.get(i))).filter(g => g.t);
     const out = []; for (const i of ids.slice(0, 12)){ const g = await juego(i).catch(() => null); if (g) out.push(g); } return out;
   }
 
   /* ===== DLC y carrito ===== */
-  const consulta = async (ids, datos, pais) => ((await json('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify({ ids, context: { language: 'spanish', country_code: pais || 'US' }, data_request: datos })))).response || {}).store_items || [];
+  const consulta = async (ids, datos, pais) => ((await json('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify({ ids, context: { language: idioma.id, country_code: pais || 'US' }, data_request: datos })))).response || {}).store_items || [];
   /* Contenido descargable de un juego, del más conocido al menos: Steam no da un orden de importancia, así que se usa el número de reseñas y después el precio */
   const dlc = (id, pais) => rato(`dlc${id}${pais}`, async () => {
     const p = urgente.catch(() => {}).then(() => consultar(id)); urgente = p; const x = await p; if (!x) throw new Error('sin ficha'); const ids = [...new Set((x.dlc || []).map(String))].filter(i => /^\d{1,10}$/.test(i)).slice(0, 300), l = [];
     for (let i = 0; i < ids.length; i += 100) for (const it of await consulta(ids.slice(i, i + 100).map(a => ({ appid: +a })), { include_assets: true, include_basic_info: true, include_reviews: true, include_release: true, include_all_purchase_options: false }, pais)){
       const n = String(it.appid || it.id || ''), b = it.best_purchase_option || {}, r = it.release || {}, s = +r.steam_release_date || 0; if (!n || !it.name) continue; assets.set(n, it.assets || {});
       const gratis = !!it.is_free || !!b.is_free_to_keep || b.final_price_in_cents === '0' || b.final_price_in_cents === 0;
-      l.push({ id: n, t: limpio(it.name), d: limpio((it.basic_info || {}).short_description), gratis, venta: !gratis && !!(b.packageid || b.bundleid), p: gratis ? 'Gratis' : limpio(b.formatted_final_price), p0: !gratis && b.discount_pct ? limpio(b.formatted_original_price) : '', off: gratis ? 0 : +b.discount_pct || 0, cent: +b.final_price_in_cents || 0,
-        fecha: r.is_coming_soon ? limpio(r.custom_release_date_message) || 'Próximamente' : s ? fechaDe(s) : '', n: +((it.reviews || {}).summary_filtered || {}).review_count || 0 });
+      l.push({ id: n, t: limpio(it.name), d: limpio((it.basic_info || {}).short_description), gratis, venta: !gratis && !!(b.packageid || b.bundleid), p: gratis ? tx('Gratis') : limpio(b.formatted_final_price), p0: !gratis && b.discount_pct ? limpio(b.formatted_original_price) : '', off: gratis ? 0 : +b.discount_pct || 0, cent: +b.final_price_in_cents || 0,
+        fecha: r.is_coming_soon ? limpio(r.custom_release_date_message) || tx('Próximamente') : s ? fechaDe(s) : '', n: +((it.reviews || {}).summary_filtered || {}).review_count || 0 });
     }
-    if (ids.length && !l.length) throw new Error('sin datos'); return l.sort((a, b) => b.n - a.n || b.cent - a.cent || a.t.localeCompare(b.t, 'es'));
+    if (ids.length && !l.length) throw new Error('sin datos'); return l.sort((a, b) => b.n - a.n || b.cent - a.cent || a.t.localeCompare(b.t, idioma.web));
   }, 5 * 6e4);
   /* La forma de comprar que ofrece la tienda para un juego o un DLC. Se recuerda a qué juego corresponde cada paquete */
   const dePaquete = new Map();
@@ -189,6 +192,6 @@ function crearTienda({ dir, pedir, espera = 1700, ahora = Date.now }){
   }
   const captura = (id, n, grande) => (((detalles.get(id) || {}).caps || [])[n] || [])[grande ? 1 : 0] || null;
 
-  return { ficha, inicio, lista, texto, recomendados, juego, deseos, direcciones, captura, dlc, opcion, paquetes, marcas };
+  return { otroIdioma, ficha, inicio, lista, texto, recomendados, juego, deseos, direcciones, captura, dlc, opcion, paquetes, marcas };
 }
 module.exports = { crearTienda, reducir, leerResultados, limpio, GENEROS, LISTAS };

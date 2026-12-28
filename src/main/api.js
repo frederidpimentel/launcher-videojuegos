@@ -1,6 +1,7 @@
 'use strict';
 /* API web de Steam: biblioteca, logros y amigos. Todo lo recibido se copia en disco para abrir al instante y sin conexión.
    La clave nunca aparece en errores, registros ni en lo que se envía a la interfaz. */
+const idioma = require('./idioma'), { tx } = idioma;
 const fs = require('node:fs');
 const path = require('node:path');
 const { evaluar } = require('./trofeos');
@@ -27,6 +28,8 @@ function crearApi({ copia = null, dir, pedir, avisar = () => {}, ahora = Date.no
   let d = null; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* primera vez */ }
   const vacio = () => ({ cuenta: '', t: 0, juegos: [], logros: {}, amigos: [], amigosT: 0, perfil: null, deseos: [], deseosF: {}, familia: null, ficha: null });
   if (!d || typeof d !== 'object' || !d.logros) d = vacio();
+  /* Con otro idioma, los textos guardados se vuelven a pedir */
+  const alDia = () => { const antes = d.idi || 'spanish'; d.idi = idioma.id; if (antes === idioma.id) return false; for (const e of Object.values(d.logros)) e.t = 0; d.ficha = null; return true; }; alDia();
   let clave = '', cuenta = '', estado = { conectada: false, trabajando: false, error: '' }, turno = 0, gT = null;
 
   const guardar = () => { clearTimeout(gT); gT = null; try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(d)); fs.renameSync(file + '.tmp', file); } catch { /* disco lleno: se reintenta en el próximo cambio */ } };
@@ -42,7 +45,7 @@ function crearApi({ copia = null, dir, pedir, avisar = () => {}, ahora = Date.no
     return { ok: r.ok, j: j || {} };
   }
 
-  const perfilDe = q => q ? { estado: +q.personastate || 0, juego: limpio(q.gameextrainfo), n: limpio(q.personaname) || 'Jugador', foto: (String(q.avatarfull || q.avatarmedium || q.avatar || '').match(/([0-9a-f]{40})(_\w+)?\.jpg$/) || [])[1] || '' } : null;
+  const perfilDe = q => q ? { estado: +q.personastate || 0, juego: limpio(q.gameextrainfo), n: limpio(q.personaname) || tx('Jugador'), foto: (String(q.avatarfull || q.avatarmedium || q.avatar || '').match(/([0-9a-f]{40})(_\w+)?\.jpg$/) || [])[1] || '' } : null;
   /* Comprueba una clave antes de guardarla y devuelve el perfil de la cuenta */
   async function probar(k, id){
     const { j } = await llamar('ISteamUser/GetPlayerSummaries/v2/', { steamids: id }, k);
@@ -58,7 +61,7 @@ function crearApi({ copia = null, dir, pedir, avisar = () => {}, ahora = Date.no
   function olvidar(){ clave = ''; turno++; d = vacio(); estado = { conectada: false, trabajando: false, error: '' }; guardar(); }
 
   async function traerJuegos(){
-    const { j } = await llamar('IPlayerService/GetOwnedGames/v1/', { steamid: cuenta, include_appinfo: 1, include_played_free_games: 1, skip_unvetted_apps: false, l: 'spanish' });
+    const { j } = await llamar('IPlayerService/GetOwnedGames/v1/', { steamid: cuenta, include_appinfo: 1, include_played_free_games: 1, skip_unvetted_apps: false, l: idioma.id });
     const l = j.response && j.response.games;
     if (!Array.isArray(l)) throw new ErrorSteam('privado');           /* Steam responde vacío si la biblioteca es privada */
     return l.filter(g => g.appid && g.name).map(g => ({ id: String(g.appid), name: limpio(g.name), minutes: +g.playtime_forever || 0, last: +g.rtime_last_played > 86400 ? +g.rtime_last_played : 0 }));
@@ -99,9 +102,9 @@ function crearApi({ copia = null, dir, pedir, avisar = () => {}, ahora = Date.no
   }
   async function traerLogros(id){
     const [p, s, g, todos, mios] = await Promise.all([
-      llamar('ISteamUserStats/GetPlayerAchievements/v1/', { steamid: cuenta, appid: id, l: 'spanish' }).catch(e => { if (e.tipo === 'clave') throw new ErrorSteam('privado'); throw e; }),
-      llamar('ISteamUserStats/GetSchemaForGame/v2/', { appid: id, l: 'spanish' }).catch(e => { if (e.tipo === 'clave') return { j: {} }; throw e; }),
-      llamar('ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/', { gameid: id }).catch(() => ({ j: {} })), listaCompleta(id, 'spanish'), misConjuntos(id)
+      llamar('ISteamUserStats/GetPlayerAchievements/v1/', { steamid: cuenta, appid: id, l: idioma.id }).catch(e => { if (e.tipo === 'clave') throw new ErrorSteam('privado'); throw e; }),
+      llamar('ISteamUserStats/GetSchemaForGame/v2/', { appid: id, l: idioma.id }).catch(e => { if (e.tipo === 'clave') return { j: {} }; throw e; }),
+      llamar('ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/', { gameid: id }).catch(() => ({ j: {} })), listaCompleta(id, idioma.id), misConjuntos(id)
     ]);
     const ps = p.j.playerstats || {}, lista = Array.isArray(ps.achievements) ? ps.achievements : [];
     const sch = ((s.j.game || {}).availableGameStats || {}).achievements || [], mio = new Map(lista.map(a => [a.apiname, a]));
@@ -127,7 +130,7 @@ function crearApi({ copia = null, dir, pedir, avisar = () => {}, ahora = Date.no
     const ids = l.map(f => f.steamid).filter(i => /^\d{17}$/.test(i)), out = [];
     for (let i = 0; i < ids.length; i += 100){
       const { j } = await llamar('ISteamUser/GetPlayerSummaries/v2/', { steamids: ids.slice(i, i + 100).join(',') });
-      for (const q of (j.response || {}).players || []) out.push({ id: q.steamid, n: limpio(q.personaname) || 'Sin nombre', foto: (String(q.avatarmedium || '').match(/([0-9a-f]{40})_medium\.jpg$/) || [])[1] || '',
+      for (const q of (j.response || {}).players || []) out.push({ id: q.steamid, n: limpio(q.personaname) || tx('Sin nombre'), foto: (String(q.avatarmedium || '').match(/([0-9a-f]{40})_medium\.jpg$/) || [])[1] || '',
         s: q.gameid ? 'p' : +q.personastate > 0 ? 'on' : 'off', j: limpio(q.gameextrainfo), jid: q.gameid && /^\d{1,10}$/.test(q.gameid) ? q.gameid : '', t: +q.lastlogoff || 0 });
     }
     return out;
@@ -209,7 +212,7 @@ function crearApi({ copia = null, dir, pedir, avisar = () => {}, ahora = Date.no
   /* Foto recién cambiada desde el launcher: no hace falta esperar a la próxima sincronización */
   function ponerRetrato(h){ if (d.perfil && /^[0-9a-f]{40}$/.test(h)){ d.perfil = { ...d.perfil, foto: h }; guardarLuego(); } }
 
-  return { copiar: guardarT, conseguido, refrescar, ponerRetrato, ponerDeseo, ordenarDeseos, ponerFamilia, quitarFamilia, probar, usar, olvidar, sincronizar, amigos, guardar,
+  return { otroIdioma: () => { if (alDia()) guardarLuego(); }, copiar: guardarT, conseguido, refrescar, ponerRetrato, ponerDeseo, ordenarDeseos, ponerFamilia, quitarFamilia, probar, usar, olvidar, sincronizar, amigos, guardar,
     get conectada(){ return !!clave; },
     juegos: () => clave ? d.juegos : [], perfil: () => clave ? d.perfil : null, deseos: () => clave ? d.deseos || [] : [], deseosF: () => d.deseosF || {}, familia: () => clave && d.familia ? d.familia : null, ficha: () => clave ? d.ficha : null,
     /* Direcciones posibles de la imagen de un logro, a partir de la que Steam dio para ese logro */

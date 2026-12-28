@@ -1,11 +1,13 @@
 /* Aviso de abajo, el mismo para todo. También lo usa aviso.html, la página que se dibuja encima de un juego.
    {titulo, texto, icono (SVG propio), imagen, pila (SVG propio), barra (0 a 100, o -1), ms, luego: un segundo mensaje con la misma forma} */
 const nodoA = (t, c) => { const x = document.createElement(t); if (c) x.className = c; return x; };
+/* La frase traducida, con los botones donde caigan en ese idioma */
+const trozosA = (k, l) => { const [a, b] = tx(k).split('{0}'); return [a.trim(), ...l, (b || '').trim()].filter(x => x!==''); };
 function textoAviso(o){
   const c = nodoA('span', 'mtx'), b = nodoA('b'); b.textContent = o.titulo || ''; c.append(b); if (o.texto){ const m = nodoA('em'); m.textContent = o.texto; c.append(m); }
   if (o.barra >= 0){ const q = nodoA('i', 'mtb'), r = nodoA('i'); r.style.width = Math.min(100, o.barra) + '%'; q.append(r); c.append(q); }
   /* Lo que se puede hacer manteniendo pulsado el botón central */
-  if (o.pie){ const q = nodoA('span', 'mth'); const m = nodoA('span', 'cm'), k = nodoA('span', 'ck'), t = x => { const y = nodoA('kbd', 'an'); y.textContent = x; return y; }; m.append('Mantén', nodoA('kbd', 'gb g-home')); k.append('Pulsa', t('Shift'), '+', t('Tab')); q.append(m, k, o.pie); c.append(q); } return c;
+  if (o.pie){ const q = nodoA('span', 'mth'); const m = nodoA('span', 'cm'), k = nodoA('span', 'ck'), t = x => { const y = nodoA('kbd', 'an'); y.textContent = x; return y; }; m.append(...trozosA('Mantén {0}', [nodoA('kbd', 'gb g-home')])); k.append(...trozosA('Pulsa {0}', [t('Shift'), '+', t('Tab')])); q.append(m, k, o.pie); c.append(q); } return c;
 }
 function llenarAviso(e, o){
   e.className = 'vtoast mto' + (o.clase ? ' ' + o.clase : '') + (o.pie ? ' con' : ''); e.dataset.pad = o.marca || 'xbox'; e.dataset.casa = o.casa || 'otro'; e.dataset.control = o.control || 'mando'; e.removeAttribute('style'); e.replaceChildren(); const ico = () => { const i = nodoA('span', 'mtg'); i.innerHTML = o.icono; return i; };

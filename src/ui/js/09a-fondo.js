@@ -40,13 +40,13 @@ async function fondoNuevo(f, lienzo){ S.fondo = {...f, pal:paleta(lienzo)}; if (
 function quitarFondo(){ window.launcher.imagenPropia('0', 'fondo', null); window.launcher.fondoVideo(null); delete S.fondo; ponerFondo(); save(); }
 /* que: número (Wallpaper Engine) o 'elegir'. De un vídeo se guarda además un fotograma, para los colores y para cuando está parado */
 async function fondoVideo(que){
-  const ok = await window.launcher.fondoVideo(que).catch(() => false); if (!ok){ if (que!=='elegir') renderCover('No se pudo usar ese vídeo.'); return; }
+  const ok = await window.launcher.fondoVideo(que).catch(() => false); if (!ok){ if (que!=='elegir') renderCover(tx('No se pudo usar ese vídeo.')); return; }
   const v = document.createElement('video'), t = Date.now(); Object.assign(v, {muted:true, src:'fondo/video?v='+t});
   const c = await new Promise(fin => {
     const x = setTimeout(() => fin(null), 12000); v.onerror = () => { clearTimeout(x); fin(null); }; v.onloadeddata = () => { v.currentTime = Math.min(2, (v.duration||4)/3); };
     v.onseeked = () => { clearTimeout(x); const k = Math.min(1, 1920/v.videoWidth), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth*k); c.height = Math.round(v.videoHeight*k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); fin(c); };
   });
   v.removeAttribute('src'); v.load();
-  if (!c || !await window.launcher.imagenPropia('0', 'fondo', c.toDataURL('image/jpeg', .85)).catch(() => false)){ window.launcher.fondoVideo(null); if (S.fondo && S.fondo.t==='video'){ delete S.fondo; ponerFondo(); save(); } renderCover('Este vídeo no se puede reproducir aquí. Prueba con un MP4 (H.264) o un WebM.'); return; }
-  await fondoNuevo({t:'video', v:t}, c); renderCover('Fondo en vídeo puesto. Se detiene solo cuando juegas.');
+  if (!c || !await window.launcher.imagenPropia('0', 'fondo', c.toDataURL('image/jpeg', .85)).catch(() => false)){ window.launcher.fondoVideo(null); if (S.fondo && S.fondo.t==='video'){ delete S.fondo; ponerFondo(); save(); } renderCover(tx('Este vídeo no se puede reproducir aquí. Prueba con un MP4 (H.264) o un WebM.')); return; }
+  await fondoNuevo({t:'video', v:t}, c); renderCover(tx('Fondo en vídeo puesto. Se detiene solo cuando juegas.'));
 }

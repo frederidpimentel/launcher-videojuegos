@@ -1,6 +1,7 @@
 'use strict';
 /* Mandos conectados: nombre, batería y botón central (Xbox, PS, Home). Se leen del núcleo (/sys y /dev/input), que es lo que permite
    atender ese botón también con un juego delante. Solo lectura: el juego recibe sus pulsaciones igual que siempre. */
+const idioma = require('./idioma'), { tx } = idioma;
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
@@ -12,7 +13,7 @@ const lee = f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { ret
 /* Mapa de teclas de /sys: palabras hexadecimales de 64 bits, la más alta primero */
 function tiene(mapa, n){ const l = mapa.split(/\s+/).reverse(), w = l[Math.floor(n / 64)]; try { return !!w && (BigInt('0x' + w) >> BigInt(n % 64) & 1n) === 1n; } catch { return false; } }
 const limpio = t => t.replace(/[^\p{L}\p{N} .+-]/gu, ' ').replace(/\b(Sony|Interactive|Entertainment|Microsoft|Nintendo Co ?\.? ?Ltd\.?|Controller|Wireless|Gamepad|Computer)\b/gi, ' ').replace(/\s+/g, ' ').trim();
-const nombreDe = (v, p, n) => NOMBRES[`${v}:${p}`] || limpio(n) || 'Mando';
+const nombreDe = (v, p, n) => tx(NOMBRES[`${v}:${p}`] || '') || limpio(n) || tx('Mando');
 
 /* Batería: tres rayas por encima del 50 %, dos hasta el 11 %, una por debajo, y 0 cuando está a punto de apagarse */
 const rayas = pc => pc > 50 ? 3 : pc > 10 ? 2 : pc > 1 ? 1 : 0;

@@ -3,6 +3,7 @@
    apunte que él crea al empezar una descarga (appmanifest «actualización pendiente») y Steam descarga el juego con normalidad.
    Es lo único que el launcher escribe en las carpetas de Steam. Nunca pisa un apunte existente y, si Steam no lo acepta, lo retira.
    Para cancelar una descarga sin terminar se hace lo contrario: con Steam cerrado se borran ese apunte y lo descargado a medias. */
+const idioma = require('./idioma'), { tx } = idioma;
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -35,7 +36,7 @@ function carpetas(dirs){
     let s; try { fs.accessSync(d, fs.constants.W_OK); s = fs.statfsSync(d); } catch { return null; }
     let m = d; try { const dev = fs.statSync(d).dev; while (m !== '/' && fs.statSync(path.dirname(m)).dev === dev) m = path.dirname(m); } catch { m = '/'; }
     const casa = m === '/' || m === '/home' || (process.env.HOME || '').startsWith(m + '/');
-    return { dir: d, nombre: casa ? `Unidad local (${m})` : `${path.basename(m)} (${m})`, libre: s.bavail * s.bsize, total: s.blocks * s.bsize };
+    return { dir: d, nombre: casa ? `${tx('Unidad local')} (${m})` : `${path.basename(m)} (${m})`, libre: s.bavail * s.bsize, total: s.blocks * s.bsize };
   }).filter(Boolean).map((c, _i, l) => l.filter(x => x.nombre === c.nombre).length > 1 ? { ...c, nombre: `${c.nombre} · ${path.basename(path.dirname(c.dir))}` } : c);
 }
 /* Un juego de Windows necesita que Proton ya esté instalado: si no, Steam falla al empezar */
@@ -58,14 +59,14 @@ function protonListo(root, dirs, tool){
 const limpioD = t => t.replace(/[\r\n\\]/g, ' ').trim();
 const nombreAtajo = n => (limpioD(n).replace(/[/\0]/g, '-').replace(/^\.+/, '') || 'Juego') + '.desktop';
 function crearAtajos({ id, nombre, cmd, icono, escritorio, menu }){
-  const t = `[Desktop Entry]\nName=${limpioD(nombre)}\nComment=Jugar en Steam\nExec=${cmd.map(c => /\s/.test(c) ? `"${c}"` : c).join(' ')} steam://rungameid/${id}\nIcon=${icono || 'steam'}\nTerminal=false\nType=Application\nCategories=Game;\n`, hechos = [];
+  const t = `[Desktop Entry]\nName=${limpioD(nombre)}\nComment=${tx('Jugar en Steam')}\nExec=${cmd.map(c => /\s/.test(c) ? `"${c}"` : c).join(' ')} steam://rungameid/${id}\nIcon=${icono || 'steam'}\nTerminal=false\nType=Application\nCategories=Game;\n`, hechos = [];
   for (const d of [escritorio, menu]){ if (!d) continue; const f = path.join(d, nombreAtajo(nombre));
     try { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, t, { mode: 0o755, flag: 'wx' }); hechos.push(f); if (d === escritorio) spawn('gio', ['set', f, 'metadata::trusted', 'true'], { stdio: 'ignore' }).on('error', () => {}); } catch { /* ya existía */ } }
   return hechos;
 }
 
 const q = s => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-const apunte = (id, nombre, dir) => `"AppState"\n{\n\t"appid"\t\t"${id}"\n\t"Universe"\t\t"1"\n\t"name"\t\t"${q(nombre)}"\n\t"StateFlags"\t\t"1026"\n\t"installdir"\t\t"${q(dir)}"\n\t"LastUpdated"\t\t"0"\n\t"SizeOnDisk"\t\t"0"\n\t"buildid"\t\t"0"\n\t"AutoUpdateBehavior"\t\t"0"\n\t"AllowOtherDownloadsWhileRunning"\t\t"0"\n\t"ScheduledAutoUpdate"\t\t"0"\n}\n`;
+const apunte = (id, nombre, dir, lengua = idioma.id) => `"AppState"\n{\n\t"appid"\t\t"${id}"\n\t"Universe"\t\t"1"\n\t"name"\t\t"${q(nombre)}"\n\t"StateFlags"\t\t"1026"\n\t"installdir"\t\t"${q(dir)}"\n\t"LastUpdated"\t\t"0"\n\t"SizeOnDisk"\t\t"0"\n\t"buildid"\t\t"0"\n\t"AutoUpdateBehavior"\t\t"0"\n\t"AllowOtherDownloadsWhileRunning"\t\t"0"\n\t"ScheduledAutoUpdate"\t\t"0"\n\t"UserConfig"\n\t{\n\t\t"language"\t\t"${lengua}"\n\t}\n}\n`;
 /* Quita una carpeta solo si dentro no hay ningún archivo */
 function quitarVacia(d){
   let l; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
@@ -105,7 +106,7 @@ function crearInstalador({ lib, avisar = () => {}, anotar = () => {}, tiempos = 
     if (existe(path.join(d, 'downloading', id))) return { ok: false, error: 'steam' };      /* restos de otra descarga: que decida Steam */
     ocupado = id; parar = false; anotar(`instalar ${id}: empieza (Steam ${sistema.vivo() ? 'abierto' : 'cerrado'}${p.proton ? ', con Proton' : ''})`); const f = path.join(d, `appmanifest_${id}.acf`), b = paraInstalar(appinfo(l.root, id), p.proton), cmd = sistema.orden(l.root);
     try {
-      try { fs.writeFileSync(f, apunte(id, b.nombre || nombre, b.dir), { flag: 'wx', mode: 0o644 }); } catch { return { ok: false, error: 'disco' }; }
+      try { fs.writeFileSync(f, apunte(id, b.nombre || nombre, b.dir, b.idioma), { flag: 'wx', mode: 0o644 }); } catch { return { ok: false, error: 'disco' }; }
       const desde = tamLog(l.root), listo = () => parar || mirar(f, d, id, l.root, desde); avisar(id, 'pidiendo');
       const estaba = sistema.vivo(); let bien = estaba && await hasta(listo, T.abierto);
       if (!bien){
