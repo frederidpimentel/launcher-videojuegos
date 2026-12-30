@@ -9,7 +9,7 @@ const sizeOf = g => parseFloat(g.size.replace(',','.')) || 0;
 const PBN = {xbox:['A','B','X','Y','LB','RB','LT','RT',tx('Ver'),tx('Menú'),'L3','R3','du','dd','dl','dr'], ps:['✕','○','□','△','L1','R1','L2','R2',tx('Crear'),tx('Opc.'),'L3','R3','du','dd','dl','dr']};
 /* Copia del registro de trofeos (src/main/copia.js) */
 let COPIA = null;
-const copiaTxt = () => !COPIA ? tx('Guarda tus trofeos plateados fuera del launcher.') : COPIA.error==='falta' ? `${tx('La carpeta {0} no está disponible. La copia se actualizará cuando vuelva.', escA(COPIA.carpeta))}` : COPIA.error ? `${tx('No se pudo escribir en {0}. Elige otra carpeta.', escA(COPIA.carpeta))}` : `${tx('Se actualiza sola en {0}. Si eliges una carpeta que ya tiene una copia, se recuperan sus trofeos.', escA(COPIA.carpeta))}`;
+const copiaTxt = () => !COPIA ? tx('Guarda tus trofeos míticos fuera del launcher.') : COPIA.error==='falta' ? `${tx('La carpeta {0} no está disponible. La copia se actualizará cuando vuelva.', escA(COPIA.carpeta))}` : COPIA.error ? `${tx('No se pudo escribir en {0}. Elige otra carpeta.', escA(COPIA.carpeta))}` : `${tx('Se actualiza sola en {0}. Si eliges una carpeta que ya tiene una copia, se recuperan sus trofeos.', escA(COPIA.carpeta))}`;
 async function verCopia(que){ const antes = JSON.stringify(COPIA); COPIA = await window.launcher.copia(que).catch(() => COPIA); if (JSON.stringify(COPIA)!==antes && S.view==='settings' && S.sec==='user') renderPanel(); }
 function panelBody(k){
   if (k==='user') setTimeout(verCopia, 0, COPIA ? '' : 'ver');

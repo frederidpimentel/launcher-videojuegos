@@ -68,3 +68,17 @@ test('copia: el plateado se recupera tras perder la configuración, y una unidad
   const usb = path.join(raiz, 'usb'); dos.copia.elegir(usb); dos.api.copiar(); assert.equal(dos.copia.estado().error, 'falta'); assert.ok(!fs.existsSync(usb)); fs.mkdirSync(usb); fs.writeFileSync(path.join(usb, NOMBRE), 'roto'); dos.api.copiar(); assert.equal(dos.copia.estado().error, ''); assert.equal(dos.copia.traer()[YO]['774361'].p, p);
   assert.deepEqual(unir({ [YO]: { 1: { a: 0, m: {}, p: 0 } } }, { [YO]: { 1: { a: 5, m: {}, p: 7 } }, malo: 3 }), { [YO]: { 1: { a: 0, m: {}, p: 7 } } }); s.cerrar();
 });
+
+test('DLC devuelto después del plateado: se retira pasados dos días, vuelve al recuperarlo, y no afecta a lo que nunca se tuvo ni a lo prestado', () => {
+  const { DEVUELTO } = require('../src/main/trofeos'), l = L([1], [1, 1]), e = (ti, ok = si, fi = si) => ({ l: ok ? l : L([1], [0, 1]), c: [{ g: 1, al: si, ok, ti }], b: si, fi });
+  const a = evaluar(e(si), undefined, T); assert.equal(a.p, T); assert.deepEqual(a.v, { 1: 1 });
+  const b = evaluar(e(no), a, T + 10); assert.ok(!b.s); assert.deepEqual(b.x, { 1: T + 10 }); assert.ok(evaluar(e(null, si, no), b, T + 20).x, 'sin respuesta se mantiene la espera');
+  const c = evaluar(e(no), b, T + 10 + DEVUELTO); assert.ok(c.s); assert.equal(c.p, T, 'queda anotado'); const d = evaluar(e(si), c, T * 2); assert.ok(!d.s && !d.x); assert.equal(d.p, T);
+  /* un fallo pasajero de Steam no cuenta */
+  assert.ok(!evaluar(e(si), b, T + 20).x);
+  /* prestado por la familia; y un DLC nuevo que nunca se ha tenido */
+  assert.ok(!evaluar(e(no), a, T + 10, false).x); assert.ok(!evaluar(e(no, no), { a: T, m: {}, p: T }, T * 2).x);
+  /* devuelto antes de tener el plateado: aunque Steam conserve los logros del DLC, no sale */
+  const q = evaluar({ l: L([0], [1, 1]), c: [{ g: 1, al: si, ok: si, ti: si }], b: no, fi: si }, undefined, T), w = evaluar(e(no), q, T + 5); assert.equal(w.p, 0); assert.equal(evaluar(e(si), w, T + 9).p, T + 9);
+});
+test('copia: conserva si el plateado está retirado', () => { const { limpia } = require('../src/main/copia'), r = { a: 1, b: {}, m: { 1: 5 }, p: 7, v: { 1: 1 }, x: { 1: 8 }, s: 9 }; assert.deepEqual(limpia({ '76561198000000001': { 5: r } })['76561198000000001'][5], r); });

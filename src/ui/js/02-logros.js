@@ -18,7 +18,7 @@ const CONJ = {};  /* conjuntos de DLC de cada juego: g número, n nombre, al si 
 const BASES = {}; /* conjuntos del juego base, solo si el desarrollador hizo varios: g número, n nombre */
 const TROF = {};  /* trofeos de cada juego: a juego base entero, b un azul por conjunto si hay varios, m morados por conjunto, p plateado. Los lleva src/main/trofeos.js */
 /* Los DLC con logros, se tengan o no: todos cuentan para el 100 % */
-const dlcDe = id => CONJ[id] || [], sinTener = (id, c) => typeof c==='number' && dlcDe(id).some(x => x.g===c && !x.al);
+const dlcDe = id => CONJ[id] || [], sinTener = (id, c) => typeof c==='number' && dlcDe(id).some(x => x.g===c && (!x.al || ((TROF[id] || {}).x || {})[c]));
 /* Logros que cuentan en un juego. cj: 'base', solo los del juego base; 'b' y un número, los de ese conjunto del juego base; un número, los de ese DLC */
 function logrosDe(id, cj){ const l = LOG[id] || []; return cj===undefined ? l : l.filter(a => cj==='base' ? !a.c : typeof cj==='string' ? !a.c && 'b'+(a.s||0)===cj : a.c===cj); }
 const basesDe = id => BASES[id] || [], dividido = id => basesDe(id).length>0 || dlcDe(id).length>0;
@@ -96,9 +96,9 @@ function revelar(){
 /* La misma tecla la enseña y la vuelve a ocultar */
 function descOculta(id, i){ const a = LOG[id][i], v = REVELADOS.has(id+'/'+a.k); return `<span data-oc="${i}"${v ? ' data-ver' : ''}>${v ? `${a.d || SIN_D} ${pista(['X'],['x'],tx('Ocultar'))}` : `${tx('Logro oculto.')} ${pista(['X'],['x'],tx('Ver la descripción'))}`}</span>`; }
 const SIN_D = tx('Steam no publica la descripción de este logro.');
-/* Contadores, siempre en este orden: plateado, azul, morado y logros. null: ese no existe aquí, y los demás se juntan sin dejar hueco */
-const sumaTro = (p, a, m, l) => [[TP(40), p, '100 %'], [TC(TIERS.plat[1],40), a, tx('Juego base')], [TC(TIERS.dlc[1],40), m, 'DLC'], [MD('#fff',40), l, tx('Logros')]].filter(x => x[1]!==null).map(x => tsItem(...x)).join('');
-const filaTro = (p, a, m, l) => `<span class="tk rk">${[[TP(30), p, txp(p,'trofeo del 100 %','trofeos del 100 %')], [TC(TIERS.plat[1],30), a, txp(a,'trofeo del juego base','trofeos del juego base')], [TC(TIERS.dlc[1],30), m, txp(m,'trofeo de DLC','trofeos de DLC')], [MD('#fff',30), l, tx('logros')]].filter(x => x[1]!==null).map(([i, v, t]) => `<span class="ri" title="${t}" aria-label="${v} ${t}">${i}<b>${v}</b></span>`).join('')}</span>`;
+/* Contadores, siempre en este orden: míticos (plateado), legendarios (azul), épicos (morado) y logros. null: ese no existe aquí, y los demás se juntan sin dejar hueco */
+const sumaTro = (p, a, m, l) => [[TP(40), p, tx('Míticos')], [TC(TIERS.plat[1],40), a, tx('Legendarios')], [TC(TIERS.dlc[1],40), m, tx('Épicos')], [MD('#fff',40), l, tx('Logros')]].filter(x => x[1]!==null).map(x => tsItem(...x)).join('');
+const filaTro = (p, a, m, l) => `<span class="tk rk">${[[TP(30), p, txp(p,'trofeo mítico','trofeos míticos')], [TC(TIERS.plat[1],30), a, txp(a,'trofeo legendario','trofeos legendarios')], [TC(TIERS.dlc[1],30), m, txp(m,'trofeo épico','trofeos épicos')], [MD('#fff',30), l, tx('logros')]].filter(x => x[1]!==null).map(([i, v, t]) => `<span class="ri" title="${t}" aria-label="${v} ${t}">${i}<b>${v}</b></span>`).join('')}</span>`;
 function renderAll(){
   const el = $('tro'), reg = GAMES.filter(isPlayed);
   const [un, all] = reg.reduce((s,g) => { const [a,t] = achOf(g.id); return [s[0]+a, s[1]+t]; }, [0,0]), pct = pctOf(un, all);

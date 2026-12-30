@@ -7,7 +7,7 @@ const NOMBRE = 'trofeos-launcher.json';
 const objeto = x => !!x && typeof x === 'object' && !Array.isArray(x), fechas = o => Object.fromEntries(Object.entries(objeto(o) ? o : {}).filter(([k, v]) => /^\d+$/.test(k) && +v > 0).map(([k, v]) => [k, +v]));
 /* Solo entra lo que tiene forma de registro: {cuenta: {juego: {a, b, m, p}}} */
 function limpia(t){
-  const s = {}; for (const [c, js] of Object.entries(objeto(t) ? t : {})) if (/^\d{17}$/.test(c) && objeto(js)) for (const [id, r] of Object.entries(js)) if (/^\d{1,10}$/.test(id) && objeto(r)) (s[c] = s[c] || {})[id] = { a: +r.a > 0 ? +r.a : 0, b: fechas(r.b), m: fechas(r.m), p: +r.p > 0 ? +r.p : 0 };
+  const s = {}; for (const [c, js] of Object.entries(objeto(t) ? t : {})) if (/^\d{17}$/.test(c) && objeto(js)) for (const [id, r] of Object.entries(js)) if (/^\d{1,10}$/.test(id) && objeto(r)) (s[c] = s[c] || {})[id] = { a: +r.a > 0 ? +r.a : 0, b: fechas(r.b), m: fechas(r.m), p: +r.p > 0 ? +r.p : 0, ...Object.fromEntries(['v', 'x'].map(k => [k, fechas(r[k])]).filter(([, o]) => Object.keys(o).length)), ...(+r.s > 0 ? { s: +r.s } : {}) };
   return s;
 }
 /* Un plateado que esté en cualquiera de los dos se conserva, con su fecha más antigua. En lo demás manda el primero, que es lo último que dijo Steam */

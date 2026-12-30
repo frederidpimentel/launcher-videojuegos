@@ -1,7 +1,7 @@
 /* ===== Avisos: los del launcher y los que Steam iba a enseñar, de uno en uno y con el mismo diseño =====
    Con un juego delante se dibujan encima de él; si no, en la interfaz. */
-const colaA = []; let avisando = null;
-function avisoBajo(o){ if (colaA.length > 6){ const i = colaA.findIndex(x => !x.man); colaA.splice(Math.max(0, i), 1); } colaA.push(o); if (!avisando) siguienteAviso(); }
+const colaA = [], RESPIRO = 1200; let avisando = null;      /* RESPIRO: pausa entre una animación y el aviso siguiente, para que un trofeo no pise a otro */
+function avisoBajo(o){ if (colaA.length > 6){ const i = colaA.findIndex(x => !x.man && !x.anim), j = i<0 ? colaA.findIndex(x => !x.anim) : i; if (j>=0) colaA.splice(j, 1); }      /* un logro o un trofeo no se pierde nunca */ colaA.push(o); if (!avisando) siguienteAviso(); }
 /* Continúa un aviso con otro mensaje: en el mismo si todavía se ve o espera su turno; si no, aparte */
 async function seguirEnCola(id, o){
   const c = colaA.find(x => x.id===id && !x.luego); if (c){ c.luego = o; return; }
@@ -10,7 +10,7 @@ async function seguirEnCola(id, o){
 function quitarDeCola(id){ for (let i = colaA.length; i--;) if (colaA[i].id===id) colaA.splice(i, 1); }
 const limpioA = o => ({titulo:o.titulo, texto:o.texto || '', icono:o.icono || '', pila:o.pila || '', imagen:o.imagen || '', barra:o.barra ?? -1, clase:o.clase || '', pie:o.pie || '', marca:document.documentElement.dataset.pad || 'xbox', casa:casaPad(), control:controlPad(), ms:o.ms || Math.max(4500, String(o.texto||'').length*70), luego:o.luego ? limpioA(o.luego) : null});
 async function siguienteAviso(){
-  const o = colaA.shift(); if (!o){ avisando = null; return; } avisando = o; if (o.anim && await animarLogro(o).catch(() => false)){ siguienteAviso(); return; }
+  const o = colaA.shift(); if (!o){ avisando = null; return; } avisando = o; if (o.anim && await animarLogro(o).catch(() => false)){ if (colaA.length) await new Promise(r => setTimeout(r, RESPIRO)); siguienteAviso(); return; }
   SND.play(o.son || 'open'); const q = limpioA(o);
   if (!await window.launcher.pintarAviso(q).catch(() => false)){
     let e = $('mtoast'); if (!e){ e = document.createElement('div'); e.id = 'mtoast'; e.setAttribute('role','status'); document.body.appendChild(e); } await mostrarAviso(e, q);
@@ -41,7 +41,7 @@ function avisoSteam(d){
     case 1: return g ? null : A(tx('Descarga completada'), `${tx('{0} está listo para jugar.', j)}`, 'disco');
     case 3: return A(quien, `${tx('Está jugando a {0}', d.nombre || j)}`, 'gente', {imagen:cara});
     case 4: return A(quien, tx('Se ha conectado'), 'gente', {imagen:cara});
-    case 5: return d.hecho && !(d.de>0 && d.van<d.de) ? A(tx('Logro desbloqueado'), d.nombre || d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), son:'done', ms:6000, anim:{tipo:esRaro(((LOG[d.id] || []).find(x => x.n===d.nombre) || {}).p) ? 'raro' : 'logro', nombre:d.nombre || d.texto, imagen:d.imagen || imgLogro(d.id, d.nombre) || 'logro/0/0/1'}}) : A(d.nombre || tx('Progreso de un logro'), d.de>0 ? `${tx('{0} de {1}', d.van, d.de)}` : d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), barra:d.de>0 ? Math.round(d.van*100/d.de) : -1});
+    case 5: return d.hecho && !(d.de>0 && d.van<d.de) ? A(esRaro(((LOG[d.id] || []).find(x => x.n===d.nombre) || {}).p) ? tx('Logro raro desbloqueado') : tx('Logro común desbloqueado'), d.nombre || d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), son:'done', ms:6000, anim:{tipo:esRaro(((LOG[d.id] || []).find(x => x.n===d.nombre) || {}).p) ? 'raro' : 'logro', nombre:d.nombre || d.texto, imagen:d.imagen || imgLogro(d.id, d.nombre) || 'logro/0/0/1'}}) : A(d.nombre || tx('Progreso de un logro'), d.de>0 ? `${tx('{0} de {1}', d.van, d.de)}` : d.texto, 'campana', {icono:MD('currentColor',38), imagen:d.imagen || imgLogro(d.id, d.nombre), barra:d.de>0 ? Math.round(d.van*100/d.de) : -1});
     case 6: return A(tx('Batería del PC baja'), d.pc>=0 ? `${tx('Queda un {0} %. Conéctalo pronto.', Math.round(d.pc*(d.pc<=1 ? 100 : 1)))}` : tx('Conéctalo pronto.'), 'reloj', {son:'close', ms:7000});
     case 7: return A(tx('Actualización de Steam'), tx('Se instalará la próxima vez que Steam se reinicie.'), 'campana');
     case 8: if (d.inv && st(d.inv).status==='installed') return A(quien, `${tx('Te invita a jugar a {0}', j)}`, 'gente', {imagen:cara, ms:15000, pie:tx('para aceptar'), man:() => aceptarInvitacion(d.quien, d.invT, d.inv)}); if (d.inv) return A(quien, `${tx('Te invita a jugar a {0}, que no tienes instalado', j)}`, 'gente', {imagen:cara, ms:8000});

@@ -1,6 +1,6 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). **Beta 0.14.1**.
+Aplicación para Linux (Electron). **Beta 0.14.2**.
 
 ## Uso
 
@@ -37,7 +37,7 @@ Aplicación para Linux (Electron). **Beta 0.14.1**.
 | `src/main/ventanas.js` | Trae ventanas al frente (`wmctrl`), detecta las nuevas (`xprop`) y oculta las informativas de Steam (`xdotool`) |
 | `src/main/sesion.js` | Sesión de la tienda: lista de deseos, grupo familiar y foto de perfil |
 | `src/main/api.js` | API web de Steam: biblioteca, logros y amigos, con copia en disco |
-| `src/main/trofeos.js` | Reglas de los trofeos: azul (juego base) y morado (DLC), según Steam; plateado (todos los logros que haya, también los de DLC sin comprar), propio del launcher y permanente. Se guardan en `trofeos.json` |
+| `src/main/trofeos.js` | Reglas de los trofeos: legendario (azul, juego base) y épico (morado, DLC), según Steam; mítico (plateado: todos los logros que haya, también los de DLC sin comprar), propio del launcher. No se pierde aunque salga otro DLC; se retira si se devuelve un DLC que se tenía, y vuelve al recuperarlo. Se guardan en `trofeos.json` |
 | `src/main/copia.js` | Copia de `trofeos.json` en Documentos o en la carpeta elegida, y su recuperación |
 | `src/main/tienda.js` | Tienda de Steam: listas, precios, búsqueda, fichas e imágenes |
 | `src/main/carrito.js` | Carrito de la cuenta de Steam: leer, añadir y quitar. Nunca paga |

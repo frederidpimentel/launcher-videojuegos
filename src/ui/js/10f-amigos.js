@@ -56,10 +56,11 @@ async function irAlLauncher(f){
 function verLogrosDe(id, cj){ irAlLauncher(() => { setFilter('installed'); S.sel = id; render(); act('trophies'); if (cj && eligiendo()){ S.tset = cj; renderTro(); } if (S.tro){ $('tscr').focus({preventScroll:true}); troSet(0); } }); }
 
 /* ===== Trofeos. Los lleva src/main/trofeos.js; aquí se celebra cada uno al llegar: primero los de los DLC, después el del juego base y al final el del 100 % ===== */
+const GRADO = {dlc:tx('Trofeo épico'), juego:tx('Trofeo legendario'), total:tx('Trofeo mítico')};
 function ganado(id, tipo, cj){
   const g = GAMES.find(x => x.id===id); if (!g) return; const c = tipo==='dlc' ? cj : tipo==='juego' ? cj || 'base' : undefined, parte = tipo==='juego' && !!cj, t = achOf(id, c)[1], n = tipo==='dlc' ? nombreConj(id, cj) : parte ? `${g.title}: ${nombreConj(id, cj)}` : g.title;
   const que = {dlc:tx('Has desbloqueado todos los logros del DLC'), juego:parte ? tx('Has desbloqueado todos los logros del conjunto') : tx('Has desbloqueado todos los logros del juego base'), total:tx('Has completado el 100 % del juego')}[tipo], ico = {dlc:TC(TIERS.dlc[1],40), juego:TC(TIERS.plat[1],40), total:TP(36)}[tipo];
-  avisoBajo({titulo:que, texto:`${tx('{0} · {1} de {2} logros', n, t, t)}`, icono:ico, son:'done', ms:10000, pie:tx('para ver sus logros'), man:() => verLogrosDe(id, c), anim:{tipo, nombre:n, logros:t, ...(parte ? {titulo:que} : {})}});
+  avisoBajo({titulo:que, texto:`${GRADO[tipo]} · ${tx('{0} · {1} de {2} logros', n, t, t)}`, icono:ico, son:'done', ms:10000, pie:tx('para ver sus logros'), man:() => verLogrosDe(id, c), anim:{tipo, nombre:n, logros:t, ...(parte ? {titulo:que} : {})}});
 }
 /* antes: los trofeos que ya se conocían. Un juego que no estaba es la primera lectura, y no hay nada que celebrar, salvo que se acabe de estrenar: su último logro es de hace menos de tres horas */
 const recienU = id => Date.now()/1000-Math.max(0, ...(LOG[id] || []).map(a => a.ok ? a.u : 0)) < 10800;
@@ -68,11 +69,11 @@ function nuevosTrofeos(antes, datos){
   const hoy = t => Date.now()-t < 864e5; let i = 0; const pon = (id, tipo, texto, cj) => { avisar(id, texto, datos); setTimeout(ganado, 900+i++, id, tipo, cj); };
   for (const [id, r] of Object.entries(TROF)){
     const q = antes.get(id) || (antes.size && recienU(id) ? {a:0, m:{}, p:0} : null); if (!q || !GAMES.some(g => g.id===id)) continue;
-    for (const k of Object.keys(r.m)) if (!q.m[k] && hoy(r.m[k])) pon(id, 'dlc', `${tx('Trofeo del DLC: {0}', ((CONJ[id] || []).find(x => x.g===+k) || {}).n || 'completado')}`, +k);
-    if (basesDe(id).length){ for (const [k, t] of Object.entries(r.b || {})) if (!(q.b || {})[k] && !q.a && hoy(t)) pon(id, 'juego', `${tx('Trofeo del juego base: {0}', nombreConj(id, 'b'+k))}`, 'b'+k); }
-    else if (r.a && !q.a && hoy(r.a)) pon(id, 'juego', tx('Trofeo del juego base')); if (r.p && !q.p && hoy(r.p)) pon(id, 'total', tx('Trofeo del 100 %'));
+    for (const k of Object.keys(r.m)) if (!q.m[k] && hoy(r.m[k])) pon(id, 'dlc', `${tx('Trofeo épico: {0}', ((CONJ[id] || []).find(x => x.g===+k) || {}).n || 'DLC')}`, +k);
+    if (basesDe(id).length){ for (const [k, t] of Object.entries(r.b || {})) if (!(q.b || {})[k] && !q.a && hoy(t)) pon(id, 'juego', `${tx('Trofeo legendario: {0}', nombreConj(id, 'b'+k))}`, 'b'+k); }
+    else if (r.a && !q.a && hoy(r.a)) pon(id, 'juego', tx('Trofeo legendario')); if (r.p && !q.p && hoy(r.p)) pon(id, 'total', tx('Trofeo mítico'));
   }
   if (i && datos===S) save();
 }
 /* Steam avisa de cada logro en el momento: no hace falta esperar a la próxima sincronización */
-function marcarLogro(id, nombre){ const a = (LOG[id] || []).find(x => x.n===nombre && !x.ok); if (a){ a.ok = true; a.u = Math.floor(Date.now()/1000); } window.launcher.logro(id, nombre || '').catch(() => {}); }
+function marcarLogro(id, nombre){ const q = (LOG[id] || []).filter(x => x.n===nombre && !x.ok), a = q.length===1 && q[0]; if (a){ a.ok = true; a.u = Math.floor(Date.now()/1000); } window.launcher.logro(id, nombre || '').catch(() => {}); }
