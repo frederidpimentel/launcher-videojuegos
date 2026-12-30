@@ -22,8 +22,11 @@ test('DLC nuevo después del plateado: no quita ni el azul ni el plateado, y al 
   const r = { a: T, m: {}, p: T }, c = [{ g: 1, al: si, ok: no }], b = evaluar({ l: L([1], [0, 1]), c, b: si, fi: si }, r, T * 2); assert.deepEqual(b, r);
   assert.deepEqual(evaluar({ l: L([1], [1, 1]), c: [{ ...c[0], ok: si }], b: si, fi: si }, b, T * 3), { a: T, m: { 1: T * 3 }, p: T });
 });
-test('DLC sin comprar no impide el plateado, pero sin saber qué DLC se tienen se espera', () => {
-  const l = L([1], [0, 1]); assert.equal(evaluar({ l, c: [{ g: 1, al: no, ok: no }], b: si, fi: si }, undefined, T).p, T); assert.equal(evaluar({ l, c: [{ g: 1, al: no, ok: no }], b: null, fi: no }, undefined, T).p, 0);
+test('plateado: exige también los DLC con logros que no se tienen, y todos los logros que haya ahora', () => {
+  const c = [{ g: 1, al: no, ok: no }], a = evaluar({ l: L([1], [0, 1]), c, b: si, fi: si }, undefined, T); assert.deepEqual(a, { a: T, m: {}, p: 0 });
+  assert.equal(evaluar({ l: L([1], [1, 1]), c: [{ g: 1, al: si, ok: si }], b: si, fi: si }, a, T + 9).p, T + 9);
+  assert.deepEqual(evaluar({ l: L([1], [0]), b: si, fi: si }, undefined, T), { a: T, m: {}, p: 0 }, 'Steam conserva el azul con logros nuevos, pero el plateado no se estrena sin ellos');
+  assert.equal(evaluar({ l: L([1], [0, 1]), c, b: si, fi: si }, { a: T, m: {}, p: T }, T * 2).p, T, 'el que ya se tenía se queda');
 });
 test('recién completado: se conserva aunque Steam tarde en reflejarlo', () => {
   const r = { a: T, m: {}, p: T }, l = L([1], [0]); assert.equal(evaluar({ l, b: no, fi: si }, r, T + LAGUNA - 1).a, T); assert.equal(evaluar({ l, b: no, fi: si }, r, T + LAGUNA + 1).a, 0);
@@ -35,7 +38,7 @@ test('Steam: conjuntos, logros retirados, plateado permanente y aviso inmediato'
   s.conjuntos = { 367520: c }; const api = crearApi(op); api.usar(CLAVE, YO); await api.sincronizar(juego); let d = api.datos();
   assert.deepEqual(d.conjuntos['367520'].map(x => [x.g, x.n, x.d, x.al, x.ok]), [[7, 'Mea bCulpa', '9001', true, false]]); assert.deepEqual(d.logros['367520'].map(a => a.c || 0), [0, 0, 7, 7]);
   assert.ok(d.trofeos['367520'].a, 'Steam da por completado el juego base aunque ahora falten logros'); assert.equal(d.trofeos['367520'].p, 0);
-  c.mios[1].is_completed = true; await api.sincronizar(juego, true); d = api.datos(); assert.ok(d.trofeos['367520'].m[7]); const p = d.trofeos['367520'].p; assert.ok(p);
+  c.mios[1].is_completed = true; await api.sincronizar(juego, true); d = api.datos(); assert.ok(d.trofeos['367520'].m[7]); assert.equal(d.trofeos['367520'].p, 0, 'faltan logros'); s.todos = true; await api.sincronizar(juego, true); s.todos = false; d = api.datos(); const p = d.trofeos['367520'].p; assert.ok(p);
   /* sale otro DLC y, además, Steam dejara de dar por completo el juego base: el plateado sigue */
   c.grupos.push({ groupid: 8, localized_name: 'Otro', dlcappid: 9004, order: 3 }); c.de[3] = 8; c.mios = [{ groupid: 0, is_completed: false }, { groupid: 7, is_completed: true }, { groupid: 8, is_achievable: true }]; await api.sincronizar(juego, true); assert.equal(api.datos().trofeos['367520'].p, p); assert.equal(api.datos().conjuntos['367520'].length, 2);
   /* desconectar la cuenta borra los datos de Steam, no los trofeos; y cada cuenta tiene los suyos */

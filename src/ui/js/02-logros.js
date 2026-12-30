@@ -17,10 +17,10 @@ const LOG = {};   /* logros reales de cada juego: k clave, n nombre, d descripci
 const CONJ = {};  /* conjuntos de DLC de cada juego: g número, n nombre, al si se tiene el DLC */
 const BASES = {}; /* conjuntos del juego base, solo si el desarrollador hizo varios: g número, n nombre */
 const TROF = {};  /* trofeos de cada juego: a juego base entero, b un azul por conjunto si hay varios, m morados por conjunto, p plateado. Los lleva src/main/trofeos.js */
-/* Los DLC que se tienen. Los demás no cuentan ni se enseñan, como en Steam */
-const dlcDe = id => (CONJ[id] || []).filter(x => x.al);
+/* Los DLC con logros, se tengan o no: todos cuentan para el 100 % */
+const dlcDe = id => CONJ[id] || [], sinTener = (id, c) => typeof c==='number' && dlcDe(id).some(x => x.g===c && !x.al);
 /* Logros que cuentan en un juego. cj: 'base', solo los del juego base; 'b' y un número, los de ese conjunto del juego base; un número, los de ese DLC */
-function logrosDe(id, cj){ const l = LOG[id] || [], c = CONJ[id]; if (!c && cj===undefined) return l; const mios = new Set(dlcDe(id).map(x => x.g)); return l.filter(a => cj===undefined ? !a.c || mios.has(a.c) : cj==='base' ? !a.c : typeof cj==='string' ? !a.c && 'b'+(a.s||0)===cj : a.c===cj); }
+function logrosDe(id, cj){ const l = LOG[id] || []; return cj===undefined ? l : l.filter(a => cj==='base' ? !a.c : typeof cj==='string' ? !a.c && 'b'+(a.s||0)===cj : a.c===cj); }
 const basesDe = id => BASES[id] || [], dividido = id => basesDe(id).length>0 || dlcDe(id).length>0;
 const nombreConj = (id, c) => c==='base' ? tx('Juego base') : typeof c==='string' ? (basesDe(id).find(x => 'b'+x.g===c) || {}).n || tx('Juego base') : ((CONJ[id] || []).find(x => x.g===c) || {}).n || 'DLC';
 /* [desbloqueados, total] */

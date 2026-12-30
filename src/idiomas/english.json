@@ -1195,5 +1195,6 @@
 "{0} sigue abierto.": "{0} is still open.",
 "{0} de {1} ({2} %)": "{0} of {1} ({2}%)",
 "{0}: es tu turno": "{0}: it's your turn",
-"Los textos del launcher todavía no están en este idioma y se verán en inglés. Steam y tus juegos sí cambiarán.": "The launcher's text isn't available in this language yet and will appear in English. Steam and your games will change."
+"Los textos del launcher todavía no están en este idioma y se verán en inglés. Steam y tus juegos sí cambiarán.": "The launcher's text isn't available in this language yet and will appear in English. Steam and your games will change.",
+"{0} logro desbloqueado|{0} logros desbloqueados": "{0} achievement unlocked|{0} achievements unlocked"
 }
