@@ -1,13 +1,24 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). **Beta 0.14.3**.
+Aplicación para Linux (Electron). **Beta 0.14.4**.
 
-## Uso
+## Instalación
+
+Las versiones están en [Releases](https://github.com/frederidpimentel/launcher-videojuegos/releases/latest). Solo para PC de 64 bits (x86-64) con Linux y Steam instalado, sea el del sistema, Flatpak o Snap.
+
+- **AppImage** (`launcher-videojuegos-x86_64.AppImage`), para cualquier distribución. Se guarda en la carpeta personal, se marca como ejecutable (Propiedades › Permisos, o `chmod +x`) y se abre. Se actualiza solo.
+- **DEB** (`launcher-videojuegos_X.Y.Z_amd64.deb`), para Ubuntu, Debian y derivadas: `sudo apt install ./launcher-videojuegos_X.Y.Z_amd64.deb`. Las versiones nuevas se descargan solas y se instalan desde Ajustes › Actualizaciones.
+
+En Ubuntu 24.04 y posteriores es preferible el DEB: el sistema no permite a los AppImage aislar sus procesos, y el launcher se abre entonces sin el aislamiento de Chromium. El informe de problemas lo indica.
+
+## Desarrollo
 
 - `npm install` y `npm start`: abre la app desde el código. En Ubuntu 24.04 o posterior puede fallar por el aislamiento de Chromium; en ese caso, instalar el paquete `.deb`.
 - `npm test`: pruebas de lectura, descargas, instalación, API y tienda.
 - `npm run nativo`: compila `nativo/ayudante.c` (necesita `gcc`, `libx11-dev`, `libxfixes-dev`, `libxi-dev` y `libxrandr-dev`).
 - `npm run deb`: compila el ayudante y genera el instalador en `dist/`.
+- `npm run base` (con Docker) y `npm run appimage`, después de `npm run deb`: generan el AppImage en `dist/`.
+- `--comprobar`: abre la app con datos vacíos, dice qué funciona en ese sistema y se cierra. Lo usan las pruebas automáticas.
 - `npm run prototipo`: genera en `dist-prototipo/` el prototipo web, con la misma interfaz y datos de ejemplo (`prototipo/demo.js`). Se actualiza en cada entrega.
 - F11 alterna la pantalla completa. F12 abre las herramientas de desarrollo (solo desde el código).
 
@@ -42,7 +53,10 @@ Aplicación para Linux (Electron). **Beta 0.14.3**.
 | `src/main/tienda.js` | Tienda de Steam: listas, precios, búsqueda, fichas e imágenes |
 | `src/main/carrito.js` | Carrito de la cuenta de Steam: leer, añadir y quitar. Nunca paga |
 | `src/main/cuadros.js` | Imágenes cuadradas de la lista de la Biblioteca (propias o de SteamGridDB) |
-| `src/main/actualizar.js` | Busca en Descargas un instalador más nuevo y lo instala con el gestor del sistema |
+| `src/main/actualizar.js` | Busca versiones nuevas en GitHub Releases, las descarga, las comprueba y las pone |
+| `src/main/formato.js` | Si es AppImage o DEB, y lo que Steam no debe recibir del AppImage |
+| `recursos/appimage/AppRun`, `nativo/arranque.c` | Arranque del AppImage: FUSE, bibliotecas de reserva y aislamiento |
+| `herramientas/base.sh`, `appimage.js`, `prueba-distro.sh` | Base antigua (Ubuntu 20.04), empaquetado y prueba en otras distribuciones |
 | `src/main/imagenes.js` | Imágenes propias recientes para usar como portada |
 | `src/main/estado.js` | Guardado de preferencias, fijados, favoritos y colecciones |
 | `src/preload.js` | Único puente entre la interfaz y el sistema |
@@ -138,7 +152,22 @@ Steam no tiene arte cuadrado. El launcher compone cada imagen con el arte apaisa
 
 ## Actualizaciones
 
-El launcher no se publica todavía en ningún servidor. Ajustes › Actualizaciones busca en Descargas un `launcher-videojuegos_X.Y.Z_amd64.deb` más nuevo, comprueba el nombre del paquete y la versión con `dpkg-deb` y, si el usuario confirma, lo instala con `pkexec apt-get install`. La contraseña la pide el sistema en su propia ventana.
+El launcher consulta la última Release de este repositorio al abrirse y cada tres horas, nunca con un juego en marcha. No envía nada. Si hay una versión nueva la descarga, comprueba que su huella SHA-256 es la que publica GitHub y deja una copia de los datos en `antes-de-actualizar/`:
+
+- AppImage: el archivo nuevo ocupa el sitio del que se está usando, con el mismo nombre, y se usa al volver a abrir.
+- DEB: se instala desde Ajustes › Actualizaciones con `pkexec apt-get install`. La contraseña la pide el sistema en su propia ventana.
+
+Las versiones se publican solas con `.github/workflows/publicar.yml` cuando llega a `main` un número nuevo.
+
+## AppImage
+
+Electron pide glibc 2.25 y lo propio se compila en Ubuntu 20.04 (glibc 2.31). Para abrirse:
+
+1. `nativo/arranque.c` prueba a montar la imagen con FUSE. Si no se puede, la extrae en una carpeta temporal, que se borra al cerrar; tarda unos segundos más.
+2. `recursos/appimage/AppRun` compara las bibliotecas del sistema con las de `reserva/` y añade solo las que falten. Hace lo mismo con `wmctrl`, `xdotool` y `xprop`.
+3. Comprueba si el sistema permite el aislamiento de Chromium y, solo si no, lo desactiva.
+
+Steam y los juegos se abren sin nada de esto en su entorno.
 
 ## PIN del perfil
 
@@ -146,11 +175,11 @@ El usuario elige cuántas cifras tiene (hasta 32). Se guarda su huella (scrypt c
 
 ## Estado
 
+Lo que falta está en `PENDIENTES.md`.
+
 Hecho: ventana, juegos instalados, biblioteca completa, grupo familiar, logros con su rareza, trofeos azules, amigos, avisos, tienda real, lista de deseos ordenable, progreso de las descargas, instalar y cancelar, imágenes y fondo propios, perfil de Steam, apagado, jugar y desinstalar a través de Steam, menú Home, chat e invitaciones, avisos del mando, colecciones, filtros y orden propios de cada biblioteca, carrito, DLC, música del menú y PIN.
 
 El trofeo azul marca los juegos completados al 100 %. El launcher no añade logros propios: al completar un juego sale un aviso con su propia animación y sonido.
-
-Pendiente: mods, publicar las versiones en un servidor, animación al cerrar un juego, nombre definitivo del botón Home, icono definitivo de la rareza, más paquetes de sonidos, trofeos morados (`IPlayerService/GetGameAchievements` incluye grupos de logros con el DLC al que pertenecen), juegos de Epic, sistema de niveles, y versión para Windows con Wallpaper Engine completo (en Linux solo se usan sus fondos de vídeo ya descargados).
 
 ## Idioma y mando de los juegos
 

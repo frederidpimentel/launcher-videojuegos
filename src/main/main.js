@@ -21,7 +21,7 @@ const { crearFondos } = require('./fondos');
 const { crearEnergia } = require('./energia');
 const { crearCarrito } = require('./carrito');
 const { crearCuadros } = require('./cuadros');
-const { crearActualizar } = require('./actualizar');
+const { crearActualizar } = require('./actualizar'), { formatoDe, alCerrar, comprobar } = require('./formato');
 const { parseVdf, dig } = require('./vdf');
 const registro = require('./registro');
 const { crearPartida, enMarcha } = require('./juego');
@@ -40,7 +40,11 @@ const ARTE = { portada: ['library_600x900.jpg', 'library_capsule.jpg'], banner: 
 const APPID = /^\d{1,10}$/;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+const comprobado = comprobar(app), formato = formatoDe({ empaquetada: app.isPackaged });
 if (!app.requestSingleInstanceLock()) app.quit();
+/* Los errores del propio launcher van al registro que se puede exportar */
+process.on('uncaughtExceptionMonitor', e => registro.anotar('error: ' + (e && e.stack || e))); process.on('unhandledRejection', e => { registro.anotar('error sin atender: ' + (e && e.stack || e)); console.error(e); });
+app.on('child-process-gone', (_, d) => registro.anotar(`proceso ${d.type}${d.name ? ' ' + d.name : ''}: ${d.reason} (${d.exitCode})`)); app.on('render-process-gone', (_, w, d) => registro.anotar(`interfaz: ${d.reason} (${d.exitCode})`));
 
 let win = null, lib = { found: false, games: [], dirs: [] }, vigias = [], ultimo = '', reloj = null, tienda = null, api = null, sesion = null, tamanos = null, fondos = null, energia = null, carrito = null, cuadros = null, paso = {}, familiaE = '';
 const medidor = crearMedidor(), instalador = crearInstalador({ lib: () => lib, avisar: (id, p) => { paso = { id, p }; revisar(); }, anotar: registro.anotar, sistema: { vivo, jugando, orden, correr: correrSteam } });
@@ -610,26 +614,45 @@ async function ponerFoto(t){
 }
 
 /* ===== Informe de problemas: se copia al portapapeles, nada se envía ===== */
-async function informe(){
+async function textoInforme(lineas){
   const ap = path.join(lib.root || '/', 'appcache'), hay = f => fs.existsSync(path.join(ap, f)); let n = 0; try { n = fs.readdirSync(path.join(ap, 'appinfo')).length; } catch { /* formato antiguo */ }
   let so = ''; try { so = (fs.readFileSync('/etc/os-release', 'utf8').match(/^PRETTY_NAME="?([^"\n]+)/m) || [])[1]; } catch { /* sin datos */ }
-  const t = [`Launcher ${app.getVersion()} · Electron ${process.versions.electron}`, `Sistema: ${so} · ${process.env.XDG_CURRENT_DESKTOP || '?'} · ${process.env.XDG_SESSION_TYPE || '?'}`,
+  return [`Launcher ${app.getVersion()} (${formato.tipo || 'sin instalar'}${process.env.LAUNCHER_SIN_AISLAR ? ', sin aislamiento' : ''}${process.env.LAUNCHER_RESERVA ? ', con bibliotecas de reserva' : ''}) · Electron ${process.versions.electron}`, `Sistema: ${so} · ${process.env.XDG_CURRENT_DESKTOP || '?'} · ${process.env.XDG_SESSION_TYPE || '?'}`,
     `Steam: ${lib.found ? /flatpak|\.var\/app/.test(lib.root) ? 'flatpak' : /snap/.test(lib.root) ? 'snap' : 'nativo' : 'no encontrado'} · bibliotecas: ${lib.dirs.length} · appinfo: ${n ? n + ' archivos' : hay('appinfo.vdf') ? 'un archivo' : 'no hay'}`,
-    `API: ${api.conectada ? 'conectada' : 'sin conectar'}${api.datos().error ? ' (' + api.datos().error + ')' : ''} · familia: ${familiaE || '-'}`, `Idioma: launcher ${idioma.id} · Steam ${configurador.steam() || '-'} · sistema ${process.env.LANG || '-'}`, `Juegos (idioma, Steam Input): ${lib.games.map(g => { const j = configurador.juego(g.id) || {}; return `${g.id} ${j.idioma || '-'} ${j.mando || '-'}`; }).join(' · ')}`, '', `Conexión con Steam: ${modo.enlace ? cliente.estado : 'desactivada'}`, '', registro.ultimas(80), await diagnostico(lib.root).catch(() => '')].join('\n').replaceAll(os.homedir(), '~');
-  clipboard.writeText(t); return true;
+    `API: ${api.conectada ? 'conectada' : 'sin conectar'}${api.datos().error ? ' (' + api.datos().error + ')' : ''} · familia: ${familiaE || '-'}`, `Idioma: launcher ${idioma.id} · Steam ${configurador.steam() || '-'} · sistema ${process.env.LANG || '-'}`, `Juegos (idioma, Steam Input): ${lib.games.map(g => { const j = configurador.juego(g.id) || {}; return `${g.id} ${j.idioma || '-'} ${j.mando || '-'}`; }).join(' · ')}`, '', `Conexión con Steam: ${modo.enlace ? cliente.estado : 'desactivada'}`, '', registro.ultimas(lineas), await diagnostico(lib.root).catch(() => '')].join('\n').replaceAll(os.homedir(), '~');
+}
+/* Copiado al portapapeles, o en un archivo de Descargas con todo el registro */
+async function informe(que){
+  if (que !== 'guardar'){ clipboard.writeText(await textoInforme(80)); return true; }
+  try {
+    const d = app.getPath('downloads'), h = new Date(), p = n => String(n).padStart(2, '0'), n = `registro-launcher-${app.getVersion()}-${h.getFullYear()}${p(h.getMonth() + 1)}${p(h.getDate())}-${p(h.getHours())}${p(h.getMinutes())}${p(h.getSeconds())}.txt`;
+    const t = await textoInforme(5000); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, n), t, { mode: 0o600 }); return { ok: true, archivo: n, carpeta: path.basename(d) };
+  } catch (e) { registro.anotar('exportar el registro: ' + e.code); return { ok: false }; }
+}
+/* Lo que se mira con «--comprobar» */
+async function probar(){
+  const { orden: o } = require('./ventanas'), si = async (...a) => await o(...a) !== null, gl = await win.webContents.executeJavaScript(`(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? 'sí' : 'no'; })()`).catch(() => '?');
+  comprobado(true, { formato: formato.tipo, aislada: !app.commandLine.hasSwitch('no-sandbox'), reserva: (process.env.LAUNCHER_RESERVA || '').split(':').filter(Boolean).map(x => path.basename(x)), xprop: await si('xprop', '-root', '_NET_SUPPORTED'), xdotool: await si('xdotool', 'getdisplaygeometry'), wmctrl: await si('wmctrl', '-h'), ayudante: await si(require('./ayudante').rutaDe(), 'aislado') ? 'aislado' : 'sin aislar', webgl: gl, steam: lib.found, interfaz: await win.webContents.executeJavaScript('document.title + " " + document.querySelectorAll("button").length') });
 }
 
+
 /* Tras actualizar se abre la versión nueva. Con un juego en marcha no: se quedaría sin su menú a mitad de partida */
-function reiniciar(){ if (partida.id || !app.isPackaged) return false; registro.anotar('se reinicia para usar la versión nueva'); app.relaunch(); app.quit(); return true; }
-/* En las pruebas no se instala nada: se apunta lo que se habría hecho */
-const prueba0 = () => app.isPackaged || !process.env.LAUNCHER_REGISTRO ? null : { instalado: () => true, orden: async (c, a) => { fs.appendFileSync(process.env.LAUNCHER_REGISTRO, `${c} ${a.join(' ')}\n`); const v = String(a[1]).match(/_(\d+\.\d+\.\d+)_/); return { ok: true, codigo: 0, t: c === 'dpkg-deb' && v ? `Package: launcher-videojuegos\nVersion: ${v[1]}\nArchitecture: amd64\n` : '' }; } };
+function reiniciar(){ if (partida.id || !app.isPackaged) return false; registro.anotar('se reinicia para usar la versión nueva'); if (formato.tipo === 'appimage') soltar(alCerrar(formato.orden)); else app.relaunch(); app.quit(); return true; }
+/* Versiones nuevas: se miran al abrir y cada pocas horas, nunca con un juego en marcha */
+let nuevas = null; const CADA = 3 * 36e5;
+function crearNuevas(){
+  const prueba = !app.isPackaged && process.env.LAUNCHER_APPIMAGE;
+  nuevas = crearActualizar({ version: () => app.getVersion(), tipo: prueba ? 'appimage' : formato.tipo, propio: prueba || formato.propio, dir: app.getPath('userData'), pedir: (u, o) => net.fetch(u, o), avisar: e => alUi('version', e), anotar: registro.anotar });
+  const mira = () => { if (!nuevas.estado().tipo) return; const libre = !partida.id && !jugando(); if (libre) nuevas.sola().catch(e => registro.anotar('actualizaciones: ' + e.message)); setTimeout(mira, libre ? CADA : 6e5); };
+  setTimeout(mira, prueba ? 1500 : 15000);
+}
 
 /* ===== Abrir al iniciar sesión (estándar XDG) ===== */
 const autoFile = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'autostart/launcher-videojuegos.desktop');
 function autoinicio(on){
   if (on === undefined) return fs.existsSync(autoFile());
   if (!on){ fs.rmSync(autoFile(), { force: true }); return false; }
-  const q = s => `"${s.replace(/(["\\`$])/g, '\\$1')}"`, cmd = q(process.execPath) + (app.isPackaged ? '' : ' ' + q(app.getAppPath()));
+  const q = s => `"${s.replace(/(["\\`$])/g, '\\$1')}"`, cmd = q(formato.orden[0]) + (app.isPackaged ? '' : ' ' + q(app.getAppPath()));
   fs.mkdirSync(path.dirname(autoFile()), { recursive: true });
   fs.writeFileSync(autoFile(), `[Desktop Entry]\nType=Application\nName=Launcher de videojuegos\nExec=${cmd}\n`);
   return true;
@@ -650,6 +673,7 @@ function crearVentana(){
   win.on('closed', () => { avisos.cerrar(); menu.cerrar(); }); win.on('close', () => { try { guardar(datos('ventana.json'), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized(), full: win.isFullScreen() })); } catch { /* no impide cerrar */ } });
   /* Con un juego en segundo plano, el mando solo mueve lo que está delante */
   win.on('focus', () => { revisar(); alVolver(); if (partida.id && partida.ventana && !sobre) menu.retener(1); }); win.on('blur', () => { sinFoco = Date.now(); if (!sobre && partida.id) menu.retener(false); });
+  let fallos = 0; win.webContents.on('console-message', d => { if (d.level === 'error' && ++fallos <= 40) registro.anotar(`interfaz: ${d.message} (${path.basename(String(d.sourceId || ''))}:${d.lineNumber})`); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('before-input-event', (e, k) => {
@@ -686,8 +710,8 @@ app.whenReady().then(() => {
   sesion = crearSesion({ ses: session.fromPartition('persist:steam'), BrowserWindow, padre: () => win, externo: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); }, base: !app.isPackaged && process.env.LAUNCHER_API || '' });
   cuadros = crearCuadros({ dir: datos('cuadros'), clave: leerSg, anotar: registro.anotar, pedir: (u, o) => net.fetch(u, { ...o, signal: AbortSignal.timeout(12000) }), encoger: b => { const i = nativeImage.createFromBuffer(b); if (i.isEmpty()) return null; const { width: w, height: h } = i.getSize(), l = Math.min(w, h); return (w === h ? i : i.crop({ x: (w - l) >> 1, y: (h - l) >> 1, width: l, height: l })).resize({ width: 192, height: 192, quality: 'best' }).toJPEG(88); } });
   canal('cuadro', (id, t) => t === undefined ? cuadros.cual(String(id)) : cuadros.poner(String(id), t)); canal('cuadroClave', cuadroClave);
-  const nuevas = crearActualizar({ carpeta: () => app.getPath('downloads'), version: () => app.getVersion(), instalado: () => app.isPackaged && process.execPath.startsWith('/opt/'), anotar: registro.anotar, ...(prueba0() || {}) });
-  canal('actualizar', (que, v) => que === 'buscar' ? nuevas.buscar() : que === 'instalar' ? nuevas.instalar(v) : que === 'reiniciar' ? reiniciar() : { ok: false });
+  crearNuevas(); if (app.isPackaged && formato.tipo === 'appimage' && !comprobado && autoinicio()) autoinicio(true);      /* si se movió el AppImage, el arranque automático lo sigue */
+  canal('actualizar', que => que === 'estado' ? nuevas.estado() : que === 'buscar' ? nuevas.sola() : que === 'instalar' ? nuevas.instalar() : que === 'reiniciar' ? reiniciar() : { ok: false });
   carrito = crearCarrito({ sesion, tienda, anotar: registro.anotar }); canal('carrito', carro); canal('dlc', dlc);
   canal('conectar', conectar); canal('desconectar', desconectar);
   canal('sincronizar', () => { sincronizar(true); return true; });
@@ -699,7 +723,7 @@ app.whenReady().then(() => {
   });
   canal('tienda', pedirTienda);
   canal('imagenes', () => imagenes.buscar([app.getPath('pictures'), app.getPath('downloads')]));
-  ipcMain.on('lista', e => { if (!deUi(e)) return; mostrar(); mandos.empezar(); alUi('mandos', { evento: 'inicio', lista: mandos.lista() }); const j = !partida.id && enMarcha(); if (j) partida.seguir(j); });
+  ipcMain.on('lista', e => { if (!deUi(e)) return; if (comprobado) return probar(); mostrar(); mandos.empezar(); alUi('mandos', { evento: 'inicio', lista: mandos.lista() }); const j = !partida.id && enMarcha(); if (j) partida.seguir(j); });
   canal('juego', conJuego); canal('volumen', v => v === undefined ? volumen.leer() : volumen.poner(v)); canal('sobre', conSobre); canal('avatar', ponerFoto); canal('seguirAviso', seguirAviso);
   canal('guia', on => on === undefined ? guia.estado() : guia.poner(!!on));
   const pin = crearPin({ archivo: datos('pin.json') }); canal('pin', (que, a, b) => que === 'hay' ? pin.hay() : que === 'probar' ? pin.probar(a) : que === 'poner' ? pin.poner(a, b) : { ok: false });

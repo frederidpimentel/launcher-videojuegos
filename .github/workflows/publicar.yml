@@ -1,0 +1,103 @@
+name: Publicar versión
+# Con cada subida a main: si el número de versión de package.json todavía no tiene Release, compila, prueba en varias distribuciones y la publica.
+# Las notas de la Release son el texto del commit (lo que va después del título).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+      nueva: ${{ steps.v.outputs.nueva }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versión no válida: $V"; exit 1; }
+          if gh release view "v$V" --json tagName >/dev/null 2>&1; then N=no; else N=si; fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"; echo "nueva=$N" >> "$GITHUB_OUTPUT"; echo "Versión $V · nueva: $N"
+
+  compilar:
+    needs: version
+    if: needs.version.outputs.nueva == 'si'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      # npm ya no descarga Electron al instalarlo: hace falta para saber qué bibliotecas pide
+      - run: test -x node_modules/electron/dist/electron || node node_modules/electron/install.js
+      - name: Ayudante y bibliotecas de reserva, en Ubuntu 20.04
+        run: npm run base
+      - run: npm test
+      - run: npx electron-builder --linux deb --x64 --publish never
+      - run: npm run appimage
+      - name: Con FUSE y con y sin aislamiento, en Ubuntu 24.04
+        run: |
+          chmod +x dist/*.AppImage; which fusermount3
+          for limite in 1 0; do
+            sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=$limite
+            xvfb-run -a -s "-screen 0 1280x720x24" timeout 150 dist/launcher-videojuegos-x86_64.AppImage --comprobar > sal 2>&1 || true
+            grep '^COMPROBAR' sal || { cat sal; exit 1; }
+            ! grep -q 'Sin FUSE' sal || { echo "no usó FUSE"; exit 1; }
+            if [ $limite = 1 ]; then grep -q '"ok":true.*"aislada":false' sal; else grep -q '"ok":true.*"aislada":true' sal; fi
+          done
+      - run: |
+          mkdir salida; mv dist/*.AppImage dist/*.deb salida/; cd salida; sha256sum * | tee SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: version
+          path: salida/
+          compression-level: 0
+          retention-days: 7
+
+  probar:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        imagen: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'debian:13', 'fedora:latest', 'archlinux:latest', 'cachyos/cachyos:latest', 'opensuse/tumbleweed:latest', 'opensuse/leap:15.6']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: version
+          path: salida
+      - run: docker run --rm --shm-size=1g -v "$PWD:/w:ro" ${{ matrix.imagen }} sh /w/herramientas/prueba-distro.sh /w/salida
+
+  publicar:
+    needs: [version, compilar, probar]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: version
+          path: salida
+      - name: Publicar la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.v }}
+        run: |
+          (cd salida && sha256sum -c SHA256SUMS)
+          git log -1 --format=%b > notas.md; [ -s notas.md ] || git log -1 --format=%s > notas.md
+          gh release create "v$V" salida/* --target "$GITHUB_SHA" --title "Beta $V" --notes-file notas.md --latest
+          gh release view "v$V" --json isDraft,assets --jq '"borrador: \(.isDraft)", (.assets[] | "\(.name) \(.size)")'

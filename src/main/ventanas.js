@@ -72,4 +72,4 @@ async function contener({ antes, seguir, vuelve, quitar = () => {}, tope = 3500,
 /* Oculta en el acto una ventana de Steam y se la cierra como con la X, que la deja en la bandeja */
 const { rutaDe } = require('./ayudante');
 const aBandeja = async id => { await ocultar(id); const r = rutaDe(); if (r) await orden(r, 'cierra', id); };
-module.exports = { agrandable, completa, aBandeja, contener, activa, minimizar, pedirCierre, lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };
+module.exports = { orden, agrandable, completa, aBandeja, contener, activa, minimizar, pedirCierre, lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };

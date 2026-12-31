@@ -62,7 +62,8 @@ function panelBody(k){
     + vrow(tx('Añadir juegos nuevos solos'),tx('Vigila la carpeta steamapps y añade lo que instales.'), vtog('autodl', cfg('autodl')))
     + vrow(tx('Restablecer ajustes'),tx('No afecta a tus juegos, fijados ni colecciones.'), vbtn('reset', S.rst ? tx('¿Seguro? Pulsa otra vez') : tx('Restablecer')))
     + vrow(tx('Informe de problemas'),tx('Copia al portapapeles lo último que anotaron el launcher, Steam y el sistema, incluido lo que pasó antes del último reinicio. No lleva claves, contraseñas ni tu número de cuenta.'), vbtn('informe',tx('Copiar')))
-    + vrow(tx('Versión'),'', `<span class="vval">${tx('Beta {0}', VERSION)}</span>`);
+    + vrow(tx('Exportar el registro'),tx('Guarda en Descargas un archivo con ese informe y todos los errores anotados.'), vbtn('registro',tx('Exportar')))
+    + vrow(tx('Versión'),'', `<span class="vval">${tx('Beta {0}', VERSION)}${formatoT()}</span>`);
 }
 /* Lista con su propio desplazamiento: se desvanece solo por el lado en el que quedan juegos */
 function vlistF(){ const l = $('vlist'); if (!l) return; l.style.setProperty('--fa', Math.min(56, l.scrollTop)+'px'); l.style.setProperty('--fb', Math.min(56, Math.max(0, l.scrollHeight-l.clientHeight-l.scrollTop))+'px'); }
@@ -125,6 +126,7 @@ function viewAct(x, el){
   if (k==='sinfondo'){ quitarFondo(); re(); return; }
   if (k==='copia'){ verCopia('elegir'); return; }
   if (k==='informe'){ window.launcher.informe().then(() => vtoast(tx('Informe copiado. Ya puedes pegarlo donde quieras.'))); return; }
+  if (k==='registro'){ window.launcher.informe('guardar').then(r => vtoast(r.ok ? tx('Guardado en {0}: {1}', escA(r.carpeta), escA(r.archivo)) : tx('No se pudo guardar el registro.'))); return; }
   if (k==='verbib'){ const id = S.sg; setFilter('library'); S.sel = id; render(); openDet(); return; }
   if (k==='cap'){ verCaptura(+v); return; }
   if (k==='reint'){ olvidarFallo(); pintarTienda(); return; }

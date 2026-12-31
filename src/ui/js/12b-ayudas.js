@@ -7,7 +7,7 @@ const AYA = {
 };
 const AYX = {
   game:tx('Ver juego'), gen:tx('Filtrar'), cart:tx('Abrir en Steam'), verbib:tx('Ver en Biblioteca'), ir:tx('Ver juego'), log:tx('Ver logros'), chat:tx('Abrir chat'), pfsteam:tx('Abrir en Steam'), wv:tx('Cambiar vista'), ws:tx('Ordenar'), wup:tx('Subir'), wdn:tx('Bajar'), wq:tx('Quitar'), fondo:tx('Cambiar'), sinfondo:tx('Quitar'),
-  informe:tx('Copiar'), copia:tx('Elegir'), cap:tx('Ampliar'), reint:tx('Reintentar'), back:tx('Volver'), conectar:tx('Conectar'), clave:tx('Obtener clave'), entrarT:tx('Iniciar sesión'), salirT:tx('Cerrar sesión'), sincro:tx('Sincronizar'), desconectar:tx('Desconectar'), who:tx('Cambiar de perfil'), avatar:tx('Cambiar foto'), intro:tx('Ver animación'), seg:tx('Elegir'), hear:tx('Escuchar'),
+  informe:tx('Copiar'), registro:tx('Exportar'), copia:tx('Elegir'), cap:tx('Ampliar'), reint:tx('Reintentar'), back:tx('Volver'), conectar:tx('Conectar'), clave:tx('Obtener clave'), entrarT:tx('Iniciar sesión'), salirT:tx('Cerrar sesión'), sincro:tx('Sincronizar'), desconectar:tx('Desconectar'), who:tx('Cambiar de perfil'), avatar:tx('Cambiar foto'), intro:tx('Ver animación'), seg:tx('Elegir'), hear:tx('Escuchar'),
   rumble:tx('Probar'), un:tx('Desinstalar'), reset:tx('Restablecer'), buy:tx('Abrir en Steam')
 };
 const deMenu = (abierto, t) => abierto ? tx('Cerrar') : t;

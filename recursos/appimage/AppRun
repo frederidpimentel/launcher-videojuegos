@@ -1,0 +1,24 @@
+#!/bin/sh
+# Arranque del AppImage. Usa siempre lo que ya tiene el sistema y, solo si falta algo, la copia de reserva que va dentro:
+#   reserva/<biblioteca>/   bibliotecas que alguna distribución no trae de serie
+#   herramientas/           wmctrl, xdotool y xprop
+AQUI=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+# Extraído (sin FUSE), la carpeta temporal del arranque no es la de los programas
+if [ -n "${LAUNCHER_TMP0+x}" ]; then if [ -n "$LAUNCHER_TMP0" ]; then TMPDIR=$LAUNCHER_TMP0; else unset TMPDIR; fi; unset LAUNCHER_TMP0; fi
+export LAUNCHER_LD0="${LD_LIBRARY_PATH-}" LAUNCHER_PATH0="$PATH"
+HAY=$(/sbin/ldconfig -p 2>/dev/null || /usr/sbin/ldconfig -p 2>/dev/null || ldconfig -p 2>/dev/null)
+HAY=$(printf '%s\n' "$HAY" | grep x86-64)
+RES=
+for d in "$AQUI"/reserva/*/; do
+  d=${d%/}; case "$HAY" in *"	${d##*/} ("*) ;; *) RES="$RES:$d" ;; esac
+done
+if [ -n "$RES" ]; then export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH}$RES"; LD_LIBRARY_PATH=${LD_LIBRARY_PATH#:}; fi
+export LAUNCHER_RESERVA="$RES"
+[ -e /usr/share/glib-2.0/schemas/gschemas.compiled ] || export GSETTINGS_SCHEMA_DIR="$AQUI/esquemas"
+export PATH="$PATH:$AQUI/herramientas"
+# Aislamiento de Chromium: necesita espacios de nombres de usuario. Ubuntu 24.04 y posteriores los limitan a los programas instalados con un
+# perfil propio (el DEB lo lleva; un AppImage no puede). Se prueba de verdad y, solo si no se puede, se abre sin él.
+AISLA=
+for a in "$@"; do [ "$a" = --no-sandbox ] && AISLA=ya; done
+if [ -z "$AISLA" ] && ! "$AQUI/resources/ayudante" aislado; then export LAUNCHER_SIN_AISLAR=1; set -- --no-sandbox "$@"; fi
+exec "$AQUI/launcher-videojuegos" "$@"

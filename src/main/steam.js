@@ -12,12 +12,19 @@ const TOOL = /^(Proton\b|Steam Linux Runtime|Steamworks Common Redistributables)
 const readVdf = f => { try { return parseVdf(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const real = p => { try { return fs.realpathSync(p); } catch { return null; } };
 
-/* Instalación nativa (.deb), Flatpak y Snap */
-function steamRoots(home = os.homedir()){
+/* Instalación nativa (la del sistema: .deb, .rpm, Arch…), Flatpak y Snap. Al quitar una quedan a veces sus carpetas: va primero la que todavía se puede abrir */
+const cual = r => /\/\.var\/app\/com\.valvesoftware\.Steam\//.test(r + '/') ? 'flatpak' : /\/snap\/steam\//.test(r) ? 'snap' : 'nativo';
+function seAbre(r, home, { env = process.env, sis = '/' } = {}){
+  const hay = f => fs.existsSync(f), en = (...p) => path.join(sis, ...p), t = cual(r);
+  if (t === 'flatpak') return hay(en('var/lib/flatpak/app/com.valvesoftware.Steam')) || hay(path.join(home, '.local/share/flatpak/app/com.valvesoftware.Steam')); if (t === 'snap') return hay(en('snap/steam')) || hay(en('var/lib/snapd/snap/steam'));
+  return [...(sis === '/' ? (env.PATH || '').split(':').filter(Boolean) : []), en('usr/bin'), en('usr/games'), en('usr/local/bin')].some(d => hay(path.join(d, 'steam')));
+}
+function steamRoots(home = os.homedir(), o){
   const c = ['.steam/steam', '.steam/root', '.local/share/Steam', '.steam/debian-installation',
     '.var/app/com.valvesoftware.Steam/.local/share/Steam', '.var/app/com.valvesoftware.Steam/data/Steam',
     'snap/steam/common/.local/share/Steam'];
-  return [...new Set(c.map(p => real(path.join(home, p))).filter(p => p && fs.existsSync(path.join(p, 'steamapps'))))];
+  return [...new Set(c.map(p => real(path.join(home, p))).filter(p => p && fs.existsSync(path.join(p, 'steamapps'))))]
+    .map(r => [r, seAbre(r, home, o)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
 
 /* Carpetas steamapps de todas las bibliotecas (varios discos) */

@@ -9,6 +9,10 @@
                                   binarias por la entrada (ver lienzo) y escribe líneas en la salida. También retiene los mandos mientras se le
                                   pida, para que lo que se pulse en el menú no llegue al juego. «carpeta» sustituye a /dev/input en las pruebas
    Si el launcher termina, aunque sea de golpe, la entrada se cierra: la ventana desaparece, los mandos se sueltan y el puntero vuelve. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <sched.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
@@ -257,7 +261,11 @@ static int abre(char **v){
   if (getpriority(PRIO_PROCESS, 0) < 0) setpriority(PRIO_PROCESS, 0, 0);
   execvp(v[0], v); return 127;
 }
+/* ¿Se pueden crear espacios de nombres de usuario que sirvan? Es lo que pide el aislamiento de Chromium. Ubuntu deja crearlos, pero sin permisos
+   dentro: por eso se prueba también a crear otro desde el primero. Como root, Chromium no se aísla */
+static int aislado(void){ return geteuid() == 0 || unshare(CLONE_NEWUSER) || unshare(CLONE_NEWPID | CLONE_NEWNET); }
 int main(int c, char **v){
+  if (c == 2 && !strcmp(v[1], "aislado")) return aislado();
   if (c > 2 && !strcmp(v[1], "abre")) return abre(v + 2);
   if (c == 3 && !strcmp(v[1], "cierra")) return cierra(v[2]);
   if ((c == 2 || c == 3) && !strcmp(v[1], "lienzo")) return lienzo(c == 3 ? v[2] : "/dev/input");
