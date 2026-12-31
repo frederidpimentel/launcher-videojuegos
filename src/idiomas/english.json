@@ -910,6 +910,7 @@
 "Se juega mejor con mando": "Best played with a controller",
 "El desarrollador recomienda usar un mando con este juego.": "The developer recommends using a controller with this game.",
 "Preparando los gráficos": "Preparing graphics",
+"Steam está descargando los sombreadores de Vulkan de este juego, para que todo esté listo desde la primera partida. Si lo omites, el juego puede dar tirones al principio.": "Steam is downloading this game's Vulkan shaders so that everything is ready from your first session. If you skip this, the game may stutter at first.",
 "Steam está procesando los sombreadores de Vulkan. Solo tarda la primera vez o tras una actualización. Si lo omites, el juego puede dar tirones al principio.": "Steam is processing Vulkan shaders. It only takes a while the first time or after an update. If you skip it, the game may stutter at first.",
 "Omitir": "Skip",
 "Steam tarda en sincronizar": "Steam is taking a while to sync",

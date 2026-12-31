@@ -17,6 +17,7 @@
 #include <X11/extensions/shape.h>
 #include <X11/extensions/XInput2.h>
 #include <X11/extensions/Xfixes.h>
+#include <X11/extensions/Xrandr.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -165,7 +166,7 @@ static void leer(Pad *p, int habla){
 
 /* ===== Lienzo: ventana sin gestor (como un menú), por eso queda encima de los juegos a pantalla completa y nunca les quita el foco =====
    Órdenes: una letra y sus enteros de 32 bits.
-     M x y ancho alto [ventana]  la coloca (sobre esa ventana, si se da; con ancho 0, toda la pantalla) · P x y ancho alto + píxeles BGRA (color ya multiplicado por alfa)
+     M x y ancho alto [ventana]  la coloca (en la pantalla de esa ventana, si se da; con ancho 0, entera) · P x y ancho alto + píxeles BGRA (color ya multiplicado por alfa)
      N color nivel(0…256) ms   funde los píxeles con ese color liso · F opacidad(0…256) ms   se desvanece hasta ahí
      O ventana 0|1  deja de verse (sin cerrarla ni quitarle el foco) o vuelve a verse
      L ventana ms  espera a que esa ventana ocupe toda la pantalla · G 2|1|0   retiene los mandos y el teclado, solo los mandos, o los suelta · K   suelta solo el teclado · Q   termina
@@ -174,6 +175,12 @@ static void leer(Pad *p, int habla){
 static char letra(Display *d, XKeyEvent *e){
   KeySym s = XkbKeycodeToKeysym(d, e->keycode, 0, 0);
   return s == XK_Left ? 'l' : s == XK_Right ? 'r' : s == XK_Up ? 'u' : s == XK_Down ? 'd' : s == XK_Return || s == XK_KP_Enter || s == XK_space ? 'a' : s == XK_Escape || s == XK_BackSpace ? 'b' : s == XK_Tab && (e->state & ShiftMask) ? 'k' : 0;
+}
+/* Pantalla en la que está ese punto. Con varias, el menú y los avisos se dibujan en la del juego */
+static void pantalla(Display *d, Window raiz, int cx, int cy, int *x, int *y, int *an, int *al){
+  int n = 0; XRRMonitorInfo *m = XRRGetMonitors(d, raiz, True, &n);
+  for (int i = 0; m && i < n; i++) if (cx >= m[i].x && cx < m[i].x + m[i].width && cy >= m[i].y && cy < m[i].y + m[i].height){ *x = m[i].x; *y = m[i].y; *an = m[i].width; *al = m[i].height; break; }
+  if (m) XRRFreeMonitors(m);
 }
 static int lienzo(const char *dir){
   Display *d = XOpenDisplay(NULL); if (!d) return 2; XSetErrorHandler(nada); int sc = DefaultScreen(d), W = DisplayWidth(d, sc), H = DisplayHeight(d, sc); Window raiz = RootWindow(d, sc), w = 0, h; XVisualInfo vi; if (!XMatchVisualInfo(d, sc, 32, TrueColor, &vi)) return 4;
@@ -212,7 +219,9 @@ static int lienzo(const char *dir){
         case 'M': {
           XWindowAttributes q; if (XGetWindowAttributes(d, raiz, &q)){ W = q.width; H = q.height; }
           int x = A[0], y = A[1], a = A[2], b = A[3], X = 0, Y = 0, WW = W, HH = H; Window sb = (uint32_t)A[4];
-          if (sb && XGetWindowAttributes(d, sb, &q) && q.width >= 800 && q.height >= 450 && XTranslateCoordinates(d, sb, raiz, 0, 0, &X, &Y, &h)){ WW = q.width; HH = q.height; } if (a <= 0){ x = X; y = Y; a = WW; b = HH; } else { x = X + (WW - a) / 2; y = Y + HH - b - A[1]; }
+          /* Si el juego no llena la pantalla, se usa la pantalla entera: el menú nunca queda dentro de una ventana pequeña */
+          if (sb && XGetWindowAttributes(d, sb, &q) && XTranslateCoordinates(d, sb, raiz, 0, 0, &X, &Y, &h)){ int px0 = 0, py0 = 0, pw = W, ph = H; pantalla(d, raiz, X + q.width / 2, Y + q.height / 2, &px0, &py0, &pw, &ph); if (q.width >= pw - 2 && q.height >= ph - 2){ WW = q.width; HH = q.height; } else { X = px0; Y = py0; WW = pw; HH = ph; } }
+          if (a <= 0){ x = X; y = Y; a = WW; b = HH; } else { x = X + (WW - a) / 2; y = Y + HH - b - A[1]; }
           if (a > 8000 || b > 8000 || b < 1) break;
           if (!w){
             XSetWindowAttributes sa; memset(&sa, 0, sizeof sa); sa.override_redirect = True; sa.event_mask = ExposureMask; sa.colormap = XCreateColormap(d, raiz, vi.visual, AllocNone); w = XCreateWindow(d, raiz, x, y, a, b, 0, 32, InputOutput, vi.visual, CWOverrideRedirect | CWColormap | CWBackPixel | CWBorderPixel | CWEventMask, &sa);

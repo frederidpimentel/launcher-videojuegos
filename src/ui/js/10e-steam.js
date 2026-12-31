@@ -150,7 +150,7 @@ function preguntaDe(v){
     case 'ShowInterstitials': return d.vr ? [tx('Hacen falta gafas de realidad virtual'), tx('Este juego solo se puede jugar con unas gafas de realidad virtual, y Steam no detecta ninguna.'), [['si:ShowInterstitials',tx('Abrir igualmente')], no]]
       : d.necesita ? [tx('Este juego necesita un mando'), tx('No detecto ninguno conectado. Conéctalo antes de abrirlo.'), [['si:ShowInterstitials',tx('Abrir igualmente')], ['nunca',tx('No volver a avisar')], no]]
       : [tx('Se juega mejor con mando'), tx('El desarrollador recomienda usar un mando con este juego.'), [['si:ShowInterstitials',tx('Abrir')], ['nunca',tx('No volver a avisar')], no]];
-    case 'ProcessingShaderCache': return [tx('Preparando los gráficos'), `${tx('Steam está procesando los sombreadores de Vulkan. Solo tarda la primera vez o tras una actualización. Si lo omites, el juego puede dar tirones al principio.')}<i class="wprog"><i style="width:${v.pc || 0}%"></i></i><b class="wpc">${v.pc || 0} %</b>`, [['esperar',tx('Seguir esperando')], ['si:skip',tx('Omitir')], no]];
+    case 'ProcessingShaderCache': return [tx('Preparando los gráficos'), `${v.det==='bajando' ? tx('Steam está descargando los sombreadores de Vulkan de este juego, para que todo esté listo desde la primera partida. Si lo omites, el juego puede dar tirones al principio.') : tx('Steam está procesando los sombreadores de Vulkan. Solo tarda la primera vez o tras una actualización. Si lo omites, el juego puede dar tirones al principio.')}<i class="wprog"><i style="width:${v.pc || 0}%"></i></i><b class="wpc">${v.pc || 0} %</b>`, [['esperar',tx('Seguir esperando')], ['si:skip',tx('Omitir')], no]];
     case 'lento': return /Cloud/.test(v.det) ? [tx('Steam tarda en sincronizar'), `${tx('Está comprobando tus partidas guardadas en la nube.{0}', redS(d.red))}`, [['esperar',tx('Seguir esperando')], ...(d.red && d.red!=='si' ? [['recon',tx('Reconectar Steam')]] : []), no]]
       : [tx('Steam está tardando'), `${tx('Todavía está preparando el juego.{0}', redS(d.red))}`, [['esperar',tx('Seguir esperando')], ...(d.red && d.red!=='si' ? [['recon',tx('Reconectar Steam')]] : []), no]];
     case 'fallo2': return [tx('No se pudo abrir'), falloDe(v.det), [['reint',tx('Reintentar')], ['cerrar',tx('Cerrar')]]];
@@ -161,7 +161,7 @@ VENTANAS.steam = () => {
   const v = vent, g = GAMES.find(x => x.id===v.id) || NULO, [t, x, l, c, f] = preguntaDe(v), eula = v.pide==='ShowEula';
   return `<div class="whd"><img src="${cabDe(v.id)}" alt=""><div><h2>${t}</h2><b>${g.title}</b></div></div><div class="wp ${eula ? 'wpl' : ''}">${x}</div><div class="wb ws ${c || ''}">${l.map(([k, q], i) => k==='rec' ? `<button class="wck" role="checkbox" aria-checked="${!!v.rec}" data-w="st:rec"><i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg></i>${q}</button>` : `<button class="btn ${i===0 && c!=='col' ? 'primary' : ''}" data-w="st:${k}" ${k===f ? 'data-foco' : ''}>${q}</button>`).join('')}</div>`;
 };
-let pregT = 0;
+let pregT = 0, omitido = '';      /* omitido: juego en el que ya se dijo que no se espera a los gráficos */
 const CONTESTA = (v, q) => { decirLanz(`${tx('Iniciando {0}…', (GAMES.find(x => x.id===v.id) || NULO).title)}`); window.launcher.responder('si', q); };
 /* Llega una pregunta. Las que el usuario ya dejó decididas se contestan solas */
 async function preguntaSteam(id, pide, det, datos){
@@ -171,6 +171,7 @@ async function preguntaSteam(id, pide, det, datos){
     datos = v.datos; (S.vistoM = S.vistoM || {})[id] = 1; save();
   }
   if (pide==='ShowLaunchOption'){ const l = d.modos || [], m = (S.modos || {})[id]; if (l.length===1 || l.some(x => x.i===m)){ CONTESTA({id}, l.length===1 ? l[0].i : m); return; } }
+  if (pide==='ProcessingShaderCache'){ if (det==='bajando') omitido = ''; else if (omitido===id){ omitido = ''; CONTESTA({id}, 'skip'); return; } }
   if (pide==='lento') datos = await window.launcher.enlace('estado').catch(() => ({})); if (abriendo!==id && pide!=='fallo2') return;
   clearTimeout(pregT); const abre = () => { if (S.cmodal && !(vent && vent.tipo==='steam')){ closeCover(); } if (boot) return; clearTimeout(pasoT); decirLanz(''); abrirVentana({tipo:'steam', id, pide, det, datos, pc:avanceS, volver:S.det ? '#det [data-dn="play"]' : '#row .tile.sel', alSalir:pide==='ProcessingShaderCache' || pide==='lento' ? () => {} : pide==='fallo2' ? null : () => responderNo(id)}); };
   if (pide==='ProcessingShaderCache') pregT = setTimeout(() => { if (abriendo===id) abre(); }, 900); else abre();
@@ -183,7 +184,7 @@ document.addEventListener('click', e => {
   if (a==='rec'){ v.rec = !v.rec; pintarVentana(); return; }
   if (a==='acep'){ const l = v.datos.licencias, n = (v.li || 0)+1; if (n<l.length){ v.li = n; pintarVentana(); $('cmodal').querySelector('.btn').focus({preventScroll:true}); return; } cerrarVentana(); window.launcher.enlace('aceptar', {id:v.id, l}).then(() => CONTESTA(v, 'ShowEula')); return; }
   cerrarVentana(); SND.play('ok');
-  if (a==='si') CONTESTA(v, x); else if (a==='modo'){ if (v.rec){ (S.modos = S.modos || {})[v.id] = +x; save(); } CONTESTA(v, x); }
+  if (a==='si'){ if (v.det==='bajando') omitido = v.id; CONTESTA(v, x); } else if (a==='modo'){ if (v.rec){ (S.modos = S.modos || {})[v.id] = +x; save(); } CONTESTA(v, x); }
   else if (a==='nunca'){ setCfg('sinmando', true); CONTESTA(v, 'ShowInterstitials'); }
   else if (a==='no') responderNo(v.id); else if (a==='steam'){ decirLanz(''); window.launcher.responder('ver'); }
   else if (a==='esperar') decirLanz(`${tx('Iniciando {0}…', (GAMES.find(y => y.id===v.id) || NULO).title)}`);

@@ -12,6 +12,8 @@ const orden = (c, a) => new Promise(r => execFile(c, a, { timeout: 5000, maxBuff
 async function diagnostico(root){
   const L = path.join(root || '/', 'logs'), o = [], sec = (t, l) => { if (l.length) o.push('', `== ${t}`, ...l); };
   for (const f of ['console_log.txt', 'console-linux.txt']) sec(`Steam: abrir juegos (${f})`, cola(path.join(L, f), /GameAction|ExecuteSteamURL|AppError|crash/i, 25));
+  /* Cuándo pide Steam los sombreadores de cada juego: al instalarlo, al abrirlo o al cerrarlo */
+  sec('Steam: sombreadores', cola(path.join(L, 'shader_log.txt'), /\bAppID \d+ exited|bucket|Queuing|download job|Starting (replay|processing)|disabled|canceled|No current/i, 45));
   sec('Steam: nube', cola(path.join(L, 'cloud_log.txt'), /fail|error|conflict|timeout|pending|offline|AppID/i, 15));
   sec('Steam: conexión', cola(path.join(L, 'connection_log.txt'), /Logged|disconnect|offline|fail|error|timeout|Connect/i, 15));
   /* Con «-b -1» se leen los del arranque anterior: lo último que pasó antes de un reinicio inesperado */

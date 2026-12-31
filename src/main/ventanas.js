@@ -45,6 +45,13 @@ const mostrar = async id => { if (await orden('xdotool', 'windowmap', id) === nu
 const cerrar = async id => { await orden('xdotool', 'windowmap', id); await correr('-i', '-c', id); };
 /* Ventana que está delante, con el mismo formato que mirarLista, o '' */
 const activa = async () => { const t = await orden('xprop', '-root', '_NET_ACTIVE_WINDOW'), m = t && t.match(/0x[0-9a-f]+/i); return m && !/^0x0+$/.test(m[0]) ? m[0] : ''; };
+/* Un juego en una ventana suelta: con marco y tamaño variable. Los diálogos, las pantallas de carga y los lanzadores de tamaño fijo se dejan como están */
+function agrandable(t){
+  const tam = q => (t.match(new RegExp(`specified ${q} size: (\\d+ by \\d+)`)) || [])[1], tipo = (t.match(/_NET_WM_WINDOW_TYPE[^=\n]*= (.*)/) || [])[1], m = (t.match(/_MOTIF_WM_HINTS[^=\n]*= (.*)/) || [])[1], h = m ? m.split(',').map(x => parseInt(x, 16)) : [];
+  if (/_NET_WM_STATE_FULLSCREEN/.test(t)) return 'ya'; if (tam('maximum') && tam('maximum') === tam('minimum')) return 'no'; if (tipo && !/_NORMAL\b/.test(tipo)) return 'no'; if (/WM_TRANSIENT_FOR[^=\n]*(#|=)/.test(t)) return 'no'; return (h[0] & 2) && !h[2] ? 'no' : 'si';
+}
+/* La pone a pantalla completa, como haría el propio escritorio: el juego se entera del tamaño nuevo. Devuelve 'si' (se ha pedido), 'ya' o 'no' */
+async function completa(id){ const t = await orden('xprop', '-id', id, '_NET_WM_STATE', 'WM_NORMAL_HINTS', '_NET_WM_WINDOW_TYPE', 'WM_TRANSIENT_FOR', '_MOTIF_WM_HINTS'); if (t === null) return 'no'; const r = agrandable(t); if (r === 'si') await correr('-i', '-r', id, '-b', 'add,fullscreen'); return r; }
 const minimizar = id => orden('xdotool', 'windowminimize', id), pedirCierre = id => correr('-i', '-c', id);
 /* Steam también atiende al botón central: abre Big Picture o pasa delante. Mientras dure seguir(), lo que saque se retira:
    Big Picture se oculta y se cierra, su ventana principal vuelve a la bandeja, y la que ya estaba abierta detrás se minimiza.
@@ -65,4 +72,4 @@ async function contener({ antes, seguir, vuelve, quitar = () => {}, tope = 3500,
 /* Oculta en el acto una ventana de Steam y se la cierra como con la X, que la deja en la bandeja */
 const { rutaDe } = require('./ayudante');
 const aBandeja = async id => { await ocultar(id); const r = rutaDe(); if (r) await orden(r, 'cierra', id); };
-module.exports = { aBandeja, contener, activa, minimizar, pedirCierre, lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };
+module.exports = { agrandable, completa, aBandeja, contener, activa, minimizar, pedirCierre, lista, propia, activar, alFrente, elegir, mirarLista, datosDe, ocultar, mostrar, cerrar };

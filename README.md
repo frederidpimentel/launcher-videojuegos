@@ -1,12 +1,12 @@
 # Launcher de videojuegos
 
-Aplicación para Linux (Electron). **Beta 0.14.2**.
+Aplicación para Linux (Electron). **Beta 0.14.3**.
 
 ## Uso
 
 - `npm install` y `npm start`: abre la app desde el código. En Ubuntu 24.04 o posterior puede fallar por el aislamiento de Chromium; en ese caso, instalar el paquete `.deb`.
 - `npm test`: pruebas de lectura, descargas, instalación, API y tienda.
-- `npm run nativo`: compila `nativo/ayudante.c` (necesita `gcc`, `libx11-dev`, `libxfixes-dev` y `libxi-dev`).
+- `npm run nativo`: compila `nativo/ayudante.c` (necesita `gcc`, `libx11-dev`, `libxfixes-dev`, `libxi-dev` y `libxrandr-dev`).
 - `npm run deb`: compila el ayudante y genera el instalador en `dist/`.
 - `npm run prototipo`: genera en `dist-prototipo/` el prototipo web, con la misma interfaz y datos de ejemplo (`prototipo/demo.js`). Se actualiza en cada entrega.
 - F11 alterna la pantalla completa. F12 abre las herramientas de desarrollo (solo desde el código).

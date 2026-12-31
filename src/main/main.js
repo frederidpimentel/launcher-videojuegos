@@ -29,7 +29,7 @@ const { crearAyudante } = require('./ayudante');
 const { crearMandos } = require('./mandos');
 const { crearVolumen } = require('./volumen');
 const { crearGuia } = require('./guia');
-const idioma = require('./idioma'), { tx } = idioma, { crearConfigurador } = require('./configurar');
+const idioma = require('./idioma'), { tx } = idioma, { crearConfigurador } = require('./configurar'), propio = require('./propio');
 const { crearPin } = require('./pin');
 const { crearCliente } = require('./cliente');
 const { crearLienzo, PARTICION } = require('./lienzo');
@@ -75,7 +75,7 @@ function juntar(){
   return l.concat([...suyos.values()].map(g => fuera(g, false)), [...fam.values()].map(g => fuera(g, true)));
 }
 const avatar = id => path.join(lib.root || '', 'config/avatarcache', id + '.png');
-function escanear(){ lib = steam.scan(); medidor.aplicar(lib); quitarAtajos(); }
+function escanear(){ lib = steam.scan(); medidor.aplicar(lib); quitarAtajos(); nuevosInstalados(); }
 function enviar(){
   if (!listo) return;
   const p = paquete(), t = JSON.stringify({ ...p, disco: null });
@@ -298,14 +298,14 @@ const partida = crearPartida({ anotar: registro.anotar, root: () => lib.root, ve
 async function avisarUi(id, estado, d = {}){
   if (estado === 'abierto') puntero(true); else if (estado === 'cerrado' || estado === 'nada'){ puntero(false); menu.retener(false); if (sobre) await quitarSobre(200); clearTimeout(menuT); menuT = setTimeout(() => menu.cerrar(), 1500); }
   if (estado === 'ventana' && d.hay){ clearTimeout(menuT); menuT = setTimeout(() => { if (partida.id) menu.preparar(''); }, 3500); }      /* listo de antemano: el menú sale en cuanto se pulsa */
-  if (!win || win.isDestroyed()) return; if (estado !== 'paso') registro.anotar(`juego ${id}: ${estado}${d.tipo ? ' ' + d.tipo : ''}`);
+  if (!win || win.isDestroyed()) return; if (estado !== 'paso' && estado !== 'avance') registro.anotar(`juego ${id}: ${estado}${d.tipo ? ' ' + d.tipo : ''}`);
   /* Si algo dejó el launcher detrás, vuelve al frente, salvo que el juego ya tenga su ventana */
   if ((estado === 'abierto' && !d.ya) || estado === 'respondida' || estado === 'pregunta') if (!win.isFocused() && !win.isMinimized()) await ventanas.propia(win.getTitle());
   if (!win.isDestroyed()) win.webContents.send('juego', { id, estado, ...d });
 }
 /* ===== Conexión con la interfaz de Steam (opcional, la activa el usuario): preguntas y avisos llegan aquí en vez de dibujarlos Steam ===== */
 const modo = { enlace: false }; let colaJ = [], idJ = '', accJ = 0;
-const cliente = crearCliente({ root: () => lib.root, cmd: () => orden(lib.root), vivo, jugando, anotar: registro.anotar, alEstado: e => alUi('enlace', { estado: e }), alEvento: deSteam });
+const cliente = crearCliente({ root: () => lib.root, cmd: () => orden(lib.root), vivo, jugando, anotar: registro.anotar, alEstado: e => { alUi('enlace', { estado: e }); if (e === 'listo' && !jugando()) alDiaJuegos(); }, alEvento: deSteam });
 const puente = { leer: () => colaJ.splice(0), seguir: (a, v) => cliente.pide('seguir', a, v), cancelar: a => cliente.pide('cancelar', a), soltar: () => cliente.pide('soltar'), avance: a => cliente.pide('avance', a), cerrarJuego: id => cliente.pide('cerrarJuego', id) };
 function deSteam(t, d){
   if (t === 'aviso') return void avisoDeSteam(d).catch(() => {});
@@ -381,11 +381,29 @@ async function enlace(que, v){
   if (que === 'desinstalar'){ if (!APPID.test(String(v))) return { ok: false }; porQuitar.add(String(v)); return { ok: await cliente.pide('desinstalar', +v) === true }; }
   return { ok: false };
 }
+/* Steam baja los sombreadores de cada juego aparte y, si se abre antes de que acabe, lo abre sin ellos: la preparación salía la segunda vez en
+   lugar de la primera. Aquí se espera a que los tenga; al abrirlo, Steam los procesa. Se puede omitir. Devuelve false si se prefiere no abrir el juego */
+let previa = null;
+async function graficosAntes(id){
+  const q = previa = { id, fin: '' }, mira = () => cliente.pide('graficos', +id), t0 = Date.now(), nuevo = !lib.dirs.some(d => fs.existsSync(path.join(d, 'shadercache', id)));
+  try {
+    let g = await mira(); if (!g || !g.on) return true;
+    /* Recién instalado, Steam tarda unos segundos en pedirlos */
+    while (nuevo && g && !g.falta && !q.fin && Date.now() - t0 < 4000){ await pausa(400); g = await mira(); }
+    if (g && g.falta && !q.fin){
+      registro.anotar(`juego ${id}: se esperan sus sombreadores (${Math.round(g.total / 1e6)} MB)`); await cliente.pide('bajar', +id); await avisarUi(id, 'pregunta', { tipo: 'ProcessingShaderCache', det: 'bajando', datos: {} });
+      let ult = -1, t = Date.now(); while (previa === q && !q.fin && g && g.falta){ if (g.hecho !== ult){ ult = g.hecho; t = Date.now(); } else if (Date.now() - t > 9e4){ registro.anotar(`juego ${id}: los sombreadores no avanzan; se abre sin ellos`); break; } if (g.total) await avisarUi(id, 'avance', { tipo: 'Shader', pc: Math.min(100, Math.floor(g.hecho * 100 / g.total)) }); await pausa(500); g = await mira(); }
+      if (previa !== q) return false; await avisarUi(id, 'respondida');
+    }
+    return q.fin !== 'no';
+  } finally { if (previa === q) previa = null; }
+}
 async function jugar(id, url){
-  alDiaJuegos();
+  await alDiaJuegos([id], !modo.enlace);
   if (modo.enlace){
     const r = await Promise.race([cliente.asegurar(), new Promise(q => setTimeout(q, 60000, { ok: false, error: 'tarda' }))]);
     if (r.ok && await cliente.dentro(+id, 45000)){
+      await alDiaJuegos([id]); if (!await graficosAntes(id)) return true;
       const n = await cliente.pide('limpiar', +id); if (n) registro.anotar(`juego ${id}: había ${n} intento${n > 1 ? 's' : ''} sin terminar en Steam; se cancela`);
       colaJ = []; idJ = id; accJ = 0; partida.seguir(id, puente); await partida.preparada(); if (await cliente.pide('jugar', +id) === true) return true; partida.parar();
     }
@@ -473,22 +491,45 @@ const configurador = crearConfigurador({ lib: () => lib, archivoLocal, copias: p
 const archivoIdi = () => datos('idioma.json');
 /* Al arrancar: el que se eligió o, la primera vez, el de Steam o el del sistema */
 function leerIdioma(){ const g = leer(archivoIdi()); idioma.poner(g && idioma.existe(g.id) ? g.id : idioma.inicial(configurador.steam())); }
-/* Los juegos nuevos se abren ya con lo elegido. Solo cuando Steam está cerrado; si está abierto, vale lo que ya hubiera */
-function alDiaJuegos(){
-  const g = leer(archivoIdi()); if (!g || !lib.root || (!g.juegos && !g.mando) || vivo()) return; const juegos = {};
-  for (const { id } of lib.games){ const j = configurador.juego(id), o = {}; if (!j) continue; if (g.juegos && !j.idioma) o.idioma = configurador.mejorDe(id, idioma.id); if (g.mando && j.mando === '1' && !(g.propios || {})[id]) o.mando = '2'; if (Object.keys(o).length) juegos[id] = o; }
-  if (Object.keys(juegos).length) configurador.aplicar({ juegos });
+const anotaIdi = o => { try { guardar(archivoIdi(), JSON.stringify({ ...leer(archivoIdi()), ...o })); } catch { /* se volverá a preguntar */ } };
+const suyoPropio = (id, v) => { try { const r = propio.poner(id, v, { root: lib.root, dirs: lib.dirs, copias: path.join(app.getPath('userData'), 'copias-steam') }); if (r === 'puesto') registro.anotar(`juego ${id}: idioma ${v} puesto en su propio archivo`); } catch (e) { registro.anotar(`juego ${id}: su archivo de idioma no se pudo cambiar (${e.code || e.message})`); } };
+/* Cada juego nuevo recibe una vez el idioma y el mando elegidos, se haya instalado desde donde se haya instalado y esté Steam abierto o cerrado.
+   hechos: { id: idioma } que ya se le puso, y suyos, los que lo tienen en su propio archivo; desde entonces manda lo que elija el usuario. reiniciar: con Steam abierto y sin conexión, se permite cerrarlo un momento */
+const puestos = new Set(); let colaI = Promise.resolve(), instA = null;
+function alDiaJuegos(ids, reiniciar = false){ return colaI = colaI.then(() => alDia(ids, reiniciar)).catch(e => registro.anotar('idioma de los juegos: ' + e.message)); }
+async function alDia(ids = lib.games.filter(g => g.installed).map(g => g.id), reiniciar){
+  const g = leer(archivoIdi()); if (!g || !lib.root || (!g.juegos && !g.mando)) return; let hechos = g.hechos;
+  /* Primera vez con esta versión: lo que ya está puesto se respeta. El inglés no: es lo que Steam deja cuando nadie elige */
+  if (!hechos){ hechos = {}; for (const { id } of lib.games){ const j = configurador.juego(id); if (j && j.idioma && !propio.PROPIOS[id] && (j.idioma !== 'english' || idioma.id === 'english')) hechos[id] = j.idioma; } anotaIdi({ hechos }); }
+  const falta = {}; for (const id of ids){
+    if (puestos.has(id)) continue; const j = configurador.juego(id), o = {}; if (!j) continue; if (g.juegos && (!hechos[id] || !j.idioma)){ o.quiere = configurador.mejorDe(id, idioma.id); if (j.idioma !== o.quiere) o.idioma = o.quiere; } if (g.mando && j.mando === '1' && !(g.propios || {})[id]) o.mando = '2'; if (Object.keys(o).length) falta[id] = o; else puestos.add(id);
+  }
+  const cambia = Object.fromEntries(Object.entries(falta).filter(([, o]) => o.idioma || o.mando)), mal = new Set();
+  if (Object.keys(cambia).length){
+    if (!vivo()){ if (configurador.aplicar({ juegos: cambia }).fallos) Object.keys(cambia).forEach(x => mal.add(x)); }
+    else if (cliente.listo){ for (const [id, o] of Object.entries(cambia)){ const ok = await cliente.pide('ponerJuego', +id, { idioma: o.idioma || '', mando: o.mando || '' }) === true; registro.anotar(`juego ${id}: ${[o.idioma, o.mando && 'Steam Input'].filter(Boolean).join(' y ')}: ${ok ? 'puesto con Steam abierto' : 'Steam no lo confirma'}`); if (!ok) mal.add(id); } }
+    else if (reiniciar && !jugando() && !lib.games.some(x => !x.installed)){ if (!(await configurador.poner({ juegos: cambia })).ok) Object.keys(cambia).forEach(x => mal.add(x)); }
+    else Object.keys(cambia).forEach(x => mal.add(x));
+  }
+  const n = {}, suyos = {}; for (const [id, o] of Object.entries(falta)){ if (o.quiere && propio.PROPIOS[id] && !(g.suyos || {})[id]){ suyoPropio(id, o.quiere); suyos[id] = 1; } if (mal.has(id)) continue; puestos.add(id); if (o.quiere) n[id] = o.quiere; }
+  if (Object.keys(n).length || Object.keys(suyos).length) anotaIdi({ hechos: { ...(leer(archivoIdi()) || {}).hechos, ...n }, suyos: { ...g.suyos, ...suyos } });
+}
+/* Al terminar una instalación, o al desaparecer un juego */
+function nuevosInstalados(){
+  const l = lib.games.filter(g => g.installed).map(g => g.id), a = instA; instA = new Set(l); if (!a || !listo) return; const h = (leer(archivoIdi()) || {}).hechos;
+  const fuera = [...a].filter(id => !instA.has(id) && !lib.games.some(g => g.id === id)); if (fuera.length && h){ const q = { ...h }, s = { ...(leer(archivoIdi()) || {}).suyos }; for (const id of fuera){ delete q[id]; delete s[id]; puestos.delete(id); } anotaIdi({ hechos: q, suyos: s }); }
+  const n = l.filter(id => !a.has(id)); if (n.length && !jugando()) alDiaJuegos(n);
 }
 async function conIdioma(que, v){
-  const g = leer(archivoIdi()) || {}, anota = o => { try { guardar(archivoIdi(), JSON.stringify({ ...leer(archivoIdi()), ...o })); } catch { /* se volverá a preguntar */ } };
+  const g = leer(archivoIdi()) || {}, anota = anotaIdi;
   if (que === 'estado') return { id: idioma.id, lista: idioma.LISTA.map(({ id, nombre }) => [id, nombre, idioma.traducido(id)]), steam: configurador.steam(), elegido: !!g.id, mando: !!g.mando };
   if (que === 'recargar'){ win.webContents.reload(); return true; }
   if (que === 'juego') return APPID.test(String(v)) ? configurador.juego(String(v)) : null;
-  if (que === 'ponerJuego'){ const id = String(v && v.id), o = {}; if (!APPID.test(id)) return { ok: false, error: 'datos' }; if (idioma.existe(v.idioma)) o.idioma = v.idioma; if (/^[012]$/.test(v.mando || '')) o.mando = v.mando; const r = await configurador.poner({ juegos: { [id]: o } }); if (r.ok && o.mando) anota({ propios: { ...g.propios, [id]: o.mando } }); return r; }
+  if (que === 'ponerJuego'){ const id = String(v && v.id), o = {}; if (!APPID.test(id)) return { ok: false, error: 'datos' }; if (idioma.existe(v.idioma)) o.idioma = v.idioma; if (/^[012]$/.test(v.mando || '')) o.mando = v.mando; const r = await configurador.poner({ juegos: { [id]: o } }); if (!r.ok) return r; if (o.idioma) suyoPropio(id, o.idioma); puestos.add(id); anota({ ...(o.mando ? { propios: { ...g.propios, [id]: o.mando } } : {}), ...(o.idioma ? { hechos: { ...g.hechos, [id]: o.idioma } } : {}) }); return r; }
   if (que !== 'poner' || !v || !idioma.existe(v.id)) return { ok: false, error: 'datos' };
   /* Primero Steam y los juegos: si no se puede, el launcher tampoco cambia */
-  let r = { ok: true, juegos: 0 }; if (v.steam && lib.root) r = await configurador.poner({ idioma: v.id, mando: !!v.mando }); if (!r.ok) return r;
-  anota({ id: v.id, ...(v.steam ? { juegos: true } : {}), ...(v.mando === undefined ? {} : { mando: !!v.mando }) }); const otro = v.id !== idioma.id; idioma.poner(v.id);
+  let r = { ok: true, juegos: 0 }; if (v.steam && lib.root) r = await configurador.poner({ idioma: v.id, mando: !!v.mando }); if (!r.ok) return r; const hechos = {}; if (v.steam && lib.root) for (const x of lib.games) if (x.installed){ const m = configurador.mejorDe(x.id, v.id); suyoPropio(x.id, m); hechos[x.id] = m; } puestos.clear();
+  anota({ id: v.id, ...(v.steam ? { hechos: { ...g.hechos, ...hechos } } : {}), ...(v.steam ? { juegos: true } : {}), ...(v.mando === undefined ? {} : { mando: !!v.mando }) }); const otro = v.id !== idioma.id; idioma.poner(v.id);
   if (otro){ api.otroIdioma(); tienda.otroIdioma(); avisos.cerrar(); menu.cerrar(); cliente.pide('idioma', v.id); if (api.conectada) setTimeout(() => sincronizar(false), 1500); } revisar(); return { ...r, otro };
 }
 /* Antes de apagar se cierran el juego y Steam, para que las partidas guardadas lleguen a la nube y nada quede a medias */
@@ -499,6 +540,7 @@ async function apagar(){
 }
 /* Respuesta del usuario cuando Steam espera algo: ver su ventana o no seguir */
 async function responder(que, v){
+  if (previa && !previa.fin && que !== 'ver'){ previa.fin = que === 'si' ? 'omitir' : 'no'; return true; }
   if (que === 'si') return partida.contestar(String(v).slice(0, 60));
   /* Si no se puede cancelar desde aquí, se enseña Steam para hacerlo allí: dejarlo a medias impediría abrir el juego después */
   if (que === 'no') return await partida.descartar() || (alSteam('steam://open/main'), 'steam');
@@ -651,7 +693,7 @@ app.whenReady().then(() => {
   canal('sincronizar', () => { sincronizar(true); return true; });
   canal('amigos', () => { api.amigos(); return true; });
   canal('inicio', async () => {
-    escanear(); vigilar(); reconectar(); listo = true; alDiaJuegos(); if (memo().enlace && !modo.enlace) enlace('on').catch(() => {});      /* antes incluso de entrar en el perfil */
+    escanear(); vigilar(); reconectar(); listo = true; await alDiaJuegos(); if (memo().enlace && !modo.enlace) enlace('on').catch(() => {});      /* antes incluso de entrar en el perfil */
     const p = paquete(); ultimo = JSON.stringify({ ...p, disco: null }); if (lib.games.some(g => !g.installed)) reloj = setTimeout(revisar, 4000);
     return { ...p, idioma: await conIdioma('estado'), estado: leer(archivoEstado()), autoinicio: autoinicio() };
   });

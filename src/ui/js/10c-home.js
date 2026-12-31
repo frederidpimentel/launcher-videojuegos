@@ -50,14 +50,14 @@ function espejar(){
 }
 const puedeHome = () => !(boot || pinMv || padTest || S.home);
 function abrirHome({foto = '', sobre = false} = {}){
-  if (!puedeHome()){ if (sobre) window.launcher.sobre('cierra'); return; } const gj = GAMES.find(x => x.id===enJuego); if (S.cmodal){ if (vent && vent.tipo==='lanzar') return; closeCover(); } homeS = sobre; if (hayMenu()) cerrarMenus();
+  if (!puedeHome()){ if (sobre) window.launcher.sobre('cierra'); return; } const gj = GAMES.find(x => x.id===enJuego); if (S.cmodal){ if (vent && vent.tipo==='lanzar') return; closeCover(); } homeS = sobre; document.documentElement.classList.toggle('tapado', sobre); if (hayMenu()) cerrarMenus();
   homeA = document.activeElement; homeP = ''; S.home = true; const e = document.createElement('div'); e.id = 'home'; e.className = 'home' + (foto || sobre ? ' foto' : ''); e.setAttribute('role','dialog'); e.setAttribute('aria-label',tx('Menú Home'));
   e.innerHTML = `${foto ? `<img class="hmf" src="${foto}" alt="">` : ''}<div class="hms"></div>${gj ? `<div class="hmn1"><img src="arte/${gj.id}/logo" alt=""><b>${escA(gj.title)}</b></div>` : ''}<span class="clock hmh">${$('clock').textContent}</span><div class="hmc"></div><div class="hmp" hidden></div><div class="hmb"></div><div class="hmy"></div>`;
   { const l = e.querySelector('.hmn1 img'); if (l) l.onerror = () => { l.hidden = true; }; }
   document.body.appendChild(e); $('app').inert = true; pintarHome(enJuego ? 'volver' : 'menu'); SND.play('open'); sndChg = performance.now();
   if (!reduce() && !sobre){ const A = (x, y, d) => x && x.animate([{opacity:0, translate:`0 ${y}px`},{opacity:1, translate:'0 0'}], {duration:340, delay:d, easing:'cubic-bezier(.22,.8,.3,1)', fill:'backwards'}); A(e.querySelector('.hmb'), 40, 0); [...e.querySelectorAll('.hmt')].forEach((x,i) => A(x, 46, 50+i*45)); A(e.querySelector('.hmn1'), -26, 40); e.querySelector('.hms').animate([{opacity:0},{opacity:1}], {duration:240}); }
 }
-function quitarHome(){ const e = $('home'); if (!e) return; S.home = homeS = false; homeP = ''; soltarTeclas(); $('app').inert = false; e.remove(); if (homeA && homeA.isConnected && homeA!==document.body) homeA.focus({preventScroll:true}); else if (!lanz) enfocarInicio(); homeA = null; bootPadHeld = true; }
+function quitarHome(){ const e = $('home'); if (!e) return; S.home = homeS = false; document.documentElement.classList.remove('tapado'); homeP = ''; soltarTeclas(); $('app').inert = false; e.remove(); if (homeA && homeA.isConnected && homeA!==document.body) homeA.focus({preventScroll:true}); else if (!lanz) enfocarInicio(); homeA = null; bootPadHeld = true; }
 /* Cerrar el menú: si se abrió con el juego delante, se vuelve a él */
 function cerrarHome(){
   const e = $('home'); if (!e) return; SND.play('close'); sndChg = performance.now(); if (homeS){ quitarHome(); window.launcher.sobre('cierra'); return; } if (enJuego && lanz){ volverAlJuego(); return; }

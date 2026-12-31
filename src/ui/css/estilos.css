@@ -803,6 +803,8 @@ html.navf .cur{z-index:65!important}
 .wsug .dchip:is(:focus,.hv){background:#fff!important;color:#0a1020!important;outline:none}
 /* Menú Home */
 .home{position:fixed;inset:0;z-index:9450;overflow:hidden;color:#fff;font-size:16px}
+/* Con el menú dibujado encima del juego, el del launcher no se ve: detrás de un juego en ventana aparecía dos veces */
+html.tapado #home{opacity:0}
 .hmf{position:absolute;left:0;bottom:0;width:100%;height:auto;min-height:100%;object-fit:cover}
 .hms{position:absolute;inset:0;background:linear-gradient(0deg,rgba(4,6,12,.96) 0%,rgba(4,6,12,.8) 30%,rgba(4,6,12,.42) 70%,rgba(4,6,12,.5) 100%)}
 .home:not(.foto) .hms{backdrop-filter:blur(14px)}

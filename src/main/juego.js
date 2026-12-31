@@ -18,6 +18,8 @@ function enMarcha(){
   for (const p of l) try { const t = fs.readFileSync(`/proc/${p}/cmdline`, 'latin1'), m = t.match(/\0SteamLaunch\0AppId=(\d+)\0/); if (m && !/iscriptevaluator/i.test(t)) return m[1]; } catch { /* ya no está */ }
   return '';
 }
+/* Hay un programa con ese número. Los hilos del sistema no tienen orden */
+const hayProceso = p => { try { return fs.readFileSync(`/proc/${p}/cmdline`).length > 0; } catch { return false; } };
 /* Con el juego abierto basta mirar si sigue su proceso, sin recorrerlos todos cada vez */
 const sigue = (pids, id) => pids.some(p => { try { return fs.readFileSync(`/proc/${p}/cmdline`, 'latin1').includes(`\0SteamLaunch\0AppId=${id}\0`); } catch { return false; } });
 /* Procesos del juego: todos los que cuelgan del «reaper» de Steam, sin contarlo a él. raices: solo el reaper */
@@ -61,7 +63,7 @@ const LARGOS = /Shader|Cloud|InstallScript|Update|Download|Prerequisite|Compat/i
      'cerrado'          el juego ha terminado
      'nada'             no llegó a abrirse */
 const SESION = /iniciar? ses|inicio de ses|sign ?in|log ?in|steam guard/i;
-function crearPartida({ avisar, anotar = () => {}, root = () => '', ventanas = null, propia = () => false, mirar = abierto, procesos = arbol, paso = 250, firme = 1800, lento = 12000, quieto = 45000, largo = 4 * 6e4, tope = 15 * 6e4 }){
+function crearPartida({ avisar, anotar = () => {}, root = () => '', ventanas = null, propia = () => false, mirar = abierto, procesos = arbol, paso = 250, firme = 1800, lento = 12000, quieto = 45000, largo = 4 * 6e4, tope = 15 * 6e4, repasos = [0, 900, 1800, 3500], corre = hayProceso }){
   let turno = 0, p = null; const pausa = ms => new Promise(r => setTimeout(r, ms));
   async function lista(q, ids){
     const antes = q.lista; q.lista = ids; if (!antes){ ids.forEach(i => q.previas.add(i)); q.lista0(); return; }
@@ -71,9 +73,16 @@ function crearPartida({ avisar, anotar = () => {}, root = () => '', ventanas = n
       let d = await ventanas.datosDe(i); if (d && !d.clase){ await pausa(60); d = await ventanas.datosDe(i); } if (q !== p || !d) continue;
       if (d.steam && SESION.test(d.titulo || '')){ anotar(`juego ${q.id}: Steam pide iniciar sesión`); continue; }      /* eso solo se puede hacer en su ventana */
       if (d.steam){ if (!q.ver && !q.visto){ if (!q.ocultas.has(i)) anotar(`juego ${q.id}: se oculta la ventana de Steam «${d.titulo}»`); q.ocultas.add(i); await (q.puente && ventanas.aBandeja ? ventanas.aBandeja(i) : ventanas.ocultar(i)); } else if (q.ver) q.ocultas.add(i); }
-      else if (!/^(launcher|electron)/i.test(d.clase) && q.lista.includes(i)){ q.juego.add(i); cambia = true; }
+      else if (!/^(launcher|electron)/i.test(d.clase) && q.lista.includes(i)){ q.juego.add(i); cambia = true; llenar(q, i, d).catch(() => {}); }
     }
     if (cambia) ventanaJuego(q);
+  }
+  /* Un juego que se abre en una ventana suelta pasa a ocupar la pantalla. Mientras carga, alguno se recoloca: se repasa unos segundos y después
+     manda lo que el usuario elija dentro del juego. Solo ventanas que sean suyas, por su clase o por su proceso; un número de proceso que no existe
+     aquí es el de un juego metido en la caja de Steam, que lleva su propia cuenta */
+  async function llenar(q, i, d){
+    if (!ventanas.completa || !(d.clase === 'steam_app_' + q.id || (d.pid && (procesos(q.id).includes(d.pid) || !corre(d.pid))))) return; let n = 0;
+    for (const ms of repasos){ await pausa(ms); if (q !== p || q.apartado || !q.juego.has(i)) return; if (await ventanas.completa(i) === 'si' && !n++) anotar(`juego ${q.id}: se abrió en una ventana; se pone a pantalla completa`); }
   }
   /* Los juegos que abren varias ventanas seguidas se cuentan como uno: lo que importa es si hay alguna */
   function ventanaJuego(q){ const hay = q.juego.size > 0; if (hay) q.visto = true; if (q.abierto && hay !== q.hay){ q.hay = hay; avisar(q.id, 'ventana', { hay }); } }

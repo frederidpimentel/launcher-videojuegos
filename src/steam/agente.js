@@ -131,6 +131,17 @@
     atajo: () => { quitaAtajo(); return true; },
     cerrarJuego: id => { const f = ficha(id); A.TerminateApp(f && f.gameid ? String(f.gameid) : String(id), false); return true; },
     desinstalar: id => { C.Installs.OpenUninstallWizard([+id], '0', true); return true; },
+    /* Idioma y Steam Input de un juego, con Steam abierto: lo mismo que se elige en sus propiedades. true cuando Steam ya lo da por puesto */
+    ponerJuego: async (id, { idioma = '', mando = '' }) => {
+      if (idioma){ if (!A.SetAppCurrentLanguage) return false; A.SetAppCurrentLanguage(+id, idioma); } if (mando){ if (!A.SetThirdPartyControllerConfiguration) return false; A.SetThirdPartyControllerConfiguration(+id, +mando); }
+      for (let i = 0; i < 12; i++){ await new Promise(r => setTimeout(r, 250)); const d = await detalles(+id) || {}; if ((!idioma || (d.selectedLanguage || {}).strShortName === idioma) && (!mando || +d.eEnableThirdPartyControllerConfiguration === +mando)) return true; } return false;
+    },
+    /* Los sombreadores que Steam tiene pendientes de bajar para un juego. null: esta versión no lo cuenta */
+    graficos: id => { try {
+      const s = window.downloadsStore, i = s.GetDownloadItem(+id, '0'), v = s.DownloadOverview('0') || {}, t = ((i && i.update_type_info) || [])[2] || {}, p = (t.progress || [])[2] || {};
+      return { on: window.settingsStore.clientSettings.enable_shader_precache !== false, falta: !!t.has_update && !t.completed, hecho: +p.bytes_in_progress || 0, total: +p.bytes_total || 0, activo: v.update_appid === +id && !v.paused };
+    } catch { return null; } },
+    bajar: id => { try { C.Downloads.ResumeAppUpdate(+id, '0'); return true; } catch { return false; } },
     ajustes: l => { const o = {}, c = window.settingsStore.clientSettings; for (const k of l) o[k] = c[k]; return o; },
     ajustar: async o => { for (const k in o) if (window.settingsStore.clientSettings[k] !== o[k]) await window.settingsStore.GetClientSetting(k)[1](o[k]); return true; },
     /* Con quién se ha hablado, lo que queda por leer y las invitaciones a jugar. null: esta versión de Steam no lo ofrece */
