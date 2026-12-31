@@ -88,6 +88,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           name: version
@@ -98,6 +100,7 @@ jobs:
           V: ${{ needs.version.outputs.v }}
         run: |
           (cd salida && sha256sum -c SHA256SUMS)
-          git log -1 --format=%b > notas.md; [ -s notas.md ] || git log -1 --format=%s > notas.md
+          # Las notas son el texto del commit «Versión X.Y.Z», aunque después haya otros con correcciones
+          git log -1 --fixed-strings --grep "Versión $V" --format=%b > notas.md; [ -s notas.md ] || git log -1 --format=%s > notas.md
           gh release create "v$V" salida/* --target "$GITHUB_SHA" --title "Beta $V" --notes-file notas.md --latest
           gh release view "v$V" --json isDraft,assets --jq '"borrador: \(.isDraft)", (.assets[] | "\(.name) \(.size)")'
