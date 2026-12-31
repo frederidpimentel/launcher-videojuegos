@@ -104,12 +104,14 @@ const blob = (k, svg) => { if (!hechas.has(k)) hechas.set(k, URL.createObjectURL
 const paisaje = (g, w, h, v = 0) => blob([g.id,w,h,v].join(), decodeURIComponent(art(g, w, h, v).slice(19)));
 const TAM = {cabecera:[460,215], portada:[600,900], banner:[1600,517]};
 function deDlc(id){ return {...SHOP[(+id)%SHOP.length], id:'d'+id, seed:+id%97+3}; }
+/* Portada de un juego de la biblioteca: la de prototipo/arte, si está, o una ilustración */
+const portadaDe = (a, b) => window.PORTADAS[a+'_'+b] || (TAM[b] ? paisaje({...SHOP[(+a)%SHOP.length], id:'j'+a, seed:+a%97+7}, ...TAM[b]) : NADA);
 function ruta(u){
   const m = String(u).match(RUTA); if (!m) return u; const [a, b, c] = m[2].split('?')[0].split('/');
-  if (m[1]==='arte') return b==='logo' || !juego(a) ? NADA : window.PORTADAS[a+'_'+b];
+  if (m[1]==='arte') return b==='logo' || !juego(a) ? NADA : portadaDe(a, b);
   if (m[1]==='mia') return PROPIAS[a+b] || NADA; if (m[1]==='cuadro') return CUADROS[a] || NADA; if (m[1]==='fondo') return video || NADA;
   if (m[1]==='logro') return blob('l'+a+b+c, `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="${c==='1' ? `hsl(${(+a*47+ +b*31)%360} 45% 30%)` : '#262c38'}"/><path fill="none" stroke="${c==='1' ? '#fff' : '#7c869a'}" stroke-width="3" stroke-linejoin="round" d="M32 13l5.600 11.500 12.600 1.700-9.200 8.700 2.300 12.500L32 41.300l-11.300 6.100 2.300-12.500-9.200-8.700 12.600-1.700z"/></svg>`);
-  if (m[1]==='tienda'){ if (juego(a) && TAM[b]) return window.PORTADAS[a+'_'+b]; const g = tiendaDe(a) || (dlcDe(a) && deDlc(a)); if (!g) return NADA; return b==='captura' ? paisaje(g, 960, 540, +c+1) : TAM[b] ? paisaje(g, ...TAM[b]) : NADA; }
+  if (m[1]==='tienda'){ if (juego(a) && TAM[b]) return portadaDe(a, b); const g = tiendaDe(a) || (dlcDe(a) && deDlc(a)); if (!g) return NADA; return b==='captura' ? paisaje(g, 960, 540, +c+1) : TAM[b] ? paisaje(g, ...TAM[b]) : NADA; }
   return NADA;
 }
 /* La interfaz escribe esas rutas en su HTML y en sus estilos: se cambian justo antes de llegar a la página */
