@@ -24,7 +24,7 @@ while read -r n f; do
   mkdir -p "$B/reserva/$n"; cp -L "$f" "$B/reserva/$n/$n"
 done < $B/lista
 rm $B/lista
-mkdir -p $B/reserva/libnss3.so; cp -L "${NSS[@]}" $B/reserva/libnss3.so/
+mkdir -p $B/reserva/libnss3.so; for f in "${NSS[@]}"; do cp -L "$f" $B/reserva/libnss3.so/; done
 # Nada de la reserva puede pedir algo que no esté en ella (ni sea de glibc)
 FALTAN=$(for f in $B/reserva/*/*; do objdump -p "$f" | awk -v f="${f##*/}" '/NEEDED/ {print $2, f}'; done | sort -u | while read -r n f; do
   case $n in libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|ld-linux*) continue ;; esac
